@@ -3,24 +3,11 @@ import { ApiError, getStudyTime, saveStudyEntry, setStudyPlan, updateStudyTimer 
 import type { StudyEntry, StudyEntryInput, StudyTime, StudyTimer, TimerCommand } from './api'
 import { ActivitySelect, activityLabels, EntryDialog, PlanDialog } from './TimeForms'
 import { errorMessage, useRead } from './useRead'
+import { duration, shiftDay } from './studyTime'
 import './study-time.css'
 
 type Activity = StudyEntry['activity']
 type Dialog = { kind: 'plan' } | { kind: 'entry', id: string, initial: StudyEntryInput, editing: boolean }
-
-function shiftDay(day: string, days: number) {
-  const date = new Date(day + 'T00:00:00Z')
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
-
-function duration(seconds: number) {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  const rest = seconds % 60
-  return [hours && hours + ' 小时', minutes && minutes + ' 分', rest && rest + ' 秒']
-    .filter(Boolean).join(' ') || '0 秒'
-}
 
 function TimerClock({ timer, receivedAt }: { timer: StudyTimer | null, receivedAt: number }) {
   const [now, setNow] = useState(Date.now)

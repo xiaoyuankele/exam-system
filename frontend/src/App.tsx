@@ -5,6 +5,8 @@ import { PracticeView, Shell, StatusView } from './PracticeView'
 import { BankView } from './BankView'
 import { ReviewHistory } from './ReviewHistory'
 import { StudyTimeView } from './StudyTimeView'
+import { LearningCenter } from './learning/LearningCenter'
+import { conceptUrl } from './learning/summary'
 import { errorMessage, useRead } from './useRead'
 import { readUnsubmittedAnnotation, useAnnotations } from './useAnnotations'
 
@@ -110,6 +112,8 @@ function TaskPage({ taskId }: { taskId?: string }) {
   const [submittedId, setSubmittedId] = useState<string | null>(null)
   const task = state.status === 'ready' ? state.data.task : null
   const attemptId = task?.attempt_id ?? submittedId
+  const hint = state.status === 'ready' && 'learning' in state.data ? state.data.learning : null
+  const conceptId = taskId && new URLSearchParams(window.location.search).get('concept')
   const section = !taskId ? 'today' : attemptId ? 'submitted' : 'practice'
   let content
   if (state.status === 'loading') content = <StatusView kind="loading" />
@@ -128,7 +132,15 @@ function TaskPage({ taskId }: { taskId?: string }) {
         retry()
       }} />
   }
-  return <Shell section={section}>{content}</Shell>
+  return <Shell section={section}>
+    {hint && <a className="learning-hint" href={conceptUrl(hint.concept_id)}>
+      <strong>继续学习 · {hint.concept}</strong><span>{hint.reason}</span>
+    </a>}
+    {conceptId && <a className="learn-back" href={conceptUrl(conceptId) + (attemptId ? '#practices' : '')}>
+      {attemptId ? '返回概念，确认作答方式' : '返回概念'}
+    </a>}
+    {content}
+  </Shell>
 }
 
 export function App() {
@@ -137,6 +149,7 @@ export function App() {
   if (path === '/bank') return <Shell section="bank"><BankView /></Shell>
   if (path === '/review') return <Shell section="review"><ReviewHistory /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>
+  if (path === '/learning') return <Shell section="learning"><LearningCenter /></Shell>
   const match = path.match(/^\/practice\/([^/]+)$/)
   if (match) {
     try {

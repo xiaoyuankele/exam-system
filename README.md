@@ -10,6 +10,18 @@
 
 打开[备考时间](http://127.0.0.1:5173/time)设置本周目标。选好学习活动后开始计时，切到题库、今日任务或复盘页时可以继续计时。返回备考时间结束计时后，时长计入开始日所在周。纸卷或听课时间也可以直接补记并更正。
 
+## 把一次学习留到明天
+
+1. 在项目内的考公学习对话里说「整理本次考公学习，生成学习中心归档」。[学习归档技能](skills/exam-learning-archive/SKILL.md)生成可导入的 JSON 和可读的 Markdown。个人文件存放在本机 `.local-data/learning/`，软件运行无需高级模型 API。
+2. 打开[学习中心](http://127.0.0.1:5173/learning)，点「导入归档 → 读取本地归档」，选中一份记录。核对日期、来源和修订提醒后确认。也可以选择 JSON 文件、粘贴内容，或在听课时直接速记。
+3. 从概念回看疑问和讲解，写下自己的复述，关联题库里的练习。交卷后回到概念确认作答方式，下一次从今日任务接续。学习时长按实际计时和补记统计。
+
+首次试用可以直接选择[原创示例 JSON](skills/exam-learning-archive/assets/example.json)，学习日期是 2026-12-15。「数量变化与总量」关联上方的原创图文题包。用以下命令可在本机单独生成示例文件，预览后由你决定是否入库。
+
+```sh
+backend/.venv/bin/python skills/exam-learning-archive/scripts/archive.py skills/exam-learning-archive/assets/example.json
+```
+
 ## 项目技能架构
 
 跨端功能从「架构设计（功能）」对话发起。说清想在什么场景完成什么操作，架构对话负责拆分、跟进、联调和汇总交付。「工作流」对话维护协作规则和技能。前端与后端分别实现，软件内 Agent 由后端负责。「前端原理」和「后端原理」按需深入讲解。
@@ -32,10 +44,11 @@ flowchart TB
         Back -->|按需使用| Agent
     end
     subgraph Domain["共享业务规则"]
+        Archive["exam-learning-archive · 学习对话归档"]
         Plan["exam-plan-dev · 计划与今日任务"]
         Attempt["exam-attempt-dev · 题库、配图与交卷"]
         Review["exam-feedback-dev · 复盘与复测"]
-        Plan --> Attempt --> Review
+        Archive --> Plan --> Attempt --> Review
     end
     subgraph Delivery["检查与交付"]
         Quality["exam-quality-review · 独立审查与复验"]

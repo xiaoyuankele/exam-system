@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "day": "2026-12-15",
+  "source_id": "sample-lesson-01",
+  "source": "原创示例 · 资料分析与数量关系",
+  "entries": [
+    {
+      "id": "growth-base",
+      "module": "资料分析",
+      "concept": "增长率的比较基准",
+      "aliases": ["增长率的分母"],
+      "location": "增长问题 · 第一讲",
+      "question": "去年 80，今年 100，为什么不用 100 作分母？",
+      "explanation": "先找相对于哪一期变化。变化量除以作为比较基准的那一期数量，才是相对变化率。",
+      "self_explanation": "今年比去年增长，比较的起点是去年。",
+      "example": "80 增至 100，增长率为 (100 − 80) ÷ 80 = 25%。",
+      "unresolved": "从 100 降回 80，降幅还是 25% 吗？",
+      "next_step": "把两个方向的比较基准各圈出来，再列式。"
+    },
+    {
+      "id": "count-changes",
+      "module": "数量关系",
+      "concept": "数量变化与总量",
+      "question": "材料中的原有数量和新加入的数量，怎样避免漏算？",
+      "explanation": "原有数量加上增加量，再减去减少量。先弄清题目问的是变化量还是变化后的总量。",
+      "next_step": "独立完成一道图文计数题，写下选项判断理由。",
+      "question_refs": [
+        {"paper": "原创计数甲卷", "qid": "original-qid-a", "seen": false}
+      ]
+    }
+  ]
+}

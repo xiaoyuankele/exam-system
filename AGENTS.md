@@ -11,6 +11,7 @@
 | 软件内 Agent 开发与 Python 原理学习 | [exam-agent-dev](skills/exam-agent-dev/SKILL.md) |
 | 交付功能、看懂本次新改的代码 | [exam-code-walkthrough](skills/exam-code-walkthrough/SKILL.md) |
 | 收录、修订需求，查询功能清单和进度 | [exam-requirements](skills/exam-requirements/SKILL.md) |
+| 整理考公学习对话，生成学习中心导入文件与笔记 | [exam-learning-archive](skills/exam-learning-archive/SKILL.md) |
 | 设计使用流程、划分版本、决定优先级 | [exam-product-design](skills/exam-product-design/SKILL.md) |
 | 实现阶段目标、周重点、每日任务和进度 | [exam-plan-dev](skills/exam-plan-dev/SKILL.md) |
 | 实现题库、练习、计时、交卷和作答记录 | [exam-attempt-dev](skills/exam-attempt-dev/SKILL.md) |

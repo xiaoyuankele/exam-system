@@ -16,6 +16,12 @@ export type StudyEntry = Schemas['StudyEntry']
 export type StudyEntryInput = Schemas['StudyEntryInput']
 export type WeekPlan = Schemas['WeekPlan']
 export type TimerCommand = Schemas['TimerCommand']
+export type LearningConcept = Schemas['LearningConcept']
+export type LearningRecord = Schemas['LearningRecord']
+export type LearningEntry = Schemas['LearningEntry']
+export type LearningPreview = Schemas['LearningPreview']
+export type LearningProgress = Schemas['LearningProgress']
+export type PracticeMode = Schemas['PracticeMode']['mode']
 
 export class ApiError extends Error {
   readonly status: number
@@ -137,7 +143,7 @@ export function getStudyTime(day?: string, signal?: AbortSignal): Promise<StudyT
   return request<StudyTime>(`/api/study-time${query}`, { signal })
 }
 
-async function sendStudyUpdate(url: string, method: 'PUT' | 'POST', body: object): Promise<void> {
+async function sendUpdate(url: string, method: 'PUT' | 'POST', body: object): Promise<void> {
   await requestResponse(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -146,13 +152,51 @@ async function sendStudyUpdate(url: string, method: 'PUT' | 'POST', body: object
 }
 
 export function setStudyPlan(plan: WeekPlan): Promise<void> {
-  return sendStudyUpdate('/api/study-time/plan', 'PUT', plan)
+  return sendUpdate('/api/study-time/plan', 'PUT', plan)
 }
 
 export function saveStudyEntry(id: string, input: StudyEntryInput): Promise<void> {
-  return sendStudyUpdate(`/api/study-time/entries/${encodeURIComponent(id)}`, 'PUT', input)
+  return sendUpdate(`/api/study-time/entries/${encodeURIComponent(id)}`, 'PUT', input)
 }
 
 export function updateStudyTimer(command: TimerCommand): Promise<void> {
-  return sendStudyUpdate('/api/study-time/timer', 'POST', command)
+  return sendUpdate('/api/study-time/timer', 'POST', command)
+}
+
+export function getLearning(signal?: AbortSignal) {
+  return request<Schemas['LearningCenter']>('/api/learning', { signal })
+}
+
+export function getLearningInbox() {
+  return request<Schemas['LearningInbox']>('/api/learning/inbox', {})
+}
+
+export function previewLearning(archive: unknown) {
+  return request<LearningPreview>('/api/learning/imports/preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(archive),
+  })
+}
+
+export function commitLearning(id: string) {
+  return request<Schemas['ImportResult']>(`/api/learning/imports/${encodeURIComponent(id)}/commit`, { method: 'POST' })
+}
+
+function conceptPath(id: string) {
+  return '/api/learning/concepts/' + encodeURIComponent(id)
+}
+
+export function updateProgress(id: string, body: LearningProgress) {
+  return sendUpdate(conceptPath(id) + '/progress', 'PUT', body)
+}
+
+export function linkQuestions(id: string, question_ids: string[]) {
+  return sendUpdate(conceptPath(id) + '/links', 'PUT', { question_ids } satisfies Schemas['LearningLinks'])
+}
+
+export function startConceptPractice(id: string) {
+  return request<Schemas['PracticeResult']>(conceptPath(id) + '/practice', { method: 'POST' })
+}
+
+export function confirmPracticeMode(taskId: string, mode: PracticeMode) {
+  return sendUpdate(`/api/learning/practices/${encodeURIComponent(taskId)}/mode`, 'PUT', { mode })
 }

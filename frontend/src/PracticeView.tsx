@@ -34,7 +34,7 @@ const reviewFilters = [
 ] as const
 
 const pageTitles = {
-  today: '今日任务', bank: '题库', practice: '自选练习', review: '历次复盘', submitted: '作答复盘', time: '备考时间',
+  today: '今日任务', bank: '题库', practice: '自选练习', review: '历次复盘', submitted: '作答复盘', time: '备考时间', learning: '学习中心',
 }
 
 export function Shell({ children, section }: { children: ReactNode, section: keyof typeof pageTitles }) {
@@ -49,6 +49,7 @@ export function Shell({ children, section }: { children: ReactNode, section: key
           <div className="wordmark"><span className="book-mark" aria-hidden="true" />备考手记</div>
           <nav className="main-nav" aria-label="主导航">
             <a href="/" aria-current={section === 'today' ? 'page' : undefined}>今日任务</a>
+            <a href="/learning" aria-current={section === 'learning' ? 'page' : undefined}>学习中心</a>
             <a href="/bank" aria-current={section === 'bank' ? 'page' : undefined}>题库</a>
             <a href="/review" aria-current={section === 'review' || section === 'submitted' ? 'page' : undefined}>复盘</a>
             <a href="/time" aria-current={section === 'time' ? 'page' : undefined}>备考时间</a>

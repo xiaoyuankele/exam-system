@@ -89,6 +89,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/learning/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["previewLearningImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit */
+        post: operations["commitLearningImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inbox */
+        get: operations["getLearningInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Center */
+        get: operations["getLearningCenter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/concepts/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Progress */
+        put: operations["updateLearningProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/concepts/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Links */
+        put: operations["linkLearningQuestions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/concepts/{id}/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Practice */
+        post: operations["createLearningPractice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/practices/{task_id}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mode */
+        put: operations["setLearningPracticeMode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/study-time": {
         parameters: {
             query?: never;
@@ -492,6 +628,279 @@ export interface components {
             /** Revised */
             revised: number;
         };
+        /** LearningArchive */
+        LearningArchive: {
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Source Id */
+            source_id: string;
+            /** Source */
+            source: string;
+            /** Entries */
+            entries: components["schemas"]["LearningEntry"][];
+        };
+        /** LearningCenter */
+        LearningCenter: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Concepts */
+            concepts: components["schemas"]["LearningConcept"][];
+        };
+        /** LearningConcept */
+        LearningConcept: {
+            /** Id */
+            id: string;
+            /** Module */
+            module: string;
+            /** Concept */
+            concept: string;
+            /** Aliases */
+            aliases: string[];
+            /** Records */
+            records: components["schemas"]["LearningRecord"][];
+            /** Links */
+            links: components["schemas"]["LearningLink"][];
+            /** Practices */
+            practices: components["schemas"]["LearningPractice"][];
+            /** Reflection */
+            reflection: string;
+            /** Resolved */
+            resolved: boolean;
+            /** Defer Until */
+            defer_until: string | null;
+            suggestion: components["schemas"]["LearningSuggestion"];
+        };
+        /** LearningEntry */
+        LearningEntry: {
+            /** Id */
+            id: string;
+            /** Module */
+            module: string;
+            /** Concept */
+            concept: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /**
+             * Self Explanation
+             * @default
+             */
+            self_explanation: string;
+            /**
+             * Unresolved
+             * @default
+             */
+            unresolved: string;
+            /**
+             * Example
+             * @default
+             */
+            example: string;
+            /**
+             * Next Step
+             * @default
+             */
+            next_step: string;
+            /** Aliases */
+            aliases?: string[];
+            /** Question Refs */
+            question_refs?: components["schemas"]["LearningRef"][];
+        };
+        /** LearningHint */
+        LearningHint: {
+            /** Concept Id */
+            concept_id: string;
+            /** Concept */
+            concept: string;
+            /** Reason */
+            reason: string;
+        };
+        /** LearningInbox */
+        LearningInbox: {
+            /** Files */
+            files: components["schemas"]["LearningInboxFile"][];
+            /** Issues */
+            issues: string[];
+        };
+        /** LearningInboxFile */
+        LearningInboxFile: {
+            /** Name */
+            name: string;
+            archive: components["schemas"]["LearningArchive"];
+        };
+        /** LearningLink */
+        LearningLink: {
+            /** Paper */
+            paper: string;
+            /** Qid */
+            qid: string;
+            /** Seen */
+            seen: boolean;
+            /** Question Id */
+            question_id: string | null;
+            /** Number */
+            number: number | null;
+        };
+        /** LearningLinks */
+        LearningLinks: {
+            /** Question Ids */
+            question_ids: string[];
+        };
+        /** LearningPractice */
+        LearningPractice: {
+            /** Task Id */
+            task_id: string;
+            /** Attempt Id */
+            attempt_id: string | null;
+            /** Question Id */
+            question_id: string;
+            /** Outcome */
+            outcome: ("correct" | "wrong" | "unanswered") | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "unknown" | "independent" | "assisted" | "guess" | "repeat";
+            /** Submitted At */
+            submitted_at: string | null;
+        };
+        /** LearningPreview */
+        LearningPreview: {
+            /** Id */
+            id: string;
+            archive: components["schemas"]["LearningArchive"];
+            /** Items */
+            items: components["schemas"]["LearningPreviewItem"][];
+            /** Issues */
+            issues: string[];
+        };
+        /** LearningPreviewItem */
+        LearningPreviewItem: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "duplicate" | "revised";
+            /** Matched Concept */
+            matched_concept?: string | null;
+            /** Issues */
+            issues: string[];
+        };
+        /** LearningProgress */
+        LearningProgress: {
+            /** Reflection */
+            reflection: string;
+            /** Resolved */
+            resolved: boolean;
+            /** Defer Until */
+            defer_until: string | null;
+        };
+        /** LearningRecord */
+        LearningRecord: {
+            /** Id */
+            id: string;
+            /** Module */
+            module: string;
+            /** Concept */
+            concept: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /**
+             * Self Explanation
+             * @default
+             */
+            self_explanation: string;
+            /**
+             * Unresolved
+             * @default
+             */
+            unresolved: string;
+            /**
+             * Example
+             * @default
+             */
+            example: string;
+            /**
+             * Next Step
+             * @default
+             */
+            next_step: string;
+            /** Aliases */
+            aliases: string[];
+            /** Question Refs */
+            question_refs: components["schemas"]["LearningRef"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Source */
+            source: string;
+            /** Source Id */
+            source_id: string;
+            /** Revision */
+            revision: number;
+        };
+        /** LearningRef */
+        LearningRef: {
+            /** Paper */
+            paper: string;
+            /** Qid */
+            qid: string;
+            /**
+             * Seen
+             * @default true
+             */
+            seen: boolean;
+        };
+        /** LearningSuggestion */
+        LearningSuggestion: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "clarify" | "link" | "practice" | "continue" | "verify" | "retest" | "done";
+            /** Reason */
+            reason: string;
+        };
         /** Material */
         Material: {
             /** Id */
@@ -509,6 +918,14 @@ export interface components {
             text: string;
             /** Images */
             images?: components["schemas"]["QuestionImage"][];
+        };
+        /** PracticeMode */
+        PracticeMode: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "independent" | "assisted" | "guess";
         };
         /** PracticeResult */
         PracticeResult: {
@@ -724,6 +1141,7 @@ export interface components {
         /** TodayResponse */
         TodayResponse: {
             task: components["schemas"]["Task"] | null;
+            learning?: components["schemas"]["LearningHint"] | null;
         };
         /** WeekPlan */
         WeekPlan: {
@@ -928,6 +1346,312 @@ export interface operations {
                 };
             };
             /** @description 导入内容、选题或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewLearningImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningArchive"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningPreview"];
+                };
+            };
+            /** @description 学习记录或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    commitLearningImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description 指定记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 记录已变化或当前无法完成操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 学习记录或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getLearningInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningInbox"];
+                };
+            };
+        };
+    };
+    getLearningCenter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningCenter"];
+                };
+            };
+        };
+    };
+    updateLearningProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningProgress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 指定记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 学习记录或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    linkLearningQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearningLinks"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 指定记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 学习记录或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createLearningPractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeResult"];
+                };
+            };
+            /** @description 指定记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 记录已变化或当前无法完成操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 学习记录或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setLearningPracticeMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeMode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 指定记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 记录已变化或当前无法完成操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 学习记录或请求格式无效 */
             422: {
                 headers: {
                     [name: string]: unknown;
