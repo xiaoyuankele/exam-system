@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 
 class QuestionImage(BaseModel):
@@ -132,6 +132,30 @@ class AnnotationList(BaseModel):
     annotations: list[Annotation]
 
 
+class QuestionResult(BaseModel):
+    question_id: str
+    correct_option_id: str
+    outcome: Literal["correct", "wrong", "unanswered"]
+    explanation: str = Field(description="题源解析。[[image:N]] 引用本题解析数组的第 N 张图。")
+    explanation_images: list[QuestionImage]
+
+
+class AttemptSummary(BaseModel):
+    id: str
+    task_id: str
+    title: str
+    submitted_at: AwareDatetime
+    score: int
+    max_score: int
+    correct_count: int
+    wrong_count: int
+    unanswered_count: int
+
+
+class AttemptList(BaseModel):
+    attempts: list[AttemptSummary]
+
+
 class Attempt(BaseModel):
     id: str
     task_id: str
@@ -141,6 +165,7 @@ class Attempt(BaseModel):
     review_status: Literal["not_started", "running", "ready", "failed"]
     review: None
     annotations: list[Annotation]
+    results: list[QuestionResult]
 
 
 class ErrorResponse(BaseModel):

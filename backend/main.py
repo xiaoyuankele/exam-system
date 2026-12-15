@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException
 from . import exam_store
 from .bank_api import bank_router
 from .models import (
-    Annotation, AnnotationInput, AnnotationList, Attempt, ErrorResponse,
+    Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse,
     Submission, SubmissionResult, TaskResponse, TodayResponse,
 )
 
@@ -131,6 +131,10 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     def submit_task(task_id: str, submission: Submission):
         return exam_store.submit(path, task_id, submission.answers)
 
+    @app.get("/api/attempts", response_model=AttemptList, operation_id="listAttempts")
+    def list_attempts():
+        return exam_store.list_attempts(path)
+
     @app.get(
         "/api/attempts/{attempt_id}",
         response_model=Attempt,
@@ -142,6 +146,20 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     )
     def get_attempt(attempt_id: str):
         return exam_store.attempt(path, attempt_id)
+
+    @app.get(
+        "/api/attempts/{attempt_id}/questions/{question_id}/images/{image_id}",
+        response_class=Response,
+        operation_id="getAttemptExplanationImage",
+        responses={
+            200: {"content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}},
+            404: {"model": ErrorResponse, "description": "该次作答的本题解析中没有这张图片"},
+            422: {"model": ErrorResponse, "description": "请求格式错误"},
+        },
+    )
+    def get_explanation_image(attempt_id: str, question_id: str, image_id: str):
+        data, media_type = exam_store.explanation_image(path, attempt_id, question_id, image_id)
+        return Response(content=data, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
 
     return app
 

@@ -6,6 +6,7 @@ import struct
 import unittest
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
@@ -139,6 +140,10 @@ class BankApiTests(unittest.TestCase):
         response = self.client.post("/api/bank/practices", json={"question_ids": ids})
         return self.task(self.ok(response)["task_id"])
 
+    def submit(self, task_id, answers):
+        url = f"/api/tasks/{task_id}/submission"
+        return self.ok(self.client.put(url, json={"answers": answers}))["attempt_id"]
+
     def check_image(self, image, name):
         self.assertTrue(image["url"].startswith("/api/"), image)
         response = self.client.get(image["url"])
@@ -252,6 +257,88 @@ class BankApiTests(unittest.TestCase):
             self.ok(response)
         self.assertCountEqual([q["qid"] for q in self.questions()], ["90001", "90002"])
 
+    def test_history_orders_submissions_and_counts_questions_from_the_grading_snapshot(self):
+        self.ok(self.commit(self.preview(archive())))
+        q1, q2 = [q["id"] for q in self.questions()]
+        first = self.practice([q1, q2])
+        second = self.practice([q2])
+        self.assertEqual(self.ok(self.client.get("/api/attempts")), {"attempts": []})
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("UPDATE task_questions SET points=4 WHERE task_id=? AND question_id=?",
+                       (first["id"], q1))
+        newer = self.submit(second["id"], {})
+        older = self.submit(first["id"], {q1: "A", q2: "A"})
+        # Simulate old SQLite UTC timestamps and a changed answer key after submission.
+        with sqlite3.connect(self.db_path) as db:
+            db.execute("UPDATE attempts SET submitted_at='2026-12-13 15:44:10' WHERE id=?", (newer,))
+            db.execute("UPDATE attempts SET submitted_at='2026-12-12 23:07:08' WHERE id=?", (older,))
+            db.execute("UPDATE question_versions SET correct_option_id='C' WHERE id=?", (q1,))
+        history = self.ok(self.client.get("/api/attempts"))["attempts"]
+        self.assertEqual([row["id"] for row in history], [newer, older])
+        for row, task, stats, when in [
+            (history[0], second, (0, 1, 0, 0, 1), datetime(2026, 12, 13, 15, 44, 10, tzinfo=timezone.utc)),
+            (history[1], first, (4, 5, 1, 1, 0), datetime(2026, 12, 12, 23, 7, 8, tzinfo=timezone.utc)),
+        ]:
+            self.assertEqual((row["task_id"], row["title"]), (task["id"], task["title"]))
+            self.assertEqual(datetime.fromisoformat(row["submitted_at"]), when)
+            self.assertEqual(tuple(row[k] for k in (
+                "score", "max_score", "correct_count", "wrong_count", "unanswered_count"
+            )), stats)
+        detail = self.ok(self.client.get(f"/api/attempts/{older}"))
+        self.assertEqual([(r["question_id"], r["correct_option_id"], r["outcome"])
+                          for r in detail["results"]], [(q1, "A", "correct"), (q2, "D", "wrong")])
+
+    def test_historical_formula_access_requires_attempt_question_and_explanation_match(self):
+        markdown = MARKDOWN.replace("再看", '复查<img src="../90-图片/算式甲.png" />，再看')
+        preview = self.preview(archive(markdown))
+        self.ok(self.commit(preview))
+        q1, q2 = [q["id"] for q in self.questions()]
+        task = self.practice([q2, q1])
+        self.assertNotIn("results", task)
+        for question in task["questions"]:
+            self.assertFalse({"explanation", "explanation_images", "correct_option_id"} & question.keys())
+        key = preview["questions"][0]["explanation_images"][0]["id"]
+        self.assertEqual(self.client.get(f"/api/questions/{q1}/images/{key}").status_code, 404)
+        old_id = self.submit(task["id"], {q1: "B"})
+        detail_url = f"/api/attempts/{old_id}"
+        original = self.ok(self.client.get(detail_url))
+        text, illustrated = original["results"]
+        self.assertEqual((text["question_id"], text["outcome"]), (q2, "unanswered"))
+        self.assertEqual((illustrated["question_id"], illustrated["correct_option_id"],
+                          illustrated["outcome"]), (q1, "A", "wrong"))
+        self.assertEqual(illustrated["explanation"], preview["questions"][0]["explanation"])
+        images = illustrated["explanation_images"]
+        self.assertEqual(len(images), 3)
+        self.assertEqual(images[0], images[1])
+        for image, filename in zip(images, ["算式甲.png", "算式甲.png", "算式乙.png"]):
+            self.assertEqual(image["url"], f"{detail_url}/questions/{q1}/images/{image['id']}")
+            self.check_image(image, filename)
+
+        other_id = self.submit(self.practice([q2])["id"], {})
+        stem_image = preview["questions"][0]["images"][0]["id"]
+        for attempt_id, question_id, image_id in [
+            ("missing", q1, key), (old_id, q2, key), (other_id, q1, key),
+            (old_id, q1, stem_image), (old_id, q1, "missing"),
+        ]:
+            with self.subTest(attempt=attempt_id, question=question_id, image=image_id):
+                url = f"/api/attempts/{attempt_id}/questions/{question_id}/images/{image_id}"
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+        updated = markdown.replace("可以确定。", "与新图核对后即可确定。")
+        updated = updated.replace('选项甲.png" /></p>　✅', '选项甲.png" /></p>')
+        updated = updated.replace('- **C**. 红点', '- **C**. 红点　✅')
+        updated = updated.replace("**答案**：A", "**答案**：C")
+        preview = self.preview(archive(updated, images={**IMAGES, "算式甲.png": grayscale_png(243)}))
+        self.assertEqual(self.ok(self.commit(preview))["revised"], 1)
+        revised_id = self.questions()[0]["id"]
+        current_id = self.submit(self.practice([revised_id])["id"], {revised_id: "C"})
+        current, = self.ok(self.client.get(f"/api/attempts/{current_id}"))["results"]
+        self.assertEqual((current["correct_option_id"], current["outcome"]), ("C", "correct"))
+        self.assertIn("与新图核对", current["explanation"])
+        self.assertNotEqual(current["explanation_images"][0]["id"], key)
+        self.assertEqual(self.ok(self.client.get(detail_url)), original)
+        self.check_image(images[0], "算式甲.png")
+
     def test_stale_preview_rolls_back_all_changes(self):
         self.ok(self.commit(self.preview(archive())))
         initial = self.questions()
@@ -313,6 +400,10 @@ class BankApiTests(unittest.TestCase):
             saved = self.ok(upgraded.get(f"/api/attempts/{attempt_id}"))
             self.assertEqual(saved["answers"], {"old-question": "a"})
             self.assertEqual(saved["annotations"], [])
+            self.assertEqual(saved["results"], [{
+                "question_id": "old-question", "correct_option_id": "a", "outcome": "correct",
+                "explanation": "", "explanation_images": [],
+            }])
             self.assertEqual((saved["score"], saved["max_score"]), (1, 1))
             self.assertEqual(self.ok(upgraded.get("/api/tasks/today")), {"task": task})
             replay = upgraded.put("/api/tasks/old-task/submission",

@@ -634,6 +634,24 @@
         }
       }
     },
+    "/api/attempts": {
+      "get": {
+        "summary": "List Attempts",
+        "operationId": "listAttempts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/attempts/{attempt_id}": {
       "get": {
         "summary": "Get Attempt",
@@ -662,6 +680,74 @@
           },
           "404": {
             "description": "作答不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求格式错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attempts/{attempt_id}/questions/{question_id}/images/{image_id}": {
+      "get": {
+        "summary": "Get Explanation Image",
+        "operationId": "getAttemptExplanationImage",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Attempt Id"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "该次作答的本题解析中没有这张图片",
             "content": {
               "application/json": {
                 "schema": {
@@ -904,6 +990,13 @@
             },
             "type": "array",
             "title": "Annotations"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResult"
+            },
+            "type": "array",
+            "title": "Results"
           }
         },
         "type": "object",
@@ -915,9 +1008,80 @@
           "max_score",
           "review_status",
           "review",
-          "annotations"
+          "annotations",
+          "results"
         ],
         "title": "Attempt"
+      },
+      "AttemptList": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSummary"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempts"
+        ],
+        "title": "AttemptList"
+      },
+      "AttemptSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "max_score": {
+            "type": "integer",
+            "title": "Max Score"
+          },
+          "correct_count": {
+            "type": "integer",
+            "title": "Correct Count"
+          },
+          "wrong_count": {
+            "type": "integer",
+            "title": "Wrong Count"
+          },
+          "unanswered_count": {
+            "type": "integer",
+            "title": "Unanswered Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "title",
+          "submitted_at",
+          "score",
+          "max_score",
+          "correct_count",
+          "wrong_count",
+          "unanswered_count"
+        ],
+        "title": "AttemptSummary"
       },
       "BankQuestion": {
         "properties": {
@@ -1281,6 +1445,48 @@
           "alt"
         ],
         "title": "QuestionImage"
+      },
+      "QuestionResult": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "correct_option_id": {
+            "type": "string",
+            "title": "Correct Option Id"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "correct",
+              "wrong",
+              "unanswered"
+            ],
+            "title": "Outcome"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation",
+            "description": "题源解析。[[image:N]] 引用本题解析数组的第 N 张图。"
+          },
+          "explanation_images": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionImage"
+            },
+            "type": "array",
+            "title": "Explanation Images"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "correct_option_id",
+          "outcome",
+          "explanation",
+          "explanation_images"
+        ],
+        "title": "QuestionResult"
       },
       "Submission": {
         "properties": {

@@ -2,11 +2,14 @@
 
 import json
 import sqlite3
+from collections import Counter
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 from uuid import uuid4
+
+from .demo import demo_explanation, demo_task
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -67,7 +70,7 @@ def _seed_today(connection):
     if connection.execute("SELECT 1 FROM tasks WHERE scheduled_date = ?", (day,)).fetchone():
         return
     fixtures = BACKEND_DIR / "fixtures"
-    demo = json.loads((fixtures / "demo.json").read_text(encoding="utf-8"))
+    demo = demo_task()
     task_id = f"demo-{day}"
     connection.execute(
         "INSERT INTO tasks(id, scheduled_date, title) VALUES (?, ?, ?)",
@@ -112,23 +115,26 @@ def _task_questions(connection, task_id):
     for row in rows:
         question = dict(row)
         question["options"] = json.loads(question.pop("options_json"))
+        if explanation := demo_explanation(question):
+            question["explanation"] = explanation
         questions.append(question)
     return questions
 
 
-def question_with_image_urls(question, base_url):
-    def links(images):
-        return [{**image, "url": f"{base_url}/{quote(image['id'], safe='')}"} for image in images]
+def _image_links(images, base_url):
+    return [{**image, "url": f"{base_url}/{quote(image['id'], safe='')}"} for image in images]
 
-    result = {**question, "images": links(question["images"])}
+
+def question_with_image_urls(question, base_url):
+    result = {**question, "images": _image_links(question["images"], base_url)}
     result["options"] = [
-        {**option, "images": links(option["images"])} if "images" in option else option
+        {**option, "images": _image_links(option["images"], base_url)} if "images" in option else option
         for option in question["options"]
     ]
     if material := question.get("material"):
-        result["material"] = {**material, "images": links(material["images"])}
+        result["material"] = {**material, "images": _image_links(material["images"], base_url)}
     if "explanation_images" in question:
-        result["explanation_images"] = links(question["explanation_images"])
+        result["explanation_images"] = _image_links(question["explanation_images"], base_url)
     return result
 
 
@@ -300,6 +306,13 @@ def delete_annotation(path, task_id, annotation_id):
         connection.execute("DELETE FROM annotations WHERE task_id = ? AND id = ?", (task_id, annotation_id))
 
 
+def _outcome(question, answers):
+    choice = answers.get(question["id"])
+    if choice is None:
+        return "unanswered"
+    return "correct" if choice == question["correct_option_id"] else "wrong"
+
+
 def submit(path, task_id, answers):
     with _transaction(path, write=True) as connection:
         if not connection.execute("SELECT 1 FROM tasks WHERE id = ?", (task_id,)).fetchone():
@@ -315,7 +328,7 @@ def submit(path, task_id, answers):
 
         questions = _task_questions(connection, task_id)
         _validate_answers(questions, answers)
-        score = sum(q["points"] for q in questions if answers.get(q["id"]) == q["correct_option_id"])
+        score = sum(q["points"] for q in questions if _outcome(q, answers) == "correct")
         max_score = sum(q["points"] for q in questions)
         grading_snapshot = {"rule": "single_choice_exact_match_v1", "questions": questions}
         attempt_id = str(uuid4())
@@ -327,20 +340,97 @@ def submit(path, task_id, answers):
         return {"attempt_id": attempt_id}
 
 
+def _attempt_results(connection, attempt_id, questions, answers):
+    # The snapshot's IDs identify the exact versions used for grading, in exam order.
+    ids = json.dumps([q["id"] for q in questions])
+    rows = connection.execute("""
+        SELECT question_id, explanation, explanation_images_json FROM bank_versions
+        WHERE question_id IN (SELECT value FROM json_each(?))
+    """, (ids,))
+    versions = {row["question_id"]: row for row in rows}
+    results = []
+    for question in questions:
+        qid = question["id"]
+        version = versions.get(qid)
+        if version is None:
+            text = question.get("explanation") or demo_explanation(question)
+            images = []
+        else:
+            text = version["explanation"]
+            images = json.loads(version["explanation_images_json"])
+        base_url = f"/api/attempts/{quote(attempt_id, safe='')}/questions/{quote(qid, safe='')}/images"
+        results.append({
+            "question_id": qid,
+            "correct_option_id": question["correct_option_id"],
+            "outcome": _outcome(question, answers),
+            "explanation": text,
+            "explanation_images": _image_links(images, base_url),
+        })
+    return results
+
+
 def attempt(path, attempt_id):
     with _transaction(path) as connection:
         row = connection.execute("""
-            SELECT id, task_id, answers_json, score, max_score FROM attempts WHERE id = ?
+            SELECT id, task_id, answers_json, grading_snapshot_json, score, max_score
+            FROM attempts WHERE id = ?
         """, (attempt_id,)).fetchone()
         if row is None:
             raise StoreError(404, "attempt_not_found", "找不到该作答记录。")
+        answers = json.loads(row["answers_json"])
+        questions = json.loads(row["grading_snapshot_json"])["questions"]
         return {
             "id": row["id"],
             "task_id": row["task_id"],
-            "answers": json.loads(row["answers_json"]),
+            "answers": answers,
+            "results": _attempt_results(connection, row["id"], questions, answers),
             "annotations": _annotations(connection, row["task_id"]),
             "score": row["score"],
             "max_score": row["max_score"],
             "review_status": "not_started",
             "review": None,
         }
+
+
+def list_attempts(path):
+    with _transaction(path) as connection:
+        rows = connection.execute("""
+            SELECT a.id, a.task_id, t.title, a.score, a.max_score,
+                   strftime('%Y-%m-%dT%H:%M:%fZ', a.submitted_at) AS submitted_at,
+                   a.answers_json, a.grading_snapshot_json
+            FROM attempts a JOIN tasks t ON t.id = a.task_id
+            ORDER BY julianday(a.submitted_at) DESC, a.rowid DESC
+        """)
+        attempts = []
+        for row in rows:
+            summary = dict(row)
+            answers = json.loads(summary.pop("answers_json"))
+            questions = json.loads(summary.pop("grading_snapshot_json"))["questions"]
+            counts = Counter(_outcome(q, answers) for q in questions)
+            attempts.append({
+                **summary,
+                "correct_count": counts["correct"],
+                "wrong_count": counts["wrong"],
+                "unanswered_count": counts["unanswered"],
+            })
+        return {"attempts": attempts}
+
+
+def explanation_image(path, attempt_id, question_id, image_id):
+    with _transaction(path) as connection:
+        row = connection.execute("""
+            SELECT asset.image_bytes, asset.media_type
+            FROM attempts a, bank_versions b, bank_assets asset
+            WHERE a.id = ? AND b.question_id = ? AND asset.id = ?
+              AND EXISTS (
+                  SELECT 1 FROM json_each(a.grading_snapshot_json, '$.questions') question
+                  WHERE json_extract(question.value, '$.id') = b.question_id
+              )
+              AND EXISTS (
+                  SELECT 1 FROM json_each(b.explanation_images_json) image
+                  WHERE json_extract(image.value, '$.id') = asset.id
+              )
+        """, (attempt_id, question_id, image_id)).fetchone()
+        if row is None:
+            raise StoreError(404, "image_not_found", "本次作答的这道题没有该解析图片。")
+        return row["image_bytes"], row["media_type"]

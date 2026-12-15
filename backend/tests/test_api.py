@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -82,7 +83,7 @@ class AttemptApiTests(unittest.TestCase):
         attempt_id = response.json()["attempt_id"]
         self.assertIsInstance(attempt_id, str)
         saved = self.detail(attempt_id)
-        self.assertEqual(saved, {
+        self.assertEqual({key: value for key, value in saved.items() if key != "results"}, {
             "id": attempt_id,
             "task_id": self.task["id"],
             "answers": {"q2": "b"},
@@ -92,6 +93,21 @@ class AttemptApiTests(unittest.TestCase):
             "review_status": "not_started",
             "annotations": [],
         })
+        first, second = saved["results"]
+        self.assertEqual(
+            [(r["question_id"], r["correct_option_id"], r["outcome"]) for r in (first, second)],
+            [("q1", "a", "unanswered"), ("q2", "b", "correct")],
+        )
+        self.assertIn("25", first["explanation"])
+        self.assertIn("10", second["explanation"])
+        self.assertEqual((first["explanation_images"], second["explanation_images"]), ([], []))
+        # Old demo submissions saved the same version and answers without an explanation field.
+        with sqlite3.connect(self.db_path) as db:
+            row = db.execute("SELECT grading_snapshot_json FROM attempts WHERE id=?", (attempt_id,)).fetchone()
+            snapshot = json.loads(row[0])
+            for question in snapshot["questions"]:
+                del question["explanation"]
+            db.execute("UPDATE attempts SET grading_snapshot_json=? WHERE id=?", (json.dumps(snapshot), attempt_id))
         with self.open_client() as restarted:
             today = restarted.get("/api/tasks/today").json()["task"]
             self.assertEqual(today["id"], self.task["id"])

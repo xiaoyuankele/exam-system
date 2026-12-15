@@ -52,6 +52,12 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 刷新后从今日任务取出 `attempt_id`，调用 `GET /api/attempts/{attempt_id}` 取回成绩。漏答得 0 分，本轮 `review_status` 为 `not_started`，`review` 为 null。
 
+## 历次作答与交卷对照
+
+调用 `GET /api/attempts` 可按交卷时间从新到旧取回正式作答。每项含带时区的交卷时间、原分数，以及答对、答错、未答三类题数。打开某次作答后，按 `task_id` 取回当时的题目，用作答详情中的 `results` 按原题序对照参考答案、`answers` 和 `annotations`。
+
+每题的判定依据交卷时的评分快照，题源解析来自该次练习固定的题目版本。缺少解析时返回空文本和空图片数组。解析中的 `[[image:N]]` 对应 `explanation_images` 的第 N 项；使用该项返回的 URL，即可通过本次作答、题目和图片三者的归属检查取得原图。
+
 ## 契约与验证
 
 ```sh
