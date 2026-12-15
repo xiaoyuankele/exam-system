@@ -37,8 +37,15 @@ class Task(BaseModel):
     attempt_id: str | None = None
 
 
+class LearningHint(BaseModel):
+    concept_id: str
+    concept: str
+    reason: str
+
+
 class TodayResponse(BaseModel):
     task: Task | None
+    learning: LearningHint | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class TaskResponse(BaseModel):

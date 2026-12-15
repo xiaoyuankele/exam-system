@@ -65,6 +65,14 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 - `PUT /api/study-time/plan` 按周更新目标，接受 1–10080 分钟或 null。补记与更正使用 `PUT /api/study-time/entries/{id}`，时长为 1–86400 秒，同一条记录重试时复用 UUID。
 - `POST /api/study-time/timer` 开始时传入新 UUID、活动和版本 0。暂停、继续、结束时使用最近一次读取到的 ID 和版本。成功返回 204；遇到 409 时重新读取当前计时。计时跨周归开始日，扣除暂停后按整秒入账，最少 1 秒。更正已结束的计时时保留 `timer` 来源。
 
+## 学习中心
+
+用 `POST /api/learning/imports/preview` 预览 v1 归档。确认后，同日、同来源、同 ID 的内容以最新修订为准。不同来源讨论同一概念时各保留一条记录。未入库的题目按卷名和 qid 暂存，导入对应题库后自动关联。
+
+点击读取本地归档时，`GET /api/learning/inbox` 从新到旧按条目过滤旧稿和已导入内容，最多返回 20 份待处理文件。默认库使用项目下的 `.local-data/learning/inbox/`。隔离库只读取 `EXAM_LEARNING_INBOX` 显式指定的目录。读取和确认均保留磁盘原件。
+
+从概念开始练习时，服务复用本概念未交卷的任务，或选一题未见过的现行版本。交卷后回到学习中心确认作答方式。判断首答时按稳定题目标识追溯已交卷的练习。补录例题按学习日和作答本地日比较，只有更早的学习日才会将已有首答改判为重做。
+
 ## 契约与验证
 
 ```sh

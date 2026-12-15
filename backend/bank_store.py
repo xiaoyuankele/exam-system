@@ -168,12 +168,15 @@ def create_practice(path, question_ids):
             if row is None:
                 raise StoreError(422, "invalid_selection", "题目不在当前题库，请刷新后重新选择。")
             papers.add(row["paper"])
-        task_id = str(uuid4())
         title = papers.pop() if len(papers) == 1 else "题库练习"
-        connection.execute(
-            "INSERT INTO tasks(id, title) VALUES (?, ?)", (task_id, title)
-        )
-        connection.executemany("""
-            INSERT INTO task_questions(task_id, question_id, position, points) VALUES (?, ?, ?, 1)
-        """, ((task_id, qid, pos) for pos, qid in enumerate(question_ids)))
-        return {"task_id": task_id}
+        return {"task_id": insert_practice(connection, question_ids, title)}
+
+
+def insert_practice(connection, question_ids, title):
+    """Pin the selected versions in the caller's transaction."""
+    task_id = str(uuid4())
+    connection.execute("INSERT INTO tasks(id, title) VALUES (?, ?)", (task_id, title))
+    connection.executemany("""
+        INSERT INTO task_questions(task_id, question_id, position, points) VALUES (?, ?, ?, 1)
+    """, ((task_id, qid, pos) for pos, qid in enumerate(question_ids)))
+    return task_id

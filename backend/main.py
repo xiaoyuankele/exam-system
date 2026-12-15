@@ -7,8 +7,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from . import exam_store
+from . import exam_store, learning
 from .bank_api import bank_router
+from .learning_api import learning_router
 from .study_time_api import study_time_router
 from .models import (
     Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse,
@@ -31,6 +32,11 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
     app.include_router(bank_router(path))
+    inbox = os.getenv("EXAM_LEARNING_INBOX")
+    inbox_dir = Path(inbox) if inbox else None
+    if not inbox and path.absolute() == DEFAULT_DB.absolute():
+        inbox_dir = DEFAULT_DB.parents[2] / ".local-data" / "learning" / "inbox"
+    app.include_router(learning_router(path, inbox_dir))
     app.include_router(study_time_router(path))
 
     @app.exception_handler(exam_store.StoreError)
@@ -54,7 +60,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
 
     @app.get("/api/tasks/today", response_model=TodayResponse, operation_id="getTodayTask")
     def get_today():
-        return exam_store.today(path)
+        return {**exam_store.today(path), "learning": learning.today_hint(path)}
 
     @app.get(
         "/api/tasks/{task_id}",
