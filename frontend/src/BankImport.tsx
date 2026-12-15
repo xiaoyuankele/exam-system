@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { commitImport, previewImport, type ImportPreview } from './api'
-import { IllustratedText, MaterialBlock } from './QuestionContent'
+import { IllustratedText, MaterialBlock, optionLabels } from './QuestionContent'
 import { errorMessage } from './useRead'
 import './bank-import.css'
 
@@ -23,6 +23,7 @@ function PreviewQuestions({ preview }: { preview: ImportPreview }) {
   const [index, setIndex] = useState(0)
   const question = preview.questions[index]
   if (!question) return <p className="import-note">题包中没有可预览的题目。</p>
+  const labels = optionLabels(question.options)
 
   return (
     <details className="import-details" open>
@@ -52,13 +53,13 @@ function PreviewQuestions({ preview }: { preview: ImportPreview }) {
         <ul className="import-options" aria-label="选项">
           {question.options.map(option => (
             <li key={option.id}>
-              <b>{option.id}</b>
+              <b>{labels.get(option.id)}</b>
               <div><IllustratedText text={option.text} images={option.images} /></div>
             </li>
           ))}
         </ul>
         <div className="import-solution">
-          <p className="import-answer"><b>答案</b><span>{question.answer}</span></p>
+          <p className="import-answer"><b>答案</b><span>{labels.get(question.answer) ?? question.answer}</span></p>
           <h5>解析</h5>
           <div className="import-explanation">
             {question.explanation || question.explanation_images.length

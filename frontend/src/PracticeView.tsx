@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Answers, Attempt, Task } from './api'
-import { MaterialBlock } from './QuestionContent'
+import { MaterialBlock, optionLabels } from './QuestionContent'
 import { AnnotationField, type AnnotationControls } from './AnnotationField'
+import { AnswerComparison, outcomeText } from './AnswerComparison'
 import './styles.css'
 
 type PracticeProps = {
@@ -26,7 +27,19 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
 })
 
-export function Shell({ children, section }: { children: ReactNode, section: 'today' | 'bank' | 'practice' }) {
+const reviewFilters = [
+  { value: 'all', label: '全部' },
+  { value: 'wrong', label: '只看错题' },
+  { value: 'unanswered', label: '只看未答' },
+] as const
+
+const pageTitles = { today: '今日任务', bank: '题库', practice: '自选练习', review: '历次复盘', submitted: '作答复盘' }
+
+export function Shell({ children, section }: { children: ReactNode, section: keyof typeof pageTitles }) {
+  const title = pageTitles[section]
+  useEffect(() => {
+    document.title = title + ' · 备考手记'
+  }, [title])
   return (
     <>
       <header className="masthead">
@@ -35,12 +48,13 @@ export function Shell({ children, section }: { children: ReactNode, section: 'to
           <nav className="main-nav" aria-label="主导航">
             <a href="/" aria-current={section === 'today' ? 'page' : undefined}>今日任务</a>
             <a href="/bank" aria-current={section === 'bank' ? 'page' : undefined}>题库</a>
+            <a href="/review" aria-current={section === 'review' || section === 'submitted' ? 'page' : undefined}>复盘</a>
           </nav>
           <div className="masthead-date"><span className="calendar-mark" aria-hidden="true" />{dateFormat.format(new Date())}</div>
         </div>
       </header>
       <main className="workspace">
-        {section !== 'bank' && <div className="page-caption">{section === 'practice' ? '自选练习' : '今日任务'}</div>}
+        {section !== 'bank' && section !== 'review' && <div className="page-caption">{title}</div>}
         {children}
       </main>
     </>
@@ -76,12 +90,20 @@ function Arrow({ back = false }: { back?: boolean }) {
 
 export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, onSelect, onSubmit }: PracticeProps) {
   const [page, setPage] = useState(0)
+  const [filter, setFilter] = useState<'all' | 'wrong' | 'unanswered'>('all')
   const heading = useRef<HTMLHeadingElement>(null)
   const focusQuestion = useRef(false)
   const confirmDialog = useRef<HTMLDialogElement>(null)
   const total = task.questions.length
-  const index = Math.min(page, total - 1)
+  const resultById = new Map(attempt?.results?.map(result => [result.question_id, result]))
+  const visible = task.questions.map((_, i) => i).filter(i =>
+    filter === 'all' || resultById.get(task.questions[i].id)?.outcome === filter)
+  const position = Math.min(page, visible.length - 1)
+  const index = visible[position]
   const question = task.questions[index]
+  const result = question && resultById.get(question.id)
+  const counts = { correct: 0, wrong: 0, unanswered: 0 }
+  for (const item of resultById.values()) counts[item.outcome] += 1
   const answered = task.questions.filter(q => Object.hasOwn(answers, q.id)).length
   const unanswered = total - answered
   const finished = attempt !== null
@@ -106,7 +128,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   }, [index])
 
   async function goToPage(next: number) {
-    if (next === index) {
+    if (next === position) {
       heading.current?.focus()
       return
     }
@@ -115,11 +137,12 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
     setPage(next)
   }
 
-  if (!question) return <StatusView kind="empty" message="今天的任务还没有题目。" />
+  if (!total) return <StatusView kind="empty" message="这次练习还没有题目。" />
 
-  const selected = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined
+  const selected = question && Object.hasOwn(answers, question.id) ? answers[question.id] : undefined
   const questionState = selected === undefined ? '未答' : '已答'
-  const questionNotes = notes.filter(note => note.question_id === question.id)
+  const questionNotes = notes.filter(note => note.question_id === question?.id)
+  const labels = optionLabels(question?.options ?? [])
 
   return (
     <>
@@ -135,12 +158,14 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
       </div>
       {notice && <p className="notice" role="status">{notice}</p>}
       <div className="practice-grid">
-        <section className="panel question-panel" aria-labelledby="question-number">
+        {question ? <section className="panel question-panel" aria-labelledby="question-number">
           <div className="question-meta">
             <h2 id="question-number" tabIndex={-1} ref={heading}>
               <span className="question-bookmark" aria-hidden="true" />第 <b>{String(index + 1).padStart(2, '0')}</b> 题
             </h2>
-            <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>
+            {result
+              ? <span className={'question-state outcome-' + result.outcome}>{outcomeText[result.outcome]}</span>
+              : <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>}
           </div>
           {!finished && <p className="annotation-hint">单击选项作答，拖选题干或选项文字可标记、写括注。</p>}
           {questionNotes.length > 0 && <p className="annotation-count" role="status">本题已保存 {questionNotes.length} 处标注</p>}
@@ -156,11 +181,11 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
           <AnnotationField questionId={question.id} text={question.stem} images={question.images}
             annotations={questionNotes} controls={annotationControls} disabled={readOnly} />
           <fieldset className="option-list" aria-labelledby="question-stem" disabled={readOnly}>
-            {question.options.map((option, i) => {
+            {question.options.map(option => {
               const checked = selected === option.id
-              const letter = i < 26 ? String.fromCharCode(65 + i) : String(i + 1)
+              const letter = labels.get(option.id)
               return (
-                <div key={option.id} className={'option' + (checked ? ' selected' : '')}
+                <div key={option.id} className={'option' + (checked ? ' selected' : '') + (checked && result?.outcome === 'wrong' ? ' selected-wrong' : '')}
                   onClick={event => {
                     if (readOnly || !(event.target instanceof Element)) return
                     if (event.target.closest('button, label, input, textarea, .annotation-editor, [data-annotation-mark], [data-annotation-note]')) return
@@ -178,23 +203,29 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
                       text={option.text} images={option.images} annotations={questionNotes}
                       controls={annotationControls} disabled={readOnly} />
                   </div>
-                  {checked && <span className="tick" aria-hidden="true" />}
+                  {checked && result?.outcome !== 'wrong' && <span className="tick" aria-hidden="true" />}
                 </div>
               )
             })}
           </fieldset>
+          {result && <AnswerComparison labels={labels} selected={selected} result={result} />}
           <nav className="pager" aria-label="翻题">
-            <button className="secondary" disabled={busy || index === 0} onClick={() => void goToPage(index - 1)}><Arrow back />上一题</button>
+            <button className="secondary" disabled={busy || position === 0} onClick={() => void goToPage(position - 1)}><Arrow back />上一题</button>
             <a className="mobile-card-link" href="#answer-card">答题卡</a>
-            <span className="page-count">{index + 1} / {total}</span>
-            <button className="secondary" disabled={busy || index === total - 1} onClick={() => void goToPage(index + 1)}>下一题<Arrow /></button>
+            <span className="page-count">{position + 1} / {visible.length}</span>
+            <button className="secondary" disabled={busy || position === visible.length - 1} onClick={() => void goToPage(position + 1)}>下一题<Arrow /></button>
           </nav>
-        </section>
+        </section> : <section className="panel question-panel" role="status">
+          <p>{filter === 'wrong' ? '本次练习没有错题。' : '本次练习没有未答题。'}</p>
+        </section>}
         <aside id="answer-card" className="panel answer-card" aria-labelledby="card-heading">
           {attempt && (
             <section className="score-block" aria-labelledby="score-heading">
               <h2 id="score-heading">本次成绩</h2>
               <p className="score"><strong>{attempt.score}</strong><span> / {attempt.max_score} 分</span></p>
+              {resultById.size > 0 && <p className="review-counts">
+                <span>答对 {counts.correct}</span><span>答错 {counts.wrong}</span><span>未答 {counts.unanswered}</span>
+              </p>}
             </section>
           )}
           <div className="card-body">
@@ -202,20 +233,33 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
               <h2 id="card-heading">答题卡</h2>
               <span className="grid-mark" aria-hidden="true"><i /><i /><i /><i /></span>
             </div>
-            <div className="progress-label"><span>作答进度</span><span><strong>{answered}</strong> / {total}</span></div>
-            <progress value={answered} max={total} aria-label="作答进度" />
+            {resultById.size > 0
+              ? <div className="review-filters" role="group" aria-label="筛选题目">
+                {reviewFilters.map(({ value, label }) => (
+                  <button key={value} type="button" aria-pressed={filter === value} onClick={() => {
+                    setFilter(value)
+                    setPage(0)
+                  }}>{label}</button>
+                ))}
+              </div>
+              : <>
+                <div className="progress-label"><span>作答进度</span><span><strong>{answered}</strong> / {total}</span></div>
+                <progress value={answered} max={total} aria-label="作答进度" />
+              </>}
             <nav className="number-grid" aria-label="题号导航">
-              {task.questions.map((q, i) => {
+              {visible.map((i, inFilter) => {
+                const q = task.questions[i]
+                const outcome = resultById.get(q.id)?.outcome
                 const hasAnswer = Object.hasOwn(answers, q.id)
                 return (
                   <button key={q.id} aria-current={i === index ? 'step' : undefined}
-                    aria-label={'第 ' + (i + 1) + ' 题，' + (hasAnswer ? '已答' : '未答')}
-                    className={'number' + (hasAnswer ? ' filled' : '')}
-                    disabled={busy} onClick={() => void goToPage(i)}>{String(i + 1).padStart(2, '0')}</button>
+                    aria-label={'第 ' + (i + 1) + ' 题，' + (outcome ? outcomeText[outcome] : hasAnswer ? '已答' : '未答')}
+                    className={'number' + (outcome ? ' outcome-' + outcome : hasAnswer ? ' filled' : '')}
+                    disabled={busy} onClick={() => void goToPage(inFilter)}>{String(i + 1).padStart(2, '0')}</button>
                 )
               })}
             </nav>
-            <div className="card-legend"><span><i className="filled-key" />已答 {answered}</span><span><i />未答 {unanswered}</span></div>
+            {resultById.size === 0 && <div className="card-legend"><span><i className="filled-key" />已答 {answered}</span><span><i />未答 {unanswered}</span></div>}
             {!finished && (
               <div className="submit-area">
                 {submissionError && <p role="alert" className="submit-error">{submissionError}</p>}

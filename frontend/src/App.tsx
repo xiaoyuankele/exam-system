@@ -3,15 +3,18 @@ import { ApiError, getAttempt, getTask, getToday, submitTask } from './api'
 import type { Answers, Task } from './api'
 import { PracticeView, Shell, StatusView } from './PracticeView'
 import { BankView } from './BankView'
+import { ReviewHistory } from './ReviewHistory'
 import { errorMessage, useRead } from './useRead'
 import { readUnsubmittedAnnotation, useAnnotations } from './useAnnotations'
+
+const answerDraftKey = (taskId: string) => 'exam.practice.v1:' + taskId
 
 function SavedAttempt({ task, id, notice }: { task: Task, id: string, notice?: string }) {
   const loadAttempt = useCallback((signal: AbortSignal) => getAttempt(id, signal), [id])
   const { state, retry } = useRead(loadAttempt)
   useEffect(() => {
     try {
-      sessionStorage.removeItem('exam.practice.v1:' + task.id)
+      sessionStorage.removeItem(answerDraftKey(task.id))
     } catch {
       // Submitted records are read from the server even when storage is unavailable.
     }
@@ -37,10 +40,9 @@ function SavedAttempt({ task, id, notice }: { task: Task, id: string, notice?: s
   </>
 }
 
-function readDraft(task: Task, key?: string): Answers {
-  if (!key || task.attempt_id) return {}
+function readDraft(task: Task): Answers {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? '{}')
+    const saved = JSON.parse(sessionStorage.getItem(answerDraftKey(task.id)) ?? '{}')
     const entries = task.questions.flatMap(question => {
       const option = question.options.find(item => item.id === saved?.[question.id])
       return option ? [[question.id, option.id]] : []
@@ -51,23 +53,22 @@ function readDraft(task: Task, key?: string): Answers {
   }
 }
 
-function TaskSession({ task, onConflict, onSubmitted, draftKey }: {
-  task: Task, onConflict: () => void, onSubmitted: (id: string) => void, draftKey?: string
+function TaskSession({ task, onConflict, onSubmitted }: {
+  task: Task, onConflict: () => void, onSubmitted: (id: string) => void
 }) {
-  const [answers, setAnswers] = useState<Answers>(() => readDraft(task, draftKey))
+  const [answers, setAnswers] = useState<Answers>(() => readDraft(task))
   const annotations = useAnnotations(task.id, onConflict)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
 
   useEffect(() => {
-    if (!draftKey) return
     try {
-      sessionStorage.setItem(draftKey, JSON.stringify(answers))
+      sessionStorage.setItem(answerDraftKey(task.id), JSON.stringify(answers))
     } catch {
       // Browsers that disable session storage can still submit the in-memory answers.
     }
-  }, [answers, draftKey])
+  }, [answers, task.id])
 
   function select(questionId: string, optionId: string) {
     if (submitting.current) return
@@ -106,50 +107,41 @@ function TaskPage({ taskId }: { taskId?: string }) {
   const { state, retry } = useRead(load)
   const [conflictTaskId, setConflictTaskId] = useState<string | null>(null)
   const [submittedId, setSubmittedId] = useState<string | null>(null)
-  if (state.status === 'loading') return <StatusView kind="loading" />
-  if (state.status === 'error') {
-    return <StatusView kind="error" message={`${taskId ? '自选练习' : '今日任务'}读取失败。${errorMessage(state.error)}`} onRetry={retry} />
+  const task = state.status === 'ready' ? state.data.task : null
+  const attemptId = task?.attempt_id ?? submittedId
+  const section = !taskId ? 'today' : attemptId ? 'submitted' : 'practice'
+  let content
+  if (state.status === 'loading') content = <StatusView kind="loading" />
+  else if (state.status === 'error') {
+    content = <StatusView kind="error" message={`${taskId ? '练习' : '今日任务'}读取失败。${errorMessage(state.error)}`} onRetry={retry} />
+  } else if (!task) content = <StatusView kind="empty" onRetry={retry} />
+  else if (attemptId) {
+    content = <SavedAttempt task={task} id={attemptId}
+      notice={conflictTaskId === task.id ? '此任务已有正式交卷记录，以下是当时保存的答案和成绩。' : undefined} />
+  } else if (conflictTaskId === task.id) {
+    content = <StatusView kind="error" message="此任务已交卷，暂未读到作答记录。请重新读取成绩。" onRetry={retry} />
+  } else {
+    content = <TaskSession key={task.id} task={task} onSubmitted={setSubmittedId}
+      onConflict={() => {
+        setConflictTaskId(task.id)
+        retry()
+      }} />
   }
-  const { task } = state.data
-  if (!task) return <StatusView kind="empty" onRetry={retry} />
-
-  const hasConflict = conflictTaskId === task.id
-  const attemptId = task.attempt_id ?? submittedId
-  if (attemptId) return <SavedAttempt task={task} id={attemptId}
-    notice={hasConflict ? '此任务已有正式交卷记录，以下是当时保存的答案和成绩。' : undefined} />
-  if (hasConflict && !task.attempt_id) {
-    return <StatusView kind="error" message="此任务已交卷，暂未读到作答记录。请重新读取成绩。" onRetry={retry} />
-  }
-  return <TaskSession key={task.id} task={task}
-    draftKey={taskId ? 'exam.practice.v1:' + task.id : undefined}
-    onSubmitted={setSubmittedId}
-    onConflict={() => {
-      setConflictTaskId(task.id)
-      retry()
-    }} />
+  return <Shell section={section}>{content}</Shell>
 }
 
 export function App() {
   const path = window.location.pathname.replace(/\/$/, '')
-  const section = path === '/bank' ? 'bank' : path ? 'practice' : 'today'
-  useEffect(() => {
-    const titles = { bank: '题库', today: '今日任务', practice: '自选练习' }
-    document.title = titles[section] + ' · 备考手记'
-  }, [section])
-
-  let page
-  if (section === 'today') page = <TaskPage />
-  else if (section === 'bank') page = <BankView />
-  else {
-    const match = path.match(/^\/practice\/([^/]+)$/)
-    page = <StatusView kind="error" message="练习地址无效，可从题库重新选题。" />
-    if (match) {
-      try {
-        page = <TaskPage taskId={decodeURIComponent(match[1])} />
-      } catch {
-        // The default message handles a malformed URL.
-      }
+  if (!path) return <TaskPage />
+  if (path === '/bank') return <Shell section="bank"><BankView /></Shell>
+  if (path === '/review') return <Shell section="review"><ReviewHistory /></Shell>
+  const match = path.match(/^\/practice\/([^/]+)$/)
+  if (match) {
+    try {
+      return <TaskPage taskId={decodeURIComponent(match[1])} />
+    } catch {
+      // Malformed percent encoding falls through to the invalid-link message.
     }
   }
-  return <Shell section={section}>{page}</Shell>
+  return <Shell section="practice"><StatusView kind="error" message="练习地址无效，可从题库重新选题。" /></Shell>
 }

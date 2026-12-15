@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test'
+import type { QuestionResult } from '../src/api'
 
 const imagePath = '/api/questions/q1/images/diagram'
 const task = {
@@ -30,6 +31,7 @@ export async function mockApi(page: Page) {
     detailRequests: 0,
     todayRequests: 0,
     savedAnswers: null as Answers | null,
+    results: undefined as QuestionResult[] | undefined,
     submissions: [] as { answers: Answers }[],
     onSubmit: undefined as ((route: Route, answers: Answers) => Promise<void>) | undefined,
     unexpected: [] as string[],
@@ -71,7 +73,7 @@ export async function mockApi(page: Page) {
         }
         return route.fulfill({ json: {
           id: 'result', task_id: task.id, answers: state.savedAnswers,
-          score: 3, max_score: 7, annotations: [], review: null, review_status: 'not_started',
+          score: 3, max_score: 7, annotations: [], results: state.results, review: null, review_status: 'not_started',
         } })
       default:
         state.unexpected.push(key)

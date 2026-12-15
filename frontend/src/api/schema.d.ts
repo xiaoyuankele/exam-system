@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Attempts */
+        get: operations["listAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attempts/{attempt_id}": {
         parameters: {
             query?: never;
@@ -201,6 +218,23 @@ export interface paths {
         };
         /** Get Attempt */
         get: operations["getAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/questions/{question_id}/images/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Explanation Image */
+        get: operations["getAttemptExplanationImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -313,6 +347,37 @@ export interface components {
             review: null;
             /** Annotations */
             annotations: components["schemas"]["Annotation"][];
+            /** Results */
+            results: components["schemas"]["QuestionResult"][];
+        };
+        /** AttemptList */
+        AttemptList: {
+            /** Attempts */
+            attempts: components["schemas"]["AttemptSummary"][];
+        };
+        /** AttemptSummary */
+        AttemptSummary: {
+            /** Id */
+            id: string;
+            /** Task Id */
+            task_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Score */
+            score: number;
+            /** Max Score */
+            max_score: number;
+            /** Correct Count */
+            correct_count: number;
+            /** Wrong Count */
+            wrong_count: number;
+            /** Unanswered Count */
+            unanswered_count: number;
         };
         /** BankQuestion */
         BankQuestion: {
@@ -437,6 +502,25 @@ export interface components {
             url: string;
             /** Alt */
             alt: string;
+        };
+        /** QuestionResult */
+        QuestionResult: {
+            /** Question Id */
+            question_id: string;
+            /** Correct Option Id */
+            correct_option_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "correct" | "wrong" | "unanswered";
+            /**
+             * Explanation
+             * @description 题源解析。[[image:N]] 引用本题解析数组的第 N 张图。
+             */
+            explanation: string;
+            /** Explanation Images */
+            explanation_images: components["schemas"]["QuestionImage"][];
         };
         /** Submission */
         Submission: {
@@ -968,6 +1052,26 @@ export interface operations {
             };
         };
     };
+    listAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptList"];
+                };
+            };
+        };
+    };
     getAttempt: {
         parameters: {
             query?: never;
@@ -989,6 +1093,48 @@ export interface operations {
                 };
             };
             /** @description 作答不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式错误 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAttemptExplanationImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                question_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description 该次作答的本题解析中没有这张图片 */
             404: {
                 headers: {
                     [name: string]: unknown;

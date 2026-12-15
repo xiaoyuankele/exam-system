@@ -1,0 +1,50 @@
+.review-history { min-width: 0; }
+.review-history-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px 20px;
+  margin-bottom: 20px;
+}
+.review-history-heading h1 { margin: 0; font: 700 clamp(30px, 3.3vw, 46px)/1.35 var(--serif); }
+.review-history-heading > span, .history-date, .history-counts { color: var(--muted); font-size: 13px; }
+.history-list { margin: 0; padding: 0; list-style: none; }
+.history-list > li + li { border-top: 1px solid var(--line); }
+.history-record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: clamp(18px, 2.6vw, 30px);
+  color: var(--ink);
+  text-decoration: none;
+}
+.history-record:focus-visible { outline-offset: -3px; }
+.history-record:hover h2, .history-record:focus-visible h2 { text-decoration: underline; text-underline-offset: .2em; }
+.history-info { min-width: 0; }
+.history-info h2, .history-status h2 { font: 700 21px/1.45 var(--serif); overflow-wrap: anywhere; }
+.history-date { margin-top: 5px; font-variant-numeric: tabular-nums; }
+.history-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; }
+.history-counts span { white-space: nowrap; }
+.history-score {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--green);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.history-score > span:first-child { font-size: 13px; }
+.history-score strong { font: 600 26px/1.1 Georgia, serif; }
+.history-score .arrow { align-self: center; margin-left: 9px; }
+.history-status { padding: clamp(20px, 3vw, 34px); line-height: 1.65; overflow-wrap: anywhere; }
+.history-status h2 + p { margin-top: 6px; color: var(--muted); }
+.history-status .secondary { margin-top: 12px; }
+@media (max-width: 600px) {
+  .history-record { flex-direction: column; align-items: flex-start; }
+  .history-info h2 { font-size: 19px; }
+  .history-score { width: 100%; }
+  .history-score .arrow { margin-left: auto; }
+}

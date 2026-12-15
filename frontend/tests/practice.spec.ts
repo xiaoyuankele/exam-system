@@ -10,6 +10,40 @@ const test = base.extend<{ api: Awaited<ReturnType<typeof mockApi>> }>({
   },
 })
 
+test('今日任务经复盘页往返后恢复本任务的选择，交卷后以正式记录为准', async ({ page, api }) => {
+  await page.route('**/api/attempts', route => route.fulfill({ json: { attempts: [] } }))
+  await openTask(page)
+  await page.getByRole('radio', { name: '圆形' }).check()
+  await page.getByRole('link', { name: '复盘' }).click()
+  await expect(page.getByRole('heading', { name: '历次复盘' })).toBeVisible()
+  await page.getByRole('link', { name: '今日任务' }).click()
+  await expect(page.getByRole('radio', { name: '圆形' })).toBeChecked()
+  await page.reload()
+  await expect(page.getByRole('radio', { name: '圆形' })).toBeChecked()
+  api.savedAnswers = { q1: 'square' }
+  await page.reload()
+  await expect(page.getByRole('radio', { name: '正方形' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: '正方形' })).toBeDisabled()
+  expect(await page.evaluate(() => sessionStorage.getItem('exam.practice.v1:practice'))).toBeNull()
+})
+
+test('今日任务交卷后才展示参考答案与题源解析', async ({ page, api }) => {
+  const explanation = '图形的边界由一条闭合曲线构成。'
+  api.results = [
+    { question_id: 'q1', correct_option_id: 'circle', outcome: 'correct', explanation, explanation_images: [] },
+    { question_id: 'q2', correct_option_id: 'two', outcome: 'unanswered', explanation: '', explanation_images: [] },
+  ]
+  await openTask(page)
+  await page.getByRole('radio', { name: '圆形' }).check()
+  expect(api.detailRequests).toBe(0)
+  await expect(page.getByText('参考答案', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(explanation)).toHaveCount(0)
+  await confirmSubmission(page)
+  await expect(page.getByRole('heading', { name: '本次成绩' })).toBeVisible()
+  await expect(page.getByText(explanation)).toBeVisible()
+  await expect(page.getByRole('region', { name: '答题对照' })).toContainText(/参考答案\s*B/)
+})
+
 test('空任务显示空状态，不能交卷', async ({ page, api }) => {
   api.empty = true
   await page.goto('/')

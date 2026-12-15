@@ -3,6 +3,14 @@ import type { Question } from './api'
 
 type Picture = Question['images'][number]
 
+export function optionLabels(options: Question['options']) {
+  const useOriginal = options.every(option => /^[A-Z]$/.test(option.id))
+  return new Map(options.map((option, index) => {
+    const position = index < 26 ? String.fromCharCode(65 + index) : String(index + 1)
+    return [option.id, useOriginal ? option.id : position]
+  }))
+}
+
 function QuestionPicture({ image }: { image: Picture }) {
   const [failed, setFailed] = useState(false)
   return failed

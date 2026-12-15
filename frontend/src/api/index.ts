@@ -5,6 +5,8 @@ export type Question = Schemas['Question']
 export type Task = Schemas['Task']
 export type Annotation = Schemas['Annotation']
 export type Attempt = Schemas['Attempt']
+export type QuestionResult = Schemas['QuestionResult']
+export type AttemptSummary = Schemas['AttemptSummary']
 export type Answers = Schemas['Submission']['answers']
 export type BankQuestion = Schemas['BankQuestion']
 export type ImportPreview = Schemas['ImportPreview']
@@ -69,7 +71,11 @@ export function submitTask(taskId: string, answers: Answers) {
 
 export async function getAttempt(id: string, signal?: AbortSignal): Promise<Attempt> {
   const attempt = await request<Attempt>(`/api/attempts/${encodeURIComponent(id)}`, { signal })
-  return { ...attempt, annotations: attempt.annotations ?? [] }
+  return { ...attempt, annotations: attempt.annotations ?? [], results: attempt.results ?? [] }
+}
+
+export function listAttempts(signal?: AbortSignal) {
+  return request<Schemas['AttemptList']>('/api/attempts', { signal })
 }
 
 function annotationListUrl(taskId: string) {
