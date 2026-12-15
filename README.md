@@ -12,16 +12,18 @@
 
 ## 项目技能架构
 
-前端与后端在各自对话中开发，共用需求和接口约定。Agent 在后端内运行。三类开发交付都使用代码导读技能，沿一次实际操作带用户找到关键代码并验证效果。
+跨端功能从「架构设计（功能）」对话发起。说清想在什么场景完成什么操作，架构对话负责拆分、跟进、联调和汇总交付。「工作流」对话维护协作规则和技能。前端与后端分别实现，软件内 Agent 由后端负责。「前端原理」和「后端原理」按需深入讲解。
+
+例如提到“纸卷做完后补记两小时”，先从 R-08 查到已有的补记入口。若反馈“更正后总时长多算了一次”，沿用 R-08 记录复现步骤，交相关端排查。复验时核对原明细、周合计及刷新后的结果。
 
 ```mermaid
 flowchart TB
     Entry["项目入口 · AGENTS.md"]
-    Ledger["共享需求台账 · REQUIREMENTS.md"]
-    subgraph Design["设计与集成"]
+    Ledger[("共享需求台账 · REQUIREMENTS.md")]
+    subgraph Design["需求与统筹"]
         Requirements["exam-requirements · 收录、修订与查询"]
         Product["exam-product-design · 产品范围与验收"]
-        System["exam-system-dev · 跨模块集成与联调"]
+        Manager["exam-project-manager · 拆分、协调与跟进"]
     end
     subgraph Dev["开发分工"]
         Front["exam-frontend-dev · 页面与交互"]
@@ -35,21 +37,27 @@ flowchart TB
         Review["exam-feedback-dev · 复盘与复测"]
         Plan --> Attempt --> Review
     end
-    Walk["exam-code-walkthrough<br/>实际操作 → 关键代码 → 自己验证"]
-
+    subgraph Delivery["检查与交付"]
+        Quality["exam-quality-review · 独立审查与复验"]
+        System["exam-system-dev · 真实流程联调"]
+        Walk["exam-code-walkthrough · 沿操作读代码"]
+    end
     Entry --> Requirements
     Requirements <--> Ledger
-    Entry --> Product
-    Entry --> System
-    Product --> Ledger
-    System --> Ledger
-    Ledger --> Front
-    Ledger --> Back
-    Front --> Domain
-    Back --> Domain
-    Front ==>|前端交付| Walk
-    Back ==>|后端交付| Walk
-    Agent ==>|Agent 交付| Walk
+    Requirements -->|需要设计| Product
+    Product --> Manager
+    Entry -->|推进开发| Manager
+    Manager <-->|契约与进度| Ledger
+    Manager --> Front
+    Manager --> Back
+    Front -.-> Domain
+    Back -.-> Domain
+    Dev -->|本端验证与导读| Quality
+    Quality -->|问题退回负责端| Manager
+    Quality --> System
+    System -->|验收证据| Ledger
+    System --> Walk
+    Walk -.->|实际使用反馈| Requirements
 
     classDef teaching fill:#ede9fe,stroke:#6d28d9,stroke-width:3px,color:#25134d
     class Walk teaching
@@ -57,4 +65,8 @@ flowchart TB
 
 - [项目规则和技能入口](AGENTS.md)
 - [需求台账和首版联调约定](REQUIREMENTS.md)
+- [跨对话统筹与交接](skills/exam-project-manager/SKILL.md)
+- [质量审查与验证命令](skills/exam-quality-review/SKILL.md)
 - [开发代码导读技能](skills/exam-code-walkthrough/SKILL.md)
+
+变更技能后从仓库根目录运行 `python3 skills/exam-quality-review/scripts/check_workflow.py`，检查项目入口、架构图、技能内部链接及台账编号。角色分工和验收结论另按实际场景复核。

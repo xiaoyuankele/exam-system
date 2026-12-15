@@ -4,6 +4,8 @@
 
 | 开发任务 | 项目技能 |
 | --- | --- |
+| 跨对话拆分、协调、跟进和交付 | [exam-project-manager](skills/exam-project-manager/SKILL.md) |
+| 独立审查、回归复验和工作流检查 | [exam-quality-review](skills/exam-quality-review/SKILL.md) |
 | 前端对话的开发与原理学习 | [exam-frontend-dev](skills/exam-frontend-dev/SKILL.md) |
 | 后端对话的开发与原理学习 | [exam-backend-dev](skills/exam-backend-dev/SKILL.md) |
 | 软件内 Agent 开发与 Python 原理学习 | [exam-agent-dev](skills/exam-agent-dev/SKILL.md) |
@@ -16,6 +18,14 @@
 | 搭建软件、实现跨模块流程或验证集成 | [exam-system-dev](skills/exam-system-dev/SKILL.md) |
 
 按当前开发任务读取对应技能。涉及多模块时，以用户实际使用的路径串联并验收。
+
+## 对话分工
+
+- **架构设计（功能）** 是跨端功能的统一入口。使用项目统筹技能，负责范围、契约、调度、联调、验收结论和版本记录。
+- **工作流** 负责项目技能、分工规则、入口及架构图的一致性。调整协作规则后运行 `python3 skills/exam-quality-review/scripts/check_workflow.py`。
+- **前端开发** 和 **后端开发** 分别负责 `frontend/` 与 `backend/`，软件内 Agent 归后端。跨端并行时各端向架构对话回报，架构对话统一写入该条契约、状态与证据。单端任务由接手对话直接更新台账。
+- **前端原理** 和 **后端原理** 按需深入讲解，开发交付时沿本次改动给出简短导读。
+- 重要变更由独立审查者按质量审查技能只读核验，问题退回负责端，架构对话跟进复验。审查按任务临时安排。
 
 ## 开发原则
 
