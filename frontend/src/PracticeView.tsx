@@ -1,0 +1,242 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Answers, Attempt, Task } from './api'
+import { MaterialBlock } from './QuestionContent'
+import { AnnotationField, type AnnotationControls } from './AnnotationField'
+import './styles.css'
+
+type PracticeProps = {
+  task: Task
+  answers: Answers
+  attempt: Attempt | null
+  busy: boolean
+  submissionError: string | null
+  notice?: string
+  annotationControls?: AnnotationControls
+  onSelect: (questionId: string, optionId: string) => void
+  onSubmit: () => void
+}
+
+type StatusProps = {
+  kind: 'loading' | 'empty' | 'error'
+  message?: string
+  onRetry?: () => void
+}
+
+const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
+})
+
+export function Shell({ children, section }: { children: ReactNode, section: 'today' | 'bank' | 'practice' }) {
+  return (
+    <>
+      <header className="masthead">
+        <div className="masthead-inner">
+          <div className="wordmark"><span className="book-mark" aria-hidden="true" />备考手记</div>
+          <nav className="main-nav" aria-label="主导航">
+            <a href="/" aria-current={section === 'today' ? 'page' : undefined}>今日任务</a>
+            <a href="/bank" aria-current={section === 'bank' ? 'page' : undefined}>题库</a>
+          </nav>
+          <div className="masthead-date"><span className="calendar-mark" aria-hidden="true" />{dateFormat.format(new Date())}</div>
+        </div>
+      </header>
+      <main className="workspace">
+        {section !== 'bank' && <div className="page-caption">{section === 'practice' ? '自选练习' : '今日任务'}</div>}
+        {children}
+      </main>
+    </>
+  )
+}
+
+function PaperArt() {
+  return (
+    <div className="paper-art" aria-hidden="true">
+      <span className="art-back" />
+      <span className="art-front"><i /><b /></span>
+      <span className="art-pencil" />
+    </div>
+  )
+}
+
+const statusTitles = { loading: '正在加载', empty: '今日暂无任务', error: '暂时无法读取' }
+
+export function StatusView({ kind, message, onRetry }: StatusProps) {
+  return (
+      <section className="status-panel panel" role={kind === 'error' ? 'alert' : 'status'}>
+        <PaperArt />
+        <h1>{statusTitles[kind]}</h1>
+        {message && <p>{message}</p>}
+        {onRetry && <button className="primary" onClick={onRetry}>{kind === 'empty' ? '重新查看' : '重试'}</button>}
+      </section>
+  )
+}
+
+function Arrow({ back = false }: { back?: boolean }) {
+  return <span aria-hidden="true" className={back ? 'arrow back' : 'arrow'} />
+}
+
+export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, onSelect, onSubmit }: PracticeProps) {
+  const [page, setPage] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusQuestion = useRef(false)
+  const confirmDialog = useRef<HTMLDialogElement>(null)
+  const total = task.questions.length
+  const index = Math.min(page, total - 1)
+  const question = task.questions[index]
+  const answered = task.questions.filter(q => Object.hasOwn(answers, q.id)).length
+  const unanswered = total - answered
+  const finished = attempt !== null
+  const readOnly = busy || finished
+  const notes = attempt?.annotations ?? annotationControls?.items ?? []
+  const editingQuestion = annotationControls?.editor?.question_id
+  const notesReady = !annotationControls || annotationControls.ready
+  const canSubmit = !busy && notesReady && !annotationControls?.busy && !annotationControls?.error
+
+  useEffect(() => {
+    if (editingQuestion) {
+      const restored = task.questions.findIndex(item => item.id === editingQuestion)
+      if (restored >= 0) setPage(restored)
+    }
+  }, [editingQuestion, task.questions])
+
+  useEffect(() => {
+    if (focusQuestion.current) {
+      heading.current?.focus()
+      focusQuestion.current = false
+    }
+  }, [index])
+
+  async function goToPage(next: number) {
+    if (next === index) {
+      heading.current?.focus()
+      return
+    }
+    if (annotationControls?.editor && !await annotationControls.flush()) return
+    focusQuestion.current = true
+    setPage(next)
+  }
+
+  if (!question) return <StatusView kind="empty" message="今天的任务还没有题目。" />
+
+  const selected = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined
+  const questionState = selected === undefined ? '未答' : '已答'
+  const questionNotes = notes.filter(note => note.question_id === question.id)
+
+  return (
+    <>
+      <div className="task-heading">
+        <div>
+          <h1>{task.title}</h1>
+          <div className="task-meta">
+            <span className={'task-state' + (finished ? ' done' : '')}>{finished ? '已交卷' : '作答中'}</span>
+            <span>单项选择</span><span>共 {total} 题</span>
+          </div>
+        </div>
+        <PaperArt />
+      </div>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      <div className="practice-grid">
+        <section className="panel question-panel" aria-labelledby="question-number">
+          <div className="question-meta">
+            <h2 id="question-number" tabIndex={-1} ref={heading}>
+              <span className="question-bookmark" aria-hidden="true" />第 <b>{String(index + 1).padStart(2, '0')}</b> 题
+            </h2>
+            <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>
+          </div>
+          {!finished && <p className="annotation-hint">单击选项作答，拖选题干或选项文字可标记、写括注。</p>}
+          {questionNotes.length > 0 && <p className="annotation-count" role="status">本题已保存 {questionNotes.length} 处标注</p>}
+          {annotationControls?.loading && <p className="annotation-count" role="status">正在读取标注…</p>}
+          {annotationControls?.error && !notesReady && (
+            <div className="note-load-error">
+              <p role="alert">{annotationControls.error}</p>
+              <button className="secondary" onClick={annotationControls.retryLoad}>重新读取标注</button>
+            </div>
+          )}
+          {question.number != null && <div className="source-number">原卷第 {question.number} 题</div>}
+          {question.material && <MaterialBlock key={question.material.id} material={question.material} />}
+          <AnnotationField questionId={question.id} text={question.stem} images={question.images}
+            annotations={questionNotes} controls={annotationControls} disabled={readOnly} />
+          <fieldset className="option-list" aria-labelledby="question-stem" disabled={readOnly}>
+            {question.options.map((option, i) => {
+              const checked = selected === option.id
+              const letter = i < 26 ? String.fromCharCode(65 + i) : String(i + 1)
+              return (
+                <div key={option.id} className={'option' + (checked ? ' selected' : '')}
+                  onClick={event => {
+                    if (readOnly || !(event.target instanceof Element)) return
+                    if (event.target.closest('button, label, input, textarea, .annotation-editor, [data-annotation-mark], [data-annotation-note]')) return
+                    if (window.getSelection()?.isCollapsed === false) return
+                    onSelect(question.id, option.id)
+                  }}>
+                  <label className="option-control">
+                    <input type="radio" name={question.id} value={option.id} checked={checked}
+                      aria-label={option.text.replace(/\[\[image:\d+\]\]/g, '〔图〕').trim() || '选项 ' + letter}
+                      onChange={() => onSelect(question.id, option.id)} />
+                    <span aria-hidden="true" className="option-letter">{letter}</span>
+                  </label>
+                  <div className="option-main">
+                    <AnnotationField questionId={question.id} optionId={option.id} optionLetter={letter}
+                      text={option.text} images={option.images} annotations={questionNotes}
+                      controls={annotationControls} disabled={readOnly} />
+                  </div>
+                  {checked && <span className="tick" aria-hidden="true" />}
+                </div>
+              )
+            })}
+          </fieldset>
+          <nav className="pager" aria-label="翻题">
+            <button className="secondary" disabled={busy || index === 0} onClick={() => void goToPage(index - 1)}><Arrow back />上一题</button>
+            <a className="mobile-card-link" href="#answer-card">答题卡</a>
+            <span className="page-count">{index + 1} / {total}</span>
+            <button className="secondary" disabled={busy || index === total - 1} onClick={() => void goToPage(index + 1)}>下一题<Arrow /></button>
+          </nav>
+        </section>
+        <aside id="answer-card" className="panel answer-card" aria-labelledby="card-heading">
+          {attempt && (
+            <section className="score-block" aria-labelledby="score-heading">
+              <h2 id="score-heading">本次成绩</h2>
+              <p className="score"><strong>{attempt.score}</strong><span> / {attempt.max_score} 分</span></p>
+            </section>
+          )}
+          <div className="card-body">
+            <div className="card-header">
+              <h2 id="card-heading">答题卡</h2>
+              <span className="grid-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+            </div>
+            <div className="progress-label"><span>作答进度</span><span><strong>{answered}</strong> / {total}</span></div>
+            <progress value={answered} max={total} aria-label="作答进度" />
+            <nav className="number-grid" aria-label="题号导航">
+              {task.questions.map((q, i) => {
+                const hasAnswer = Object.hasOwn(answers, q.id)
+                return (
+                  <button key={q.id} aria-current={i === index ? 'step' : undefined}
+                    aria-label={'第 ' + (i + 1) + ' 题，' + (hasAnswer ? '已答' : '未答')}
+                    className={'number' + (hasAnswer ? ' filled' : '')}
+                    disabled={busy} onClick={() => void goToPage(i)}>{String(i + 1).padStart(2, '0')}</button>
+                )
+              })}
+            </nav>
+            <div className="card-legend"><span><i className="filled-key" />已答 {answered}</span><span><i />未答 {unanswered}</span></div>
+            {!finished && (
+              <div className="submit-area">
+                {submissionError && <p role="alert" className="submit-error">{submissionError}</p>}
+                <button className="primary" disabled={!canSubmit} onClick={() => submissionError ? onSubmit() : confirmDialog.current?.showModal()}>
+                  {busy ? '正在交卷…' : submissionError ? '重试交卷' : '正式交卷'}{!busy && <Arrow />}
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+      {!finished && (
+        <dialog ref={confirmDialog} className="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-note">
+          <h2 id="confirm-title">确认提交本次作答？</h2>
+          <p id="confirm-note">{unanswered ? '还有 ' + unanswered + ' 题未答，未答题按 0 分计。' : '已完成全部 ' + total + ' 道题。'}交卷后无法修改答案。</p>
+          <div className="dialog-actions">
+            <button className="secondary" autoFocus onClick={() => confirmDialog.current?.close()}>继续作答</button>
+            <button className="primary" onClick={() => { confirmDialog.current?.close(); onSubmit() }}>确认交卷</button>
+          </div>
+        </dialog>
+      )}
+    </>
+  )
+}

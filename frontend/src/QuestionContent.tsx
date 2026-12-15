@@ -1,0 +1,53 @@
+import { Fragment, useState, type ReactNode } from 'react'
+import type { Question } from './api'
+
+type Picture = Question['images'][number]
+
+function QuestionPicture({ image }: { image: Picture }) {
+  const [failed, setFailed] = useState(false)
+  return failed
+    ? <span className="picture-error" role="status"><strong>配图加载失败</strong> {image.alt}</span>
+    : <img src={image.url} alt={image.alt} onError={() => setFailed(true)} />
+}
+
+type IllustratedProps = {
+  text: string
+  images?: Picture[]
+  renderPart?: (content: ReactNode, start: number, end: number) => ReactNode
+}
+
+export function IllustratedText({ text, images = [], renderPart }: IllustratedProps) {
+  const referenced = new Set<number>()
+  let offset = 0
+  const pieces = text.split(/(\[\[image:\d+\]\])/g).map((part, index) => {
+    if (!part) return null
+    const start = offset
+    offset += part.length
+    let content: ReactNode = part
+    const marker = /^\[\[image:(\d+)\]\]$/.exec(part)
+    if (marker) {
+      const position = Number(marker[1]) - 1
+      const image = images[position]
+      referenced.add(position)
+      content = image
+        ? <span className="inline-picture"><QuestionPicture key={image.url} image={image} /></span>
+        : <span className="picture-error">配图缺失</span>
+    }
+    return <Fragment key={index}>{renderPart ? renderPart(content, start, offset) : content}</Fragment>
+  })
+  return <>
+    {pieces}
+    {images.map((image, index) => !referenced.has(index) && (
+      <span className="question-figure" key={index}><QuestionPicture key={image.url} image={image} /></span>
+    ))}
+  </>
+}
+
+export function MaterialBlock({ material }: { material: NonNullable<Question['material']> }) {
+  return (
+    <details className="material-block" open>
+      <summary>阅读材料</summary>
+      <p><IllustratedText text={material.text} images={material.images} /></p>
+    </details>
+  )
+}

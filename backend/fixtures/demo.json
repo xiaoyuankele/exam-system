@@ -1,0 +1,44 @@
+{
+  "title": "行测专项练习（原创演示）",
+  "questions": [
+    {
+      "id": "q1",
+      "question_key": "demo-monthly-increase",
+      "version": 1,
+      "source": "原创演示题",
+      "stem": "某社区上月收到居民建议 80 条，本月收到 100 条。本月收到的建议数量比上月增长了多少？",
+      "options": [
+        {"id": "a", "text": "25%"},
+        {"id": "b", "text": "20%"},
+        {"id": "c", "text": "80%"},
+        {"id": "d", "text": "125%"}
+      ],
+      "correct_option_id": "a",
+      "points": 1,
+      "images": []
+    },
+    {
+      "id": "q2",
+      "question_key": "demo-triangular-arrays",
+      "version": 1,
+      "source": "原创演示题",
+      "stem": "观察下图，从左至右每组在上一组的下方增加一排圆点。按此规律，第四组一共有多少个圆点？",
+      "options": [
+        {"id": "a", "text": "9 个"},
+        {"id": "b", "text": "10 个"},
+        {"id": "c", "text": "11 个"},
+        {"id": "d", "text": "12 个"}
+      ],
+      "correct_option_id": "b",
+      "points": 1,
+      "images": [
+        {
+          "id": "img-q2",
+          "alt": "三组圆点从左至右排列。第一组一排 1 个，第二组两排分别为 1、2 个，第三组三排分别为 1、2、3 个。",
+          "media_type": "image/png",
+          "file": "dot-groups.png"
+        }
+      ]
+    }
+  ]
+}

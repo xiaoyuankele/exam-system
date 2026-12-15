@@ -1,0 +1,149 @@
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from . import exam_store
+from .bank_api import bank_router
+from .models import (
+    Annotation, AnnotationInput, AnnotationList, Attempt, ErrorResponse,
+    Submission, SubmissionResult, TaskResponse, TodayResponse,
+)
+
+
+DEFAULT_DB = Path(__file__).parent / "data" / "exam.sqlite3"
+
+
+def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None) -> FastAPI:
+    path = Path(db_path or os.getenv("EXAM_DB_PATH") or DEFAULT_DB)
+    if seed_demo is None:
+        seed_demo = os.getenv("EXAM_SEED_DEMO", "1") != "0"
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        exam_store.initialize(path, seed=seed_demo)
+        yield
+
+    app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
+    app.include_router(bank_router(path))
+
+    @app.exception_handler(exam_store.StoreError)
+    async def store_error(request: Request, exc: exam_store.StoreError):
+        return JSONResponse({"code": exc.code, "message": exc.message}, status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        return JSONResponse(
+            {"code": "invalid_request", "message": "请求格式无效，请检查必填字段、数据类型和文本编码。"},
+            status_code=422,
+        )
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        return JSONResponse(
+            {"code": f"http_{exc.status_code}", "message": str(exc.detail)},
+            status_code=exc.status_code,
+            headers=exc.headers,
+        )
+
+    @app.get("/api/tasks/today", response_model=TodayResponse, operation_id="getTodayTask")
+    def get_today():
+        return exam_store.today(path)
+
+    @app.get(
+        "/api/tasks/{task_id}",
+        response_model=TaskResponse,
+        operation_id="getTaskById",
+        responses={
+            404: {"model": ErrorResponse, "description": "任务不存在"},
+            422: {"model": ErrorResponse, "description": "请求格式错误"},
+        },
+    )
+    def get_task(task_id: str):
+        return exam_store.task_by_id(path, task_id)
+
+    annotation_errors = {
+        404: {"model": ErrorResponse, "description": "任务不存在"},
+        422: {"model": ErrorResponse, "description": "请求格式、题目归属或原文范围无效"},
+    }
+    annotation_write_errors = {
+        **annotation_errors,
+        409: {"model": ErrorResponse, "description": "任务已交卷或同一批注 ID 的定位发生变化"},
+    }
+
+    @app.get(
+        "/api/tasks/{task_id}/annotations",
+        response_model=AnnotationList,
+        operation_id="getTaskAnnotations",
+        responses=annotation_errors,
+    )
+    def get_annotations(task_id: str):
+        return exam_store.list_annotations(path, task_id)
+
+    @app.put(
+        "/api/tasks/{task_id}/annotations/{annotation_id}",
+        response_model=Annotation,
+        operation_id="putTaskAnnotation",
+        responses=annotation_write_errors,
+    )
+    def put_annotation(task_id: str, annotation_id: str, annotation: AnnotationInput):
+        return exam_store.put_annotation(path, task_id, annotation_id, annotation.model_dump())
+
+    @app.delete(
+        "/api/tasks/{task_id}/annotations/{annotation_id}",
+        status_code=204,
+        response_class=Response,
+        operation_id="deleteTaskAnnotation",
+        responses=annotation_write_errors,
+    )
+    def delete_annotation(task_id: str, annotation_id: str):
+        exam_store.delete_annotation(path, task_id, annotation_id)
+        return Response(status_code=204)
+
+    @app.get(
+        "/api/questions/{question_id}/images/{image_id}",
+        response_class=Response,
+        operation_id="getQuestionImage",
+        responses={
+            200: {"content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}},
+            404: {"model": ErrorResponse, "description": "图片不存在或不属于该题目"},
+            422: {"model": ErrorResponse, "description": "请求格式错误"},
+        },
+    )
+    def get_image(question_id: str, image_id: str):
+        data, media_type = exam_store.image(path, question_id, image_id)
+        return Response(content=data, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
+
+    @app.put(
+        "/api/tasks/{task_id}/submission",
+        response_model=SubmissionResult,
+        operation_id="submitTask",
+        responses={
+            404: {"model": ErrorResponse, "description": "任务不存在"},
+            409: {"model": ErrorResponse, "description": "该任务已经使用其他答案交卷"},
+            422: {"model": ErrorResponse, "description": "请求格式或答案无效"},
+        },
+    )
+    def submit_task(task_id: str, submission: Submission):
+        return exam_store.submit(path, task_id, submission.answers)
+
+    @app.get(
+        "/api/attempts/{attempt_id}",
+        response_model=Attempt,
+        operation_id="getAttempt",
+        responses={
+            404: {"model": ErrorResponse, "description": "作答不存在"},
+            422: {"model": ErrorResponse, "description": "请求格式错误"},
+        },
+    )
+    def get_attempt(attempt_id: str):
+        return exam_store.attempt(path, attempt_id)
+
+    return app
+
+
+app = create_app()

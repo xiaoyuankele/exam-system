@@ -1,0 +1,65 @@
+# 本地练习与题库服务
+
+在仓库根目录使用 Python 3.12 执行以下命令。
+
+```sh
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+启动后可在交互文档中查看题库、任务和作答接口。Vite 开发服务可将同源 `/api` 请求转发到 `http://127.0.0.1:8000`。[交互文档](http://127.0.0.1:8000/docs)
+
+## 数据库与联调
+
+启动时，服务将按编号迁移默认数据库 `backend/data/exam.sqlite3`。如果当天还没有任务，服务按本机日期加入两道原创演示题，每题 1 分。重启时沿用原数据库，历史提交保留。
+
+联调时用下面的命令新建一个隔离库。要验证重启恢复，在同一终端按 Ctrl+C，然后重新执行最后一行，沿用当前的 `EXAM_DB_PATH`。
+
+```sh
+exam_test_dir=$(mktemp -d)
+export EXAM_DB_PATH="$exam_test_dir/exam.sqlite3"
+backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+要验证空任务，使用新的数据库路径并设置 `EXAM_SEED_DEMO=0`。自动化测试也可调用 `create_app(db_path=..., seed_demo=False)`。
+
+## 从 ZIP 到一次独立练习
+
+1. 将一份 ERRRC 格式的 UTF-8 Markdown 和它引用的本地图片按原有相对目录打包。把 ZIP 原始字节以 `application/zip` 发送至 `POST /api/bank/imports/preview`。接口返回卷名、模块内原题号、qid、候选答案、标准答案、材料、解析和阻塞问题。预览中的图片使用 `/api/bank/imports/{id}/images/{image_id}`。
+2. `issues` 为空时，调用 `POST /api/bank/imports/{id}/commit`。同卷同 qid 的相同内容计入 `skipped`，内容改变时创建新版本并计入 `revised`。重试同一个确认会返回该次确认的原结果。并行预览遇到相互冲突的修订时返回 409，可以重新预览。
+3. 从 `GET /api/bank/questions` 按卷名和题号选择当前版本 ID，再向 `POST /api/bank/practices` 发送 `{"question_ids":[…]}`。打开 `GET /api/tasks/{task_id}` 取得按选择顺序排列的题目，用原有交卷接口评分。独立练习固定到组题时的版本，练习前后都可按 task_id 找回。
+
+**前端显示图片**　题干、材料和选项的图片分别属于本题的 `images`、`material.images` 和对应的 `option.images`。混排文本里的 `[[image:N]]` 对应本字段数组中的第 N 张图，序号从 1 开始。纯图片选项的 `text` 可为空，选择时仍提交该选项的 `id`。解析的占位符使用专属数组 `explanation_images`，同一公式多次出现时每次都有独立位置。将文字作为文本节点渲染，将图片作为使用接口 URL 和 alt 的 `img` 元素渲染。没有占位符时按顺序显示随附图片。练习接口只返回答题所需内容。
+
+2026-11-24 在独立临时库验证指定的 2026 国考地市级资料分析样卷。首次导入 20 题，再次导入跳过 20 题。4 组共享材料共服务 20 题，82 张不同 PNG 与原件逐字节相符，75 处解析插图均保留顺序。第 5、18 题各有四个纯图片选项，第 15 题有题干图。选择这三题交卷得 3/3，重开应用仍可恢复成绩。公开测试使用自制试题和生成的图片。
+
+## 作答时标记和写括注
+
+作答页从 `GET /api/tasks/{task_id}/annotations` 恢复这次练习的批注。保存时由客户端生成批注 ID，向 `PUT /api/tasks/{task_id}/annotations/{annotation_id}` 发送完整记录。下面的请求在演示题 q1 的题干中标记“上月”。
+
+```json
+{"question_id":"q1","target":"stem","option_id":null,"start":3,"end":5,"quote":"上月","note":""}
+```
+
+- 在同一地址重发只保留一条记录。填写或修改 `note` 即可添加括注，使用 DELETE 取消。选项批注传 `target: "option"` 和实际的 `option_id`。
+- `start`、`end` 按原字符串的 UTF-16 单位计算，包含起点、排除终点。`quote` 必须与该位置的原文相同。图片后的文字按完整 `[[image:N]]` 占位符计算偏移，跨图选区包含整个占位符。标记整个题干或选项时传两个 null 和空字符串 `quote`，纯图选项也可使用这种方式。
+- 正式交卷后，从 `GET /api/attempts/{attempt_id}` 的 `annotations` 数组回看。保存或取消批注与交卷共用 SQLite 写事务。先保存的内容进入正式记录，先交卷则后续修改返回 409。新建练习有独立的批注，旧作答返回空数组。
+
+## 正式交卷
+
+先读 `GET /api/tasks/today`。首次向该任务的 `/submission` 发起 PUT 时，SQLite 在同一事务中校验所选答案、计算得分，并保存题目版本、来源、选项、正确答案、计分规则和分值。按任务设置的唯一约束保证只有一条正式作答。重复提交时按题目与选项的映射比较，键顺序不影响结果。更改有效答案返回 409。未知题目、无效选项和请求格式错误返回 422。
+
+刷新后从今日任务取出 `attempt_id`，调用 `GET /api/attempts/{attempt_id}` 取回成绩。漏答得 0 分，本轮 `review_status` 为 `not_started`，`review` 为 null。
+
+## 契约与验证
+
+```sh
+backend/.venv/bin/python -m backend.export_openapi
+backend/.venv/bin/python -m pip install -r backend/requirements-test.txt
+backend/.venv/bin/python -m unittest discover -s backend/tests -v
+```
+
+前端使用 `backend/openapi.json` 生成类型。测试逐例创建临时数据库，覆盖导出契约一致性、空任务、图片归属、漏答与错答计分、重试、冲突、请求校验、并发和成绩恢复。
+
+2026-11-24 的真实 HTTP 验证使用隔离库。Uvicorn 进程 41330 交卷后退出，进程 41412 从同一库查回作答 `340dfe02-394b-4372-99d2-7e60e9e986cd`，答案为 `{"q1":"a"}`，成绩为 1/2。重放请求返回 200 和同一个 ID。提交不同有效答案返回 409，三类非法请求分别返回 422。题图返回 `image/png`，1523 字节与原文件相同，使用另一道题的 ID 取图返回 404。
