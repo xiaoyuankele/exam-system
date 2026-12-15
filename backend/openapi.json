@@ -253,6 +253,190 @@
         }
       }
     },
+    "/api/study-time": {
+      "get": {
+        "tags": [
+          "备考时间"
+        ],
+        "summary": "Get Study Time",
+        "operationId": "getStudyTime",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyTime"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期、时长或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/study-time/plan": {
+      "put": {
+        "tags": [
+          "备考时间"
+        ],
+        "summary": "Set Plan",
+        "operationId": "setStudyPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "日期、时长或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/study-time/entries/{id}": {
+      "put": {
+        "tags": [
+          "备考时间"
+        ],
+        "summary": "Save Entry",
+        "operationId": "saveStudyEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyEntryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "日期、时长或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "计时状态已变化，请重新读取",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/study-time/timer": {
+      "post": {
+        "tags": [
+          "备考时间"
+        ],
+        "summary": "Timer",
+        "operationId": "updateStudyTimer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "日期、时长或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "计时状态已变化，请重新读取",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/today": {
       "get": {
         "summary": "Get Today",
@@ -1488,6 +1672,190 @@
         ],
         "title": "QuestionResult"
       },
+      "StudyEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "theory",
+              "practice",
+              "mock",
+              "review"
+            ],
+            "title": "Activity"
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "timer"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "activity",
+          "seconds",
+          "source"
+        ],
+        "title": "StudyEntry"
+      },
+      "StudyEntryInput": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "theory",
+              "practice",
+              "mock",
+              "review"
+            ],
+            "title": "Activity"
+          },
+          "seconds": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 1.0,
+            "title": "Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "activity",
+          "seconds"
+        ],
+        "title": "StudyEntryInput"
+      },
+      "StudyTime": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "planned_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Minutes"
+          },
+          "total_seconds": {
+            "type": "integer",
+            "title": "Total Seconds"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/StudyEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "timer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyTimer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "week_start",
+          "planned_minutes",
+          "total_seconds",
+          "entries",
+          "timer"
+        ],
+        "title": "StudyTime"
+      },
+      "StudyTimer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "theory",
+              "practice",
+              "mock",
+              "review"
+            ],
+            "title": "Activity"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "paused"
+            ],
+            "title": "State"
+          },
+          "elapsed_seconds": {
+            "type": "integer",
+            "title": "Elapsed Seconds"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "activity",
+          "state",
+          "elapsed_seconds",
+          "version"
+        ],
+        "title": "StudyTimer"
+      },
       "Submission": {
         "properties": {
           "answers": {
@@ -1567,6 +1935,55 @@
         ],
         "title": "TaskResponse"
       },
+      "TimerCommand": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "pause",
+              "resume",
+              "finish"
+            ],
+            "title": "Action"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "theory",
+                  "practice",
+                  "mock",
+                  "review"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "version"
+        ],
+        "title": "TimerCommand"
+      },
       "TodayResponse": {
         "properties": {
           "task": {
@@ -1585,6 +2002,35 @@
           "task"
         ],
         "title": "TodayResponse"
+      },
+      "WeekPlan": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "planned_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10080.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Minutes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "planned_minutes"
+        ],
+        "title": "WeekPlan"
       }
     }
   }

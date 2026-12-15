@@ -58,6 +58,13 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 每题的判定依据交卷时的评分快照，题源解析来自该次练习固定的题目版本。缺少解析时返回空文本和空图片数组。解析中的 `[[image:N]]` 对应 `explanation_images` 的第 N 项；使用该项返回的 URL，即可通过本次作答、题目和图片三者的归属检查取得原图。
 
+## 备考时间
+
+`GET /api/study-time?day=YYYY-MM-DD` 返回所选日期所在周的计划和已完成明细，周一开始。省略日期时查询本周。`today` 始终取服务器本机日期，`timer` 返回全局正在运行或暂停的计时。
+
+- `PUT /api/study-time/plan` 按周更新目标，接受 1–10080 分钟或 null。补记与更正使用 `PUT /api/study-time/entries/{id}`，时长为 1–86400 秒，同一条记录重试时复用 UUID。
+- `POST /api/study-time/timer` 开始时传入新 UUID、活动和版本 0。暂停、继续、结束时使用最近一次读取到的 ID 和版本。成功返回 204；遇到 409 时重新读取当前计时。计时跨周归开始日，扣除暂停后按整秒入账，最少 1 秒。更正已结束的计时时保留 `timer` 来源。
+
 ## 契约与验证
 
 ```sh

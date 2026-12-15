@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from . import exam_store
 from .bank_api import bank_router
+from .study_time_api import study_time_router
 from .models import (
     Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse,
     Submission, SubmissionResult, TaskResponse, TodayResponse,
@@ -30,6 +31,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
     app.include_router(bank_router(path))
+    app.include_router(study_time_router(path))
 
     @app.exception_handler(exam_store.StoreError)
     async def store_error(request: Request, exc: exam_store.StoreError):
