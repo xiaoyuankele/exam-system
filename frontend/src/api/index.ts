@@ -10,6 +10,12 @@ export type AttemptSummary = Schemas['AttemptSummary']
 export type Answers = Schemas['Submission']['answers']
 export type BankQuestion = Schemas['BankQuestion']
 export type ImportPreview = Schemas['ImportPreview']
+export type StudyTime = Schemas['StudyTime']
+export type StudyTimer = Schemas['StudyTimer']
+export type StudyEntry = Schemas['StudyEntry']
+export type StudyEntryInput = Schemas['StudyEntryInput']
+export type WeekPlan = Schemas['WeekPlan']
+export type TimerCommand = Schemas['TimerCommand']
 
 export class ApiError extends Error {
   readonly status: number
@@ -124,4 +130,29 @@ export function createPractice(ids: string[]) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question_ids: ids } satisfies Schemas['PracticeSelection']),
   })
+}
+
+export function getStudyTime(day?: string, signal?: AbortSignal): Promise<StudyTime> {
+  const query = day === undefined ? '' : `?day=${encodeURIComponent(day)}`
+  return request<StudyTime>(`/api/study-time${query}`, { signal })
+}
+
+async function sendStudyUpdate(url: string, method: 'PUT' | 'POST', body: object): Promise<void> {
+  await requestResponse(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+export function setStudyPlan(plan: WeekPlan): Promise<void> {
+  return sendStudyUpdate('/api/study-time/plan', 'PUT', plan)
+}
+
+export function saveStudyEntry(id: string, input: StudyEntryInput): Promise<void> {
+  return sendStudyUpdate(`/api/study-time/entries/${encodeURIComponent(id)}`, 'PUT', input)
+}
+
+export function updateStudyTimer(command: TimerCommand): Promise<void> {
+  return sendStudyUpdate('/api/study-time/timer', 'POST', command)
 }

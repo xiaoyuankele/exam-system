@@ -4,6 +4,7 @@ import type { Answers, Task } from './api'
 import { PracticeView, Shell, StatusView } from './PracticeView'
 import { BankView } from './BankView'
 import { ReviewHistory } from './ReviewHistory'
+import { StudyTimeView } from './StudyTimeView'
 import { errorMessage, useRead } from './useRead'
 import { readUnsubmittedAnnotation, useAnnotations } from './useAnnotations'
 
@@ -135,6 +136,7 @@ export function App() {
   if (!path) return <TaskPage />
   if (path === '/bank') return <Shell section="bank"><BankView /></Shell>
   if (path === '/review') return <Shell section="review"><ReviewHistory /></Shell>
+  if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>
   const match = path.match(/^\/practice\/([^/]+)$/)
   if (match) {
     try {

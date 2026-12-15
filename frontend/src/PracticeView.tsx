@@ -33,7 +33,9 @@ const reviewFilters = [
   { value: 'unanswered', label: '只看未答' },
 ] as const
 
-const pageTitles = { today: '今日任务', bank: '题库', practice: '自选练习', review: '历次复盘', submitted: '作答复盘' }
+const pageTitles = {
+  today: '今日任务', bank: '题库', practice: '自选练习', review: '历次复盘', submitted: '作答复盘', time: '备考时间',
+}
 
 export function Shell({ children, section }: { children: ReactNode, section: keyof typeof pageTitles }) {
   const title = pageTitles[section]
@@ -49,12 +51,13 @@ export function Shell({ children, section }: { children: ReactNode, section: key
             <a href="/" aria-current={section === 'today' ? 'page' : undefined}>今日任务</a>
             <a href="/bank" aria-current={section === 'bank' ? 'page' : undefined}>题库</a>
             <a href="/review" aria-current={section === 'review' || section === 'submitted' ? 'page' : undefined}>复盘</a>
+            <a href="/time" aria-current={section === 'time' ? 'page' : undefined}>备考时间</a>
           </nav>
           <div className="masthead-date"><span className="calendar-mark" aria-hidden="true" />{dateFormat.format(new Date())}</div>
         </div>
       </header>
       <main className="workspace">
-        {section !== 'bank' && section !== 'review' && <div className="page-caption">{title}</div>}
+        {['today', 'practice', 'submitted'].includes(section) && <div className="page-caption">{title}</div>}
         {children}
       </main>
     </>

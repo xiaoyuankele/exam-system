@@ -26,7 +26,7 @@ h2:focus:not(:focus-visible) { outline: none; }
 .masthead { border-top: 4px solid var(--green); border-bottom: 1px solid #d8dcd0; background: #fcfbf6; }
 .masthead-inner, .workspace { width: min(1120px, calc(100% - 80px)); margin-inline: auto; }
 .masthead-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.main-nav { display: flex; align-items: center; gap: 6px; margin-right: auto; }
+.main-nav { display: flex; align-items: center; gap: 6px; margin-right: auto; white-space: nowrap; }
 .main-nav a { padding: 8px 13px; border-radius: 5px; color: var(--muted); text-decoration: none; font-size: 14px; }
 .main-nav a:hover, .main-nav a[aria-current="page"] { color: var(--green); background: #e8eee3; }
 .main-nav a[aria-current="page"] { font-weight: 650; }
@@ -211,6 +211,7 @@ progress::-moz-progress-bar { background: #68816a; border-radius: 5px; }
   .primary:not(:disabled):hover, .number.filled:hover { background: #163b2f; }
 }
 @media (max-width: 780px) {
+  .masthead-date { display: none; }
   .masthead-inner, .workspace { width: calc(100% - 40px); }
   .workspace { padding-block: 29px 38px; }
   .practice-grid { grid-template-columns: minmax(0, 1fr) minmax(205px, .46fr); gap: 14px; }
@@ -222,7 +223,6 @@ progress::-moz-progress-bar { background: #68816a; border-radius: 5px; }
   .masthead-inner { min-height: 55px; }
   .wordmark { font-size: 20px; gap: 8px; }
   .book-mark { transform: scale(.85); margin-left: -2px; }
-  .masthead-date { display: none; }
   .main-nav { margin-right: 0; }
   .main-nav a { padding: 8px 9px; }
   .calendar-mark { display: none; }
@@ -245,8 +245,11 @@ progress::-moz-progress-bar { background: #68816a; border-radius: 5px; }
   .bank-filter select { width: 100%; }
   .bank-actions { gap: 6px 8px; }
 }
+@media (max-width: 490px) {
+  .masthead-inner { gap: 5px; flex-wrap: wrap; padding-block: 9px; }
+  .main-nav { width: 100%; justify-content: space-between; }
+}
 @media (max-width: 340px) {
-  .masthead-inner { gap: 6px; flex-wrap: wrap; }
   .main-nav { gap: 1px; }
   .main-nav a { white-space: nowrap; padding-inline: 6px; }
   .masthead-inner, .workspace { width: calc(100% - 20px); }

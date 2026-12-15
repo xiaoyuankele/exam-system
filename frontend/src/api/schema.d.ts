@@ -89,6 +89,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/study-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Study Time */
+        get: operations["getStudyTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study-time/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Plan */
+        put: operations["setStudyPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study-time/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Entry */
+        put: operations["saveStudyEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study-time/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timer */
+        post: operations["updateStudyTimer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/today": {
         parameters: {
             query?: never;
@@ -522,6 +590,93 @@ export interface components {
             /** Explanation Images */
             explanation_images: components["schemas"]["QuestionImage"][];
         };
+        /** StudyEntry */
+        StudyEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "theory" | "practice" | "mock" | "review";
+            /** Seconds */
+            seconds: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "timer";
+        };
+        /** StudyEntryInput */
+        StudyEntryInput: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "theory" | "practice" | "mock" | "review";
+            /** Seconds */
+            seconds: number;
+        };
+        /** StudyTime */
+        StudyTime: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Planned Minutes */
+            planned_minutes: number | null;
+            /** Total Seconds */
+            total_seconds: number;
+            /** Entries */
+            entries: components["schemas"]["StudyEntry"][];
+            timer: components["schemas"]["StudyTimer"] | null;
+        };
+        /** StudyTimer */
+        StudyTimer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "theory" | "practice" | "mock" | "review";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused";
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /** Version */
+            version: number;
+        };
         /** Submission */
         Submission: {
             /** Answers */
@@ -549,9 +704,36 @@ export interface components {
         TaskResponse: {
             task: components["schemas"]["Task"];
         };
+        /** TimerCommand */
+        TimerCommand: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "pause" | "resume" | "finish";
+            /** Version */
+            version: number;
+            /** Activity */
+            activity?: ("theory" | "practice" | "mock" | "review") | null;
+        };
         /** TodayResponse */
         TodayResponse: {
             task: components["schemas"]["Task"] | null;
+        };
+        /** WeekPlan */
+        WeekPlan: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Planned Minutes */
+            planned_minutes: number | null;
         };
     };
     responses: never;
@@ -746,6 +928,150 @@ export interface operations {
                 };
             };
             /** @description 导入内容、选题或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStudyTime: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyTime"];
+                };
+            };
+            /** @description 日期、时长或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setStudyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeekPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 日期、时长或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveStudyEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyEntryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 计时状态已变化，请重新读取 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 日期、时长或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateStudyTimer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimerCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 计时状态已变化，请重新读取 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 日期、时长或请求格式无效 */
             422: {
                 headers: {
                     [name: string]: unknown;
