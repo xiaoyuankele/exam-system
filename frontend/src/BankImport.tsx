@@ -129,16 +129,17 @@ export function BankImport({ active, empty, expand, onCommitted }: {
   }
 
   if (!active && !empty) return null
+  const SampleHeading = active ? 'h3' : 'h2'
   const starter = <div className="bank-samples">
     <div className="bank-starter">
       <BookOpenCheck size={25} />
-      <div><h3>资料分析 · 原创专项</h3><p>6 份材料 · 24 道题 · 8 个考点，每个考点可练 3 次。</p></div>
+      <div><SampleHeading>资料分析 · 原创专项</SampleHeading><p>6 份材料 · 24 道题 · 8 个考点，每个考点可练 3 次。</p></div>
       <button type="button" className="secondary" disabled={busy} onClick={() => upload('starter')}>预览原创专项</button>
       <a href="/api/bank/starter.md" download><Download size={15} />下载 Markdown 模板</a>
     </div>
     <div className="bank-starter">
       <BookOpenCheck size={25} />
-      <div><h3>社区阅读 · 混合练习</h3><p>4 道客观题 · 2 道主观题，练习概括问题和提出建议。</p></div>
+      <div><SampleHeading>社区阅读 · 混合练习</SampleHeading><p>4 道客观题 · 2 道主观题，练习概括问题和提出建议。</p></div>
       <button type="button" className="secondary" disabled={busy} onClick={() => upload('mixed')}>预览混合练习</button>
       <a href="/api/bank/mixed.md" download><Download size={15} />下载混合练习样卷</a>
     </div>

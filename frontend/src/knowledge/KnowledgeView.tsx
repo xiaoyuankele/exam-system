@@ -9,6 +9,7 @@ import { useKnowledge } from './DueSummary'
 import { CheckHistory, readDraft, SelfCheck } from './SelfCheck'
 import { PracticeEvidence, PracticeLink, Sources, Tomorrow } from './StudyLinks'
 import { due, groups, inGroup, mapUrl, topicKey, type Group } from './topics'
+import '../learning/chapter.css'
 import './knowledge.css'
 
 export function KnowledgeView() {
@@ -124,7 +125,7 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
   }, [visible])
 
   return <div className="knowledge">
-    <header className="km-top">
+    <header className="km-top chapter-heading">
       <h1>知识地图</h1>
       <div className="km-coverage">
         <span>参考目录 · 已学 {learned} / {builtin.length} 个考点</span>
@@ -151,8 +152,8 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
             <div className="km-row km-breadcrumbs">
               <span>{selected.module}　/　{selected.category}</span>
               <div className="km-arrows">
-                <button aria-label="上一考点" disabled={!previous} onClick={() => choose(previous)}><ChevronLeft size={18} /></button>
-                <button aria-label="下一考点" disabled={!next} onClick={() => choose(next)}><ChevronRight size={18} /></button>
+                <button aria-label="上一考点" disabled={!previous} onClick={() => choose(previous)}><ChevronLeft size={16} /><span>上一个</span></button>
+                <button aria-label="下一考点" disabled={!next} onClick={() => choose(next)}><span>下一个</span><ChevronRight size={16} /></button>
               </div>
             </div>
             <h2 ref={title} tabIndex={-1}>{selected.topic}</h2>

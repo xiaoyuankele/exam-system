@@ -78,7 +78,7 @@ export function PracticeLink({ item }: { item: KnowledgeTopic }) {
   const open = Boolean(item.open_task_id)
   return <section className="km-practice" aria-label="新题验证">
     <div className="km-row">
-      <div><h3>新题验证</h3>
+      <div><h3 className="chapter-title">新题验证</h3>
         <p>独立新题答对 {item.correct} / {item.attempted} 道</p></div>
       {!missing && (open || item.available > 0)
         ? <button className="secondary" disabled={busy} onClick={start}>
@@ -96,7 +96,7 @@ export function PracticeLink({ item }: { item: KnowledgeTopic }) {
 export function Sources({ item }: { item: KnowledgeTopic }) {
   if (!item.material_bookmarks.length && !item.concept_ids.length) return null
   return <section className="km-sources">
-    <h3>关联学习记录</h3>
+    <h3 className="chapter-title">关联学习记录</h3>
     {item.concept_ids.map((id, i) => <a key={id} href={conceptUrl(id)}><NotebookPen size={16} />
       原笔记与概念练习{item.concept_ids.length > 1 && ' ' + (i + 1)}</a>)}
     {item.material_bookmarks.map(ref => <a key={ref.id} href={materialUrl(ref.material_id, ref.position)}>
@@ -130,7 +130,7 @@ export function Tomorrow({ item, today }: { item: KnowledgeTopic, today: string 
   }
   return <section className="km-tomorrow">
     <div className="km-row">
-      <div><h3>明日安排 · {day.slice(5).replace('-', ' 月 ')} 日</h3>
+      <div><h3 className="chapter-title">明日安排 · {day.slice(5).replace('-', ' 月 ')} 日</h3>
         <small>{added ? '已安排这项复习' : '复习这个考点，预计 10 分钟'}</small></div>
       {added ? <a href={'/plan?day=' + day}>查看明日计划 <ArrowUpRight size={16} /></a>
         : <button className="secondary" disabled={busy} onClick={adopt}><CalendarPlus size={16} />加入明日计划</button>}

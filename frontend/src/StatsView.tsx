@@ -7,6 +7,7 @@ import { levels, levelNames } from './Classification'
 import { groupBy, kinds, modes, originalUrl, summarize } from './performance'
 import { duration } from './studyTime'
 import { errorMessage, useRead } from './useRead'
+import './learning/chapter.css'
 import './stats.css'
 
 const WeeklyReport = lazy(() => import('./WeekReport'))
@@ -177,7 +178,8 @@ function Breakdown({ rows, trail, setTrail }: {
 export function StatsView() {
   const [trail, setTrail] = useState<string[]>([])
   const weekly = new URLSearchParams(location.search).get('view') === 'week'
-  return <div className="stats-page"><h1>学习统计</h1>
+  return <div className="stats-page">
+    <header className="chapter-heading report-heading"><h1>学习统计</h1></header>
     <nav className="report-tabs" aria-label="统计视图">
       <a href="/stats" aria-current={!weekly ? 'page' : undefined}>作答统计</a>
       <a href="/stats?view=week" aria-current={weekly ? 'page' : undefined}>每周回顾</a>

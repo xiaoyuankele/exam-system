@@ -134,7 +134,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
     {error && <p role="alert" className="learn-error">{error}</p>}
     <div className="learn-columns">
       <section className="panel learn-panel learn-history" aria-labelledby="records-title">
-        <h2 id="records-title">学习记录</h2>
+        <h2 id="records-title" className="chapter-title">学习记录</h2>
         {topic.material_bookmarks?.map(ref => <a key={ref.id} className="learn-log"
           href={materialUrl(ref.material_id, ref.position)}>
           <small>回到课程 · {locationText(ref.kind, ref.position)}</small><strong>{ref.title}</strong>
@@ -147,7 +147,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
       </section>
       <div className="learn-side">
         <section className="panel learn-panel">
-          <h2>我的理解</h2>
+          <h2 className="chapter-title">我的理解</h2>
           <form className="learn-form" onSubmit={e => {
             e.preventDefault()
             void run(() => updateProgress(topic.id, progress), '学习进度已保存。')
@@ -165,7 +165,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
           </form>
         </section>
         <section className="panel learn-panel">
-          <h2>关联题目</h2>
+          <h2 className="chapter-title">关联题目</h2>
           {!topic.links.length && <p>待补题。可以从题库选择一道还没做过的题。</p>}
           {topic.links.map(link => <div className="learn-reference" key={JSON.stringify([link.paper, link.qid])}>
             <span>{link.paper} · {link.number == null ? link.qid : '第 ' + link.number + ' 题'}</span>
@@ -176,7 +176,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
         </section>
       </div>
       {topic.practices.length > 0 && <section id="practices" className="panel learn-panel learn-practices">
-        <h2>练习与回看</h2>
+        <h2 className="chapter-title">练习与回看</h2>
         {topic.practices.map(practice => {
           const link = topic.links.find(item => item.question_id === practice.question_id)
           return <article key={practice.task_id}>

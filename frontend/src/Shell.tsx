@@ -68,10 +68,10 @@ export function Shell({ section, children }: { section: Section, children: React
       <a className="skip-link" href="#workspace">跳到正文</a>
       <header className="side-rail">
         <a href="/" className="wordmark">
-          <span className="brand-icon"><BookOpen size={26} strokeWidth={1.65} aria-hidden /></span>备考手记
+          <span className="brand-icon"><BookOpen size={26} strokeWidth={1.6} aria-hidden /></span>备考手记
         </a>
         <button className="sidebar-search" aria-label="查找" aria-haspopup="dialog" onClick={e => open(e.currentTarget)}>
-          <Search size={16} />查找 <kbd>⌘ / Ctrl K</kbd>
+          <Search size={18} aria-hidden />查找 <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
         </button>
         <nav className="main-nav" aria-label="主导航">
           {groups.map(group => <div className="nav-group" key={group.title}>

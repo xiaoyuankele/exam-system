@@ -29,11 +29,15 @@ function comparisons(report: WeekReport) {
   return labels.map((name, i) => [name, current[i], previous[i]])
 }
 
-function activities(days: ReportDay[]) {
+function activityBreakdown(days: ReportDay[]) {
   return Object.entries(activityLabels).map(([key,label]) => {
     const seconds = days.reduce((n, d) => n + (d.by_activity[key] ?? 0), 0)
     return seconds ? label + ' ' + duration(seconds) : ''
-  }).filter(Boolean).join(' · ') || '还没有已记时长'
+  }).filter(Boolean)
+}
+
+function activities(days: ReportDay[]) {
+  return activityBreakdown(days).join(' · ') || '还没有已记时长'
 }
 
 function download(report: WeekReport) {
@@ -64,10 +68,12 @@ function WeekChart({ period }: { period: ReportPeriod }) {
   const [selected, setSelected] = useState(period.through)
   const day = period.days.find(d => d.day === selected) ?? period.days.at(-1)
   const maximum = Math.max(1, ...period.days.map(d => d.seconds))
+  const breakdown = activityBreakdown(period.days)
   if (!day) return null
   return <section className="panel report-block report-daily">
-    <h2>每日投入</h2>
-    <p>{activities(period.days)}</p>
+    <h2 className="chapter-title">每日投入</h2>
+    <p className="report-activities">{breakdown.length
+      ? breakdown.map(item => <span key={item}>{item}</span>) : '还没有已记时长'}</p>
     <div className="report-bars">
       {Array.from({ length: 7 }, (_, i) => {
         const date = shiftDay(period.start, i)
@@ -80,7 +86,7 @@ function WeekChart({ period }: { period: ReportPeriod }) {
       })}
     </div>
     <div className="report-day">
-      <h3>{day.day} · {duration(day.seconds)}</h3>
+      <h3 className="chapter-title">{day.day} · {duration(day.seconds)}</h3>
       <p>任务完成 {day.done_tasks} 项 · 笔记 {day.entries} 条 · 复述 {day.retellings} 条 · 自检 {day.checks} 次</p>
       <p>交卷 {day.attempts} 次 · 主观已写 {day.written} 题</p>
       <p>独立新题答对　{sample(day.independent_correct, day.independent_total)}</p>
@@ -122,7 +128,7 @@ export default function WeeklyReport() {
     </div>
     <div className="report-grid report-week">
       <section className="panel report-block">
-        <h2>{span(current)}</h2>
+        <h2 className="chapter-title">{span(current)}</h2>
         <p>上周同期　{span(previous)}</p>
         <table aria-label="两周学习记录对照">
           <thead><tr><th>学习记录</th><th>所选周</th><th>上周同期</th></tr></thead>
@@ -130,7 +136,7 @@ export default function WeeklyReport() {
             <th scope="row">{name}</th><td>{value}</td><td>{last}</td>
           </tr>)}</tbody>
         </table>
-        <p>{current.end >= today ? '本周截至今天，与上周相同天数对照。' : '所选周与前一整周对照。'}时间目标按整周显示。练习数据不用于预测考试成绩。</p>
+        <p>{current.through === today ? '本周截至今天，与上周相同天数对照。' : '所选周与前一整周对照。'}时间目标按整周显示。练习数据不用于预测考试成绩。</p>
       </section>
       <WeekChart key={current.start} period={current} />
     </div>

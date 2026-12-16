@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronLeft, ChevronRight, Clock3, Compass, CornerDownRight,
-  FilePenLine, ListChecks, NotebookPen, Pause, Pencil, Play, Plus, RotateCcw, Square, Target, Timer,
+  FilePenLine, ListChecks, NotebookPen, Pause, Pencil, Play, Plus, RotateCcw, Square, Target,
 } from 'lucide-react'
 import {
   ApiError, getLearning, getPlan, getStudyTime, getToday, saveItem,
@@ -46,7 +46,7 @@ function WeekStrip({ week, selected, choose, home }: {
         return <button key={day} type="button" aria-pressed={selected === day} aria-current={day === week.today ? 'date' : undefined}
           aria-label={dateLabel.format(new Date(day)) + '，' + tasks.length + ' 项，完成 ' + completed}
           onClick={() => choose(day)}>
-          <span>{day === week.today ? '今天' : '周' + label}</span>
+          <span>{day === week.today && selected !== day ? '今天' : '周' + label}</span>
           <strong>{Number(day.slice(8))}</strong>
           <i className={!tasks.length ? '' : completed === tasks.length ? 'complete-dot' : 'task-dot'} />
         </button>
@@ -61,7 +61,7 @@ function Goals({ week, open }: { week: PlanWeek, open: (editor: Editor) => void 
   const canAdd = current.some(stage => stage.start_day <= shiftDay(week.week_start, 6) && stage.end_day >= week.week_start)
   return <section className="panel goals">
     <div className="plan-heading">
-      <h2><Target size={20} />阶段目标</h2>
+      <h2>阶段目标</h2>
       <button className="text-action" onClick={() => open({ kind: 'stage' })}><Plus />新增阶段</button>
     </div>
     {!current.length && <p className="plan-muted">先定一个阶段目标，再为每周安排重点。</p>}
@@ -284,7 +284,7 @@ export function Planner({ home = false }: { home?: boolean }) {
     </li>
   }
 
-  return <div className="planner">
+  return <div className={home ? 'planner daily' : 'planner'}>
     {home ? <section className="landscape">
       <div className="home-date"><CalendarDays size={16} />{week.today.slice(0, 4)}年{dateLabel.format(new Date(week.today))}</div>
       <h1>{timer ? activeTitle : primary?.title || stage?.title || original?.title || '安排今天的学习'}</h1>
@@ -309,7 +309,8 @@ export function Planner({ home = false }: { home?: boolean }) {
         <section className="panel schedule">
           <WeekStrip week={week} selected={selected} choose={selectDay} home={home} />
           <div className="plan-heading checklist-title">
-            <h2>{dayLabel}清单 <small>{completed.length} / {open.length + completed.length}</small></h2>
+            <h2>{dayLabel}清单{(open.length > 0 || completed.length > 0) &&
+              <small>{completed.length} / {open.length + completed.length}</small>}</h2>
             <button className="text-action" onClick={() => setEditor({ kind: 'item' })}><Plus />添加任务</button>
           </div>
           {!scheduled.length && <div className="empty-checklist"><ListChecks size={28} />
@@ -322,9 +323,8 @@ export function Planner({ home = false }: { home?: boolean }) {
         </details>}
       </div>
       <aside className="planner-side">
-        {home && <OpenPractices compact />}
         {time && <section className="panel quick-timer" id="quick-timer">
-          <div className="plan-heading"><h2><Timer />学习计时</h2><a href="/time">明细<ChevronRight /></a></div>
+          <div className="plan-heading"><h2>学习计时</h2><a href="/time">明细<ChevronRight /></a></div>
           {timer ? <p>{activeTitle} · {timer.state === 'running' ? '计时中' : '已暂停'}</p>
             : <ActivitySelect value={activity} onChange={setActivity} disabled={busy} />}
           <TimerClock timer={time.timer} receivedAt={time.receivedAt} />
@@ -346,11 +346,12 @@ export function Planner({ home = false }: { home?: boolean }) {
             <a className="time-target" href="/time">本周目标 {duration(time.planned_minutes * 60)}<ChevronRight /></a>
           </> : <a className="time-target" href="/time">设置本周时间目标 <ChevronRight /></a>}
         </section>}
-        {home && stage && <section className="panel current-stage"><div className="plan-heading"><h2><Target />当前目标</h2>
+        {home && stage && <section className="panel current-stage"><div className="plan-heading"><h2>当前目标</h2>
           <a href="/plan">调整 <ChevronRight /></a></div>
           <strong>{stage.title}</strong><p>{stage.goal}</p>
           {week.focuses.filter(f => f.stage_id === stage.id).map(f => <p key={f.id}>本周 · {f.title}</p>)}
         </section>}
+        {home && <OpenPractices compact />}
         <section className="panel resume-links">
           <h2>接着学</h2>
           {home && <><DueSummary /><RecentCourse /></>}

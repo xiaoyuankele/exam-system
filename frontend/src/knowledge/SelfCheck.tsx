@@ -83,7 +83,7 @@ export function SelfCheck({ item, today, refresh, next }: {
   </section>
 
   return <section className="km-check" aria-label="辨析自检">
-    <h3>辨析自检</h3>
+    <h3 className="chapter-title">辨析自检</h3>
     <p className="km-question">{item.question || '用自己的话说说这个考点的适用条件，再举一个不适用的例子。'}</p>
     <label htmlFor="km-answer">我的回答</label>
       <textarea id="km-answer" value={draft.answer} rows={3} placeholder="先独立想一想，写下判断和理由。"

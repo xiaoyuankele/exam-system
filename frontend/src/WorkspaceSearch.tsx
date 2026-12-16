@@ -26,6 +26,11 @@ export function WorkspaceSearch({ close }: { close: (target?: HTMLElement) => vo
   const query = text.trim()
   const tooLong = [...query].length > 80
   const results = groups?.flatMap(group => group.results) ?? []
+  const moreGroups = scope === 'all' ? groups?.filter(group => group.total > group.results.length) : undefined
+  function changeScope(next: SearchScope) {
+    setScope(next)
+    input.current?.focus()
+  }
   function navigate(path: string) {
     const url = new URL(path, location.origin)
     if (url.pathname === location.pathname && url.search === location.search && url.hash) {
@@ -95,13 +100,15 @@ export function WorkspaceSearch({ close }: { close: (target?: HTMLElement) => vo
         setText('')
         input.current?.focus()
       }}>清空</button>}
-      <select aria-label="查找范围" value={scope} onChange={e => {
-        setScope(e.target.value as SearchScope)
-        input.current?.focus()
-      }}>
+      <select aria-label="查找范围" value={scope} onChange={e => changeScope(e.target.value as SearchScope)}>
         {Object.entries(scopes).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </div>
+    {moreGroups && moreGroups.length > 0 && <div className="search-shortcuts" role="group" aria-label="快捷筛选">
+      {moreGroups.map(group => <button type="button" key={group.scope} onClick={() => changeScope(group.scope)}>
+        仅查{scopes[group.scope]}（{group.total}）
+      </button>)}
+    </div>}
     {!query ? <p>可查概念、课段、题库、已交卷的个人记录和计划。</p>
       : tooLong ? <p role="alert">请输入 1 至 80 个字符。</p>
       : error ? <p role="alert">{error} <button className="learn-link" onClick={() => {
@@ -113,10 +120,7 @@ export function WorkspaceSearch({ close }: { close: (target?: HTMLElement) => vo
     <div id="search-matches" role="listbox" aria-label="查找结果" hidden={!results.length}>
       {groups?.map(group => <div key={group.scope} role="group" aria-label={scopes[group.scope]}>
         <div className="search-group">{scopes[group.scope]} · {group.total} 条
-          {group.total > group.results.length && (scope === 'all' ? <button className="learn-link" onClick={() => {
-            setScope(group.scope)
-            input.current?.focus()
-          }}>仅查此类</button> : <small>仅展示前 {group.results.length} 条</small>)}
+          {group.total > group.results.length && <small>仅展示前 {group.results.length} 条</small>}
         </div>
         {group.results.map(hit => {
           const position = ++index

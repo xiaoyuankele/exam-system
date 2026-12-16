@@ -1,0 +1,50 @@
+/* The art lives in a spare flex column. Controls and text never overlap it. */
+.chapter-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px clamp(16px, 2.2vw, 34px);
+  min-height: 74px;
+}
+.chapter-heading h1 {
+  font: 700 clamp(32px, 3.2vw, 46px)/1.35 var(--serif);
+  letter-spacing: .035em;
+}
+.chapter-heading::before {
+  content: "";
+  order: 1;
+  flex: 1 1 0;
+  height: 132px;
+  margin-block: -34px -24px;
+  background: var(--chapter-art) center / contain no-repeat;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(transparent, black 14% 86%, transparent);
+  pointer-events: none;
+}
+.chapter-heading > :last-child:not(h1) { order: 2; }
+.chapter-heading .secondary { background: transparent; border-color: var(--accent); color: var(--accent); }
+.chapter-heading .secondary:enabled:hover { color: var(--accent-strong); background: var(--tint); }
+.chapter-bamboo { --chapter-art: url('/art/bamboo.jpg'); }
+.chapter-bamboo::before { opacity: .81; }
+.chapter-title { position: relative; padding-left: .78em; }
+.chapter-title::before {
+  content: "";
+  position: absolute;
+  inset: .25em auto auto 0;
+  width: .16em;
+  height: .95em;
+  background: var(--accent);
+  border-radius: 30% 55% 45% 40%;
+}
+@media (max-width: 960px) {
+  .chapter-heading { min-height: 55px; }
+  .chapter-heading::before { height: 100px; margin-block: -22px; }
+}
+@media (max-width: 660px) {
+  .chapter-heading { min-height: 44px; gap: 10px; justify-content: space-between; }
+  .chapter-heading h1 { font-size: 29px; }
+  .chapter-heading::before { height: 64px; margin-block: -10px; }
+}
+@media (max-width: 360px) {
+  .chapter-heading::before { display: none; }
+}

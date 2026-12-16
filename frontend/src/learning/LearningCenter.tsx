@@ -8,6 +8,7 @@ import { ConceptDetail } from './ConceptDetail'
 import { RecordDialog } from './RecordDialog'
 import { ReportDialog } from './ReportDialog'
 import { actions, conceptUrl, localDay, logSummary, modeNames, practiceUrl, searchable, statistics, tomorrowPlan } from './summary'
+import './chapter.css'
 import './learning.css'
 
 function ConceptIndex({ topics, today }: { topics: LearningConcept[], today: string }) {
@@ -16,7 +17,7 @@ function ConceptIndex({ topics, today }: { topics: LearningConcept[], today: str
   const matches = topics.filter(topic => (!module || module === topic.module) && searchable(topic, query))
   return <section className="panel learn-panel concept-index" aria-labelledby="concept-index">
     <div className="learn-row">
-      <h2 id="concept-index">概念索引</h2>
+      <h2 id="concept-index" className="chapter-title">概念索引</h2>
       <div className="learn-actions">
         <select aria-label="筛选模块" value={module} onChange={e => setModule(e.target.value)}>
           <option value="">全部模块</option>
@@ -39,7 +40,7 @@ function Tomorrow({ topics, today }: { topics: LearningConcept[], today: string 
   const plan = tomorrowPlan(topics, today, budget)
   return <section className="panel learn-panel tomorrow" aria-labelledby="tomorrow">
     <div className="learn-row">
-      <h2 id="tomorrow">明日建议</h2>
+      <h2 id="tomorrow" className="chapter-title">明日建议</h2>
       <label>可用 <input type="number" aria-label="明日可用分钟" min="0" max="1440" value={minutes}
         onChange={event => setMinutes(event.target.value)} /> 分钟</label>
     </div>
@@ -125,10 +126,12 @@ export function LearningCenter() {
   const completed = submissions.filter(item => item.day === day)
   const stats = statistics(concepts)
   return <div className="learning">
-    <header className="learn-title">
+    <header className="learn-title chapter-heading chapter-bamboo">
       <h1>学习中心</h1>
       <div className="learn-actions">
-        {concepts.length > 0 && <button className="learn-link" onClick={() => setDialog('report')}><FileDown size={16} />导出 Markdown</button>}
+        {concepts.length > 0 && <button className="learn-link" aria-label="导出 Markdown" onClick={() => setDialog('report')}>
+          <FileDown size={16} /><span>导出<span className="export-format"> Markdown</span></span>
+        </button>}
         <button className="secondary" onClick={() => setDialog('import')}><FileInput size={17} />导入归档</button>
         <button className="primary" onClick={() => setDialog('quick')}><PenLine size={17} />写速记</button>
       </div>
@@ -149,7 +152,7 @@ export function LearningCenter() {
       <div className="learn-columns">
         <section className="panel learn-panel" aria-labelledby="daily-log">
           <div className="learn-row">
-            <h2 id="daily-log">学习日志</h2>
+            <h2 id="daily-log" className="chapter-title">学习日志</h2>
             <input aria-label="学习日期" type="date" value={day} onChange={e => selectDay(e.target.value)} />
           </div>
           <div className="log-days">

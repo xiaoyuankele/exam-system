@@ -203,7 +203,10 @@ test('混合样卷仅展开后显示参考与解析，学习统计客观题分�
     questions:[{...prompt, qid:'q',module:'申论',category:'概括',topic:'要点',status:'new',answer:'',reference_answer:'参考原文',
       explanation:'逐点核验',explanation_images:[]}]}}))
   await page.goto('/bank')
+  const sample = '社区阅读 · 混合练习'
+  await expect(page.getByRole('heading',{name:sample,level:2})).toBeVisible()
   await button(page,'预览混合练习').click({ timeout:1800 })
+  await expect(page.getByRole('heading',{name:sample,level:3})).toBeVisible()
   await expect(page.getByRole('link',{name:/下载混合/})).toHaveAttribute('href','/api/bank/mixed.md')
   await expect(page.locator('.import-preview')).toContainText('主观题')
   await expect(page.locator('.import-preview')).not.toContainText('参考原文')

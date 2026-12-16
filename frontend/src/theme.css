@@ -1,0 +1,56 @@
+/* Both fonts are local OFL subsets. Body copy uses full Chinese system fonts. */
+@font-face {
+  font-family: "Study Brush";
+  src: url("/art/study-brush.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Study Figures";
+  src: url("/art/study-figures.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --ink: #1c2a36;
+  --navy: #1c2b3b;
+  --accent: #a33c26;
+  --accent-strong: #852e20;
+  --rust: var(--accent);
+  --muted: #655e56;
+  --paper: #fffcf6;
+  --canvas: #faf6ee;
+  --line: #dacdb9;
+  --line-strong: #bba98e;
+  --wash: #f2e9d9;
+  --tint: #f7e7db;
+  --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --brush: "Study Brush", var(--serif);
+  --figures: "Study Figures", var(--serif);
+  color-scheme: light;
+  font: 16px/1.55 var(--sans);
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: linear-gradient(#faf6eead, #faf6eead), url("/art/paper.jpg") center top / 510px repeat;
+  min-height: 100dvh;
+}
+
+::selection { color: var(--ink); background: #f2d4bc; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}

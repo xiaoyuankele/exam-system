@@ -5,6 +5,7 @@ import { LearningDialog } from '../learning/RecordDialog'
 import { errorMessage, useRead } from '../useRead'
 import { clock, formats, isMedia, locationText, materialUrl } from './format'
 import { resumePosition } from './useReaderState'
+import '../learning/chapter.css'
 import './materials.css'
 
 const icons = { pdf: BookOpen, text: FileText, video: MonitorPlay, audio: Headphones }
@@ -78,7 +79,7 @@ export function Library() {
   }, [refresh])
 
   return <section className="library">
-    <header><h1>课程与讲义</h1>
+    <header className="chapter-heading chapter-bamboo"><h1>课程与讲义</h1>
       <button className="primary" onClick={() => setImporting(true)}><Upload size={17} />导入资料</button>
     </header>
     {notice && <p role="status" className="notice">{notice}</p>}
@@ -107,7 +108,7 @@ export function Library() {
           {matches.map(item => {
             const Icon = icons[item.kind]
             const latest = item.id === materials[0].id
-            return <li key={item.id}>
+            return <li key={item.id} className={latest ? 'recent-course' : undefined}>
               <a href={materialUrl(item.id)}>
                 <span className={'course-icon type-' + item.kind}><Icon size={24} /></span>
                 <div className="course-title">
