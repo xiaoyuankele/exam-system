@@ -58,6 +58,14 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 每题的判定依据交卷时的评分快照，题源解析来自该次练习固定的题目版本。缺少解析时返回空文本和空图片数组。解析中的 `[[image:N]]` 对应 `explanation_images` 的第 N 项；使用该项返回的 URL，即可通过本次作答、题目和图片三者的归属检查取得原图。
 
+## 分类、决策与统计
+
+用 `GET /api/outline` 读取分类目录。重导原包可补题源标签，`PUT /api/bank/classification` 手动调整的主分类优先，适用于同题不同版本及历史作答。旧题重练时，将本次作答中的题目 ID 传给 `POST /api/attempts/{id}/retry`，新练习沿用原题版本。
+
+作答时用 `GET /api/tasks/{task_id}/decisions` 读取草稿，向同一路径追加题目 ID 后以 PUT 保存。新建可传 `version: 0`，编辑传上次返回的版本号。相同内容重试返回已有记录，版本过期的修改返回 409。交卷后草稿定稿，练习分按实际提交的答案计算。
+
+`GET /api/performance` 支持可选本地日期 `start` 和 `end`，含首尾两天。每行对应一道已交卷的题。首答依据所有日期的历史判定，学习中心已确认的作答方式优先。未记录的题目用时返回 null。逐题停留时间独立于备考时间账本。
+
 ## 备考时间
 
 `GET /api/study-time?day=YYYY-MM-DD` 返回所选日期所在周的计划和已完成明细，周一开始。省略日期时查询本周。`today` 始终取服务器本机日期，`timer` 返回全局正在运行或暂停的计时。

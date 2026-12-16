@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date
 
 from .bank_store import insert_practice
-from .exam_store import StoreError, _outcome, _transaction
+from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction
 
 
 def _suggest(concept):
@@ -36,7 +36,7 @@ def _practices(connection, concepts, first_seen_day, first_attempt):
     # towards prior exposure but do not acquire a concept or an editable mode.
     rows = connection.execute("""
         SELECT p.concept_id, p.task_id, p.question_id, p.mode, q.question_key, b.paper, b.qid,
-               a.id AS attempt_id, a.rowid AS attempt_order, a.answers_json, a.grading_snapshot_json,
+               a.id AS attempt_id, a.answers_json, a.grading_snapshot_json,
                strftime('%Y-%m-%dT%H:%M:%fZ', a.submitted_at) AS submitted_at,
                date(a.submitted_at, 'localtime') AS submitted_day
         FROM learning_practices p JOIN question_versions q ON q.id = p.question_id
@@ -54,7 +54,7 @@ def _practices(connection, concepts, first_seen_day, first_attempt):
             outcome = _outcome(question, json.loads(row["answers_json"]))
             # A later review of the same question cannot invalidate a first answer.
             seen_day = first_seen_day.get((row["paper"], row["qid"]))
-            if (first_attempt[row["question_key"]] < row["attempt_order"]
+            if (first_attempt[row["question_key"]] != row["attempt_id"]
                     or (seen_day and seen_day < row["submitted_day"])):
                 mode = "repeat"
         concept = concepts[row["concept_id"]]
@@ -98,11 +98,7 @@ def _concepts(connection):
     for row in connection.execute("SELECT * FROM learning_links ORDER BY rowid"):
         refs[row["concept_id"]][(row["paper"], row["qid"])] = None
 
-    first_attempt = dict(connection.execute("""
-        SELECT q.question_key, MIN(a.rowid)
-        FROM attempts a JOIN task_questions tq ON tq.task_id = a.task_id
-        JOIN question_versions q ON q.id = tq.question_id GROUP BY q.question_key
-    """))
+    first_attempt = dict(connection.execute(f"SELECT question_key, id FROM ({ATTEMPT_ORDER}) WHERE n = 1"))
     pending = _practices(connection, concepts, first_seen_day, first_attempt)
     # Look up the current version now, so a missing paper can be imported later.
     keys = {key for group in refs.values() for key in group}

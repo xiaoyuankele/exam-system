@@ -883,6 +883,333 @@
         }
       }
     },
+    "/api/outline": {
+      "get": {
+        "tags": [
+          "决策与统计"
+        ],
+        "summary": "Outline",
+        "operationId": "getOutline",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outline"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bank/classification": {
+      "put": {
+        "tags": [
+          "决策与统计"
+        ],
+        "summary": "Classify",
+        "operationId": "classifyQuestions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassificationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "请求格式、日期、选项或题目归属无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的任务、作答或题目不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/decisions": {
+      "get": {
+        "tags": [
+          "决策与统计"
+        ],
+        "summary": "Decisions",
+        "operationId": "getTaskDecisions",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求格式、日期、选项或题目归属无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的任务、作答或题目不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/decisions/{question_id}": {
+      "put": {
+        "tags": [
+          "决策与统计"
+        ],
+        "summary": "Save Decision",
+        "operationId": "saveTaskDecision",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求格式、日期、选项或题目归属无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的任务、作答或题目不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "草稿已更新或任务已交卷",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/performance": {
+      "get": {
+        "tags": [
+          "决策与统计"
+        ],
+        "summary": "Get Performance",
+        "operationId": "getPerformance",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Performance"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求格式、日期、选项或题目归属无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attempts/{id}/retry": {
+      "post": {
+        "tags": [
+          "决策与统计"
+        ],
+        "summary": "Retry",
+        "operationId": "retryAttempt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeSelection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求格式、日期、选项或题目归属无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的任务、作答或题目不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/study-time": {
       "get": {
         "tags": [
@@ -1825,6 +2152,13 @@
             "type": "array",
             "title": "Annotations"
           },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array",
+            "title": "Decisions"
+          },
           "results": {
             "items": {
               "$ref": "#/components/schemas/QuestionResult"
@@ -1843,6 +2177,7 @@
           "review_status",
           "review",
           "annotations",
+          "decisions",
           "results"
         ],
         "title": "Attempt"
@@ -1938,6 +2273,21 @@
           "stem": {
             "type": "string",
             "title": "Stem"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module",
+            "default": "未分类"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "未分类"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic",
+            "default": "未分类"
           }
         },
         "type": "object",
@@ -1965,6 +2315,226 @@
           "questions"
         ],
         "title": "BankQuestionList"
+      },
+      "ClassificationInput": {
+        "properties": {
+          "question_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Question Ids"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_ids",
+          "module",
+          "category",
+          "topic"
+        ],
+        "title": "ClassificationInput"
+      },
+      "Decision": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "excluded": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded"
+          },
+          "uncertain": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncertain"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "independent",
+              "assisted",
+              "guess"
+            ],
+            "title": "Confidence"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "note",
+          "excluded",
+          "uncertain",
+          "confidence",
+          "seconds",
+          "choices",
+          "selected",
+          "version",
+          "question_id"
+        ],
+        "title": "Decision"
+      },
+      "DecisionInput": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "excluded": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Excluded"
+          },
+          "uncertain": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncertain"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "independent",
+              "assisted",
+              "guess"
+            ],
+            "title": "Confidence"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "新建传 0，编辑传上次读取的版本号。"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "note",
+          "excluded",
+          "uncertain",
+          "confidence",
+          "seconds",
+          "choices",
+          "selected"
+        ],
+        "title": "DecisionInput"
+      },
+      "DecisionList": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "type": "array",
+            "title": "Decisions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decisions"
+        ],
+        "title": "DecisionList"
       },
       "ErrorResponse": {
         "properties": {
@@ -2785,6 +3355,205 @@
         ],
         "title": "Option"
       },
+      "Outline": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/OutlineGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups"
+        ],
+        "title": "Outline"
+      },
+      "OutlineGroup": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "module",
+          "category",
+          "topics"
+        ],
+        "title": "OutlineGroup"
+      },
+      "Performance": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "rows"
+        ],
+        "title": "Performance"
+      },
+      "PerformanceRow": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "independent",
+              "assisted",
+              "guess",
+              "repeat"
+            ],
+            "title": "Mode"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "correct",
+              "wrong",
+              "unanswered"
+            ],
+            "title": "Outcome"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "attempt_id": {
+            "type": "string",
+            "title": "Attempt Id"
+          },
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "question_key": {
+            "type": "string",
+            "title": "Question Key"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "stem": {
+            "type": "string",
+            "title": "Stem"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "earned": {
+            "type": "integer",
+            "title": "Earned"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "practice",
+              "mock",
+              "paper"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "module",
+          "category",
+          "topic",
+          "mode",
+          "outcome",
+          "question_id",
+          "attempt_id",
+          "task_id",
+          "title",
+          "day",
+          "question_key",
+          "number",
+          "position",
+          "stem",
+          "points",
+          "earned",
+          "seconds",
+          "changed",
+          "kind"
+        ],
+        "title": "PerformanceRow"
+      },
       "PlanFocus": {
         "properties": {
           "stage_id": {
@@ -3375,13 +4144,28 @@
       },
       "QuestionResult": {
         "properties": {
-          "question_id": {
+          "module": {
             "type": "string",
-            "title": "Question Id"
+            "title": "Module"
           },
-          "correct_option_id": {
+          "category": {
             "type": "string",
-            "title": "Correct Option Id"
+            "title": "Category"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "independent",
+              "assisted",
+              "guess",
+              "repeat"
+            ],
+            "title": "Mode"
           },
           "outcome": {
             "type": "string",
@@ -3391,6 +4175,14 @@
               "unanswered"
             ],
             "title": "Outcome"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "correct_option_id": {
+            "type": "string",
+            "title": "Correct Option Id"
           },
           "explanation": {
             "type": "string",
@@ -3407,9 +4199,13 @@
         },
         "type": "object",
         "required": [
+          "module",
+          "category",
+          "topic",
+          "mode",
+          "outcome",
           "question_id",
           "correct_option_id",
-          "outcome",
           "explanation",
           "explanation_images"
         ],

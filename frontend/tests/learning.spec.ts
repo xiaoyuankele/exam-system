@@ -30,6 +30,7 @@ test('今日无题也能从建议打开对应概念，刷新后保留原问题�
   } }))
   await page.goto('/')
   await expect(page.getByText('今日暂无任务')).toBeVisible()
+  await expect(page.getByRole('button', { name: '添加任务', exact: true })).toBeVisible()
   await page.getByRole('link', { name: /增长率/ }).click({ timeout: 3000 })
   await page.reload()
   await expect(page.getByRole('heading', { name: '增长率', exact: true })).toBeVisible()

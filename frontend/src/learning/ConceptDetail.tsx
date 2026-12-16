@@ -106,6 +106,8 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
         {!deferred && <p>{topic.suggestion.reason}</p>}
       </div>
       <div className="learn-actions">
+        <button className="secondary" disabled={busy || Boolean(edit)}
+          onClick={() => location.assign('/plan?day=' + today + '&concept=' + encodeURIComponent(topic.id))}>加入计划</button>
         {deferred && <button className="secondary" disabled={busy || Boolean(edit)} onClick={() =>
           run(() => updateProgress(topic.id, { reflection: topic.reflection, resolved: topic.resolved, defer_until: null }), '建议已恢复。')}>恢复建议</button>}
         <button className="secondary" disabled={busy || Boolean(edit)} onClick={() => setLinking(true)}>关联题目</button>

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Answers, Attempt, Task } from './api'
 import { MaterialBlock, optionLabels } from './QuestionContent'
 import { AnnotationField, type AnnotationControls } from './AnnotationField'
 import { AnswerComparison, outcomeText } from './AnswerComparison'
-import './styles.css'
+import { ArrowLeft, ArrowRight, BookOpenText, Grid2X2, Maximize2, Minimize2, Type } from 'lucide-react'
 
 type PracticeProps = {
   task: Task
@@ -23,64 +23,18 @@ type StatusProps = {
   onRetry?: () => void
 }
 
-const dateFormat = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
-})
-
 const reviewFilters = [
   { value: 'all', label: '全部' },
   { value: 'wrong', label: '只看错题' },
   { value: 'unanswered', label: '只看未答' },
 ] as const
 
-const pageTitles = {
-  today: '今日任务', bank: '题库', practice: '自选练习', review: '历次复盘', submitted: '作答复盘', time: '备考时间', learning: '学习中心',
-}
-
-export function Shell({ children, section }: { children: ReactNode, section: keyof typeof pageTitles }) {
-  const title = pageTitles[section]
-  useEffect(() => {
-    document.title = title + ' · 备考手记'
-  }, [title])
-  return (
-    <>
-      <header className="masthead">
-        <div className="masthead-inner">
-          <div className="wordmark"><span className="book-mark" aria-hidden="true" />备考手记</div>
-          <nav className="main-nav" aria-label="主导航">
-            <a href="/" aria-current={section === 'today' ? 'page' : undefined}>今日任务</a>
-            <a href="/learning" aria-current={section === 'learning' ? 'page' : undefined}>学习中心</a>
-            <a href="/bank" aria-current={section === 'bank' ? 'page' : undefined}>题库</a>
-            <a href="/review" aria-current={section === 'review' || section === 'submitted' ? 'page' : undefined}>复盘</a>
-            <a href="/time" aria-current={section === 'time' ? 'page' : undefined}>备考时间</a>
-          </nav>
-          <div className="masthead-date"><span className="calendar-mark" aria-hidden="true" />{dateFormat.format(new Date())}</div>
-        </div>
-      </header>
-      <main className="workspace">
-        {['today', 'practice', 'submitted'].includes(section) && <div className="page-caption">{title}</div>}
-        {children}
-      </main>
-    </>
-  )
-}
-
-function PaperArt() {
-  return (
-    <div className="paper-art" aria-hidden="true">
-      <span className="art-back" />
-      <span className="art-front"><i /><b /></span>
-      <span className="art-pencil" />
-    </div>
-  )
-}
-
 const statusTitles = { loading: '正在加载', empty: '今日暂无任务', error: '暂时无法读取' }
 
 export function StatusView({ kind, message, onRetry }: StatusProps) {
   return (
       <section className="status-panel panel" role={kind === 'error' ? 'alert' : 'status'}>
-        <PaperArt />
+        <BookOpenText size={42} strokeWidth={1.4} aria-hidden="true" />
         <h1>{statusTitles[kind]}</h1>
         {message && <p>{message}</p>}
         {onRetry && <button className="primary" onClick={onRetry}>{kind === 'empty' ? '重新查看' : '重试'}</button>}
@@ -89,13 +43,25 @@ export function StatusView({ kind, message, onRetry }: StatusProps) {
 }
 
 function Arrow({ back = false }: { back?: boolean }) {
-  return <span aria-hidden="true" className={back ? 'arrow back' : 'arrow'} />
+  return back ? <ArrowLeft size={16} aria-hidden /> : <ArrowRight size={16} aria-hidden />
 }
 
 export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, onSelect, onSubmit }: PracticeProps) {
-  const [page, setPage] = useState(0)
+  const pageKey = 'exam.question:' + task.id
+  const [page, setPage] = useState(() => {
+    if (attempt) return 0
+    try {
+      const saved = sessionStorage.getItem(pageKey)
+      return Math.max(0, task.questions.findIndex(question => question.id === saved))
+    } catch {
+      return 0
+    }
+  })
+  const [large, setLarge] = useState(false)
+  const [reading, setReading] = useState(false)
   const [filter, setFilter] = useState<'all' | 'wrong' | 'unanswered'>('all')
   const heading = useRef<HTMLHeadingElement>(null)
+  const numbers = useRef<HTMLElement>(null)
   const focusQuestion = useRef(false)
   const confirmDialog = useRef<HTMLDialogElement>(null)
   const total = task.questions.length
@@ -125,8 +91,26 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   }, [editingQuestion, task.questions])
 
   useEffect(() => {
+    try {
+      if (finished) sessionStorage.removeItem(pageKey)
+      else if (question) sessionStorage.setItem(pageKey, question.id)
+    } catch {
+      // Storage is optional for in-page navigation.
+    }
+    const list = numbers.current
+    const current = list?.querySelector<HTMLElement>('[aria-current]')
+    if (current && list) {
+      const offset = current.getBoundingClientRect().top - list.getBoundingClientRect().top
+      if (offset < 0 || offset + current.offsetHeight > list.clientHeight) {
+        list.scrollTop += offset - list.clientHeight / 2
+      }
+    }
+  }, [question, finished, pageKey, filter])
+
+  useEffect(() => {
     if (focusQuestion.current) {
-      heading.current?.focus()
+      heading.current?.focus({ preventScroll: true })
+      heading.current?.scrollIntoView({ block: 'start' })
       focusQuestion.current = false
     }
   }, [index])
@@ -158,10 +142,16 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
             <span>单项选择</span><span>共 {total} 题</span>
           </div>
         </div>
-        <PaperArt />
+        <div className="reading-tools">
+          <button className="secondary" aria-pressed={large} onClick={() => setLarge(!large)}><Type size={17} />大字</button>
+          <button className="secondary" aria-pressed={reading} onClick={() => setReading(!reading)}>
+            {reading ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            {reading ? '显示答题卡' : '专注阅读'}
+          </button>
+        </div>
       </div>
       {notice && <p className="notice" role="status">{notice}</p>}
-      <div className="practice-grid">
+      <div className={'practice-grid' + (large ? ' large-text' : '') + (reading ? ' reading' : '')}>
         {question ? <section className="panel question-panel" aria-labelledby="question-number">
           <div className="question-meta">
             <h2 id="question-number" tabIndex={-1} ref={heading}>
@@ -215,7 +205,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
           {result && <AnswerComparison labels={labels} selected={selected} result={result} />}
           <nav className="pager" aria-label="翻题">
             <button className="secondary" disabled={busy || position === 0} onClick={() => void goToPage(position - 1)}><Arrow back />上一题</button>
-            <a className="mobile-card-link" href="#answer-card">答题卡</a>
+            <a className="mobile-card-link" href="#answer-card" onClick={() => setReading(false)}>答题卡</a>
             <span className="page-count">{position + 1} / {visible.length}</span>
             <button className="secondary" disabled={busy || position === visible.length - 1} onClick={() => void goToPage(position + 1)}>下一题<Arrow /></button>
           </nav>
@@ -235,7 +225,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
           <div className="card-body">
             <div className="card-header">
               <h2 id="card-heading">答题卡</h2>
-              <span className="grid-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+              <Grid2X2 size={18} aria-hidden />
             </div>
             {resultById.size > 0
               ? <div className="review-filters" role="group" aria-label="筛选题目">
@@ -250,7 +240,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
                 <div className="progress-label"><span>作答进度</span><span><strong>{answered}</strong> / {total}</span></div>
                 <progress value={answered} max={total} aria-label="作答进度" />
               </>}
-            <nav className="number-grid" aria-label="题号导航">
+            <nav ref={numbers} className="number-grid" aria-label="题号导航">
               {visible.map((i, inFilter) => {
                 const q = task.questions[i]
                 const outcome = resultById.get(q.id)?.outcome
@@ -263,7 +253,13 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
                 )
               })}
             </nav>
-            {resultById.size === 0 && <div className="card-legend"><span><i className="filled-key" />已答 {answered}</span><span><i />未答 {unanswered}</span></div>}
+            {resultById.size === 0 && <div className="card-legend">
+              <span><i className="filled-key" />已答 {answered}</span><span><i />未答 {unanswered}</span>
+              {!finished && unanswered > 0 && <button className="jump-missed" disabled={busy} onClick={() => {
+                const missing = task.questions.findIndex(q => !Object.hasOwn(answers, q.id))
+                void goToPage(missing)
+              }}>定位未答</button>}
+            </div>}
             {!finished && (
               <div className="submit-area">
                 {submissionError && <p role="alert" className="submit-error">{submissionError}</p>}

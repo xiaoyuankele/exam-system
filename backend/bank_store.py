@@ -2,10 +2,43 @@
 
 import hashlib
 import json
+from functools import cache
+from pathlib import Path
 from uuid import uuid4
 
 from .bank_parser import IMAGE_MARKER
 from .exam_store import StoreError, _transaction, question_with_image_urls
+
+
+UNCLASSIFIED = "未分类"
+VERIFIED_PAPER = "2026年国家公务员录用考试《行测》题（地市级网友回忆版）"
+MODULE_ENDS = (
+    (20, "政治理论"), (35, "常识判断"), (65, "言语理解与表达"),
+    (75, "数量关系"), (110, "判断推理"), (130, "资料分析"),
+)
+
+
+@cache
+def outline():
+    path = Path(__file__).resolve().parents[1] / "content" / "outline.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _classification(module, tag, number, verified):
+    for group in outline():
+        if tag == group["category"]:
+            return group["module"], tag, UNCLASSIFIED
+        if tag in group["topics"]:
+            return group["module"], group["category"], tag
+    if verified:
+        module = next(name for end, name in MODULE_ENDS if number <= end)
+    elif not any(group["module"] == module for group in outline()):
+        module = UNCLASSIFIED
+    return module, UNCLASSIFIED, UNCLASSIFIED
+
+
+def _question_key(paper, qid):
+    return "errrc:" + _fingerprint([paper, qid])
 
 
 def _json(value):
@@ -16,29 +49,76 @@ def _fingerprint(value):
     return hashlib.sha256(_json(value).encode("utf-8")).hexdigest()
 
 
-def _version_state(connection, paper, qid, fingerprint):
-    current = connection.execute("""
-        SELECT question_id, version FROM bank_current WHERE paper = ? AND qid = ?
-    """, (paper, qid)).fetchone()
-    if current is None:
-        return None, 0, "new"
-    known = connection.execute("""
-        SELECT 1 FROM bank_versions WHERE paper = ? AND qid = ? AND fingerprint = ?
-    """, (paper, qid, fingerprint)).fetchone()
-    return current["question_id"], current["version"], "duplicate" if known else "revised"
+def _paper_versions(connection, paper):
+    current, known = {}, set()
+    for row in connection.execute("""
+        SELECT b.qid, b.question_id, b.fingerprint, q.version, q.question_key,
+               c.module, c.category, c.topic, c.manual
+        FROM bank_versions b JOIN question_versions q ON q.id = b.question_id
+        LEFT JOIN question_classifications c ON c.question_key = q.question_key
+        WHERE b.paper = ? ORDER BY q.version
+    """, (paper,)):
+        current[row["qid"]] = row
+        known.add((row["qid"], row["fingerprint"]))
+    return current, known
+
+
+def _current_labels(prior):
+    if prior and prior["module"]:
+        return [prior["module"], prior["category"], prior["topic"]]
+    return [UNCLASSIFIED] * 3
+
+
+def _label_update(prior, proposed):
+    """Fill missing levels. An explicit new source tag may also correct an earlier tag."""
+    if not proposed or proposed[0] == UNCLASSIFIED or (prior and prior["manual"]):
+        return None
+    previous = _current_labels(prior)
+    if proposed[1] == UNCLASSIFIED and previous[0] != UNCLASSIFIED:
+        return None
+    if previous[2] != UNCLASSIFIED and proposed[2] == UNCLASSIFIED:
+        return None
+    return list(proposed) if list(proposed) != previous else None
 
 
 def preview(path, paper, questions, issues, assets):
+    verified = (paper == VERIFIED_PAPER and len(questions) == 130
+                and {q["number"] for q in questions} == set(range(1, 131))
+                and len({q["qid"] for q in questions}) == 130)
     with _transaction(path, write=True) as connection:
         staged = []
-        for question in questions:
+        current, known = _paper_versions(connection, paper)
+        for source in questions:
+            # Keep source labels outside the legacy content fingerprint.
+            question = dict(source)
+            classification = _classification(
+                question.pop("source_module", ""), question.pop("source_tag", ""), question["number"], verified
+            )
             fingerprint = _fingerprint(question)
-            base_id, _, status = _version_state(connection, paper, question["qid"], fingerprint)
+            prior = current.get(question["qid"])
+            base_id = prior["question_id"] if prior else None
+            status = "revised" if prior else "new"
+            duplicate = (question["qid"], fingerprint) in known
+            labels = _label_update(prior, classification)
+            base_labels = _current_labels(prior)
+            if duplicate:
+                status = "duplicate"
+                if prior["fingerprint"] != fingerprint:
+                    labels = None  # A superseded paper cannot replace the current labels.
+                elif labels and any(a != b and a != UNCLASSIFIED for a, b in zip(base_labels, labels)):
+                    status = "revised"
             staged.append({
                 "question": question, "fingerprint": fingerprint, "base_id": base_id, "status": status,
+                "classification": labels, "base_classification": base_labels,
             })
 
         import_id = _fingerprint([paper, staged, issues])
+        # A→B→A can have identical content, version IDs and previous labels.
+        # Keep the old commit replayable, but give a new correction its own confirmation.
+        if any(item["classification"] for item in staged) and connection.execute(
+            "SELECT 1 FROM bank_imports WHERE id = ? AND result_json IS NOT NULL", (import_id,)
+        ).fetchone():
+            import_id = uuid4().hex
         inserted = connection.execute("""
             INSERT INTO bank_imports(id, paper, staged_json, issues_json) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO NOTHING
@@ -75,7 +155,7 @@ def preview_image(path, import_id, image_id):
 
 def _save_version(connection, paper, question, fingerprint, version):
     question_id = str(uuid4())
-    key = "errrc:" + _fingerprint([paper, question["qid"]])
+    key = _question_key(paper, question["qid"])
     connection.execute("""
         INSERT INTO question_versions
             (id, question_key, version, source, stem, options_json, correct_option_id)
@@ -124,18 +204,36 @@ def commit(path, import_id):
 
         paper = preview_row["paper"]
         result = {"added": 0, "revised": 0, "skipped": 0}
+        current, known = _paper_versions(connection, paper)
+        updates = []
         for item in json.loads(preview_row["staged_json"]):
             question = item["question"]
-            current_id, version, status = _version_state(
-                connection, paper, question["qid"], item["fingerprint"]
-            )
-            if status == "duplicate":
-                result["skipped"] += 1
+            qid = question["qid"]
+            prior = current.get(qid)
+            duplicate = (qid, item["fingerprint"]) in known
+            labels = _label_update(prior, item.get("classification"))
+            if labels and (not duplicate or prior["fingerprint"] == item["fingerprint"]):
+                if _current_labels(prior) != item.get("base_classification"):
+                    raise StoreError(409, "stale_preview", "预览后题目分类已变化，请重新预览。")
+                key = prior["question_key"] if prior else _question_key(paper, qid)
+                updates.append((key, *labels))
+            if duplicate:
+                corrected = labels and item["status"] == "revised" and prior["question_id"] == item["base_id"]
+                result["revised" if corrected else "skipped"] += 1
                 continue
+            current_id = prior["question_id"] if prior else None
             if current_id != item["base_id"]:
                 raise StoreError(409, "stale_preview", "该题在预览后已有更新，请重新预览。")
-            _save_version(connection, paper, question, item["fingerprint"], version + 1)
-            result["added" if status == "new" else "revised"] += 1
+            version = prior["version"] + 1 if prior else 1
+            _save_version(connection, paper, question, item["fingerprint"], version)
+            result["revised" if prior else "added"] += 1
+        connection.executemany("""
+            INSERT INTO question_classifications(question_key, module, category, topic, manual)
+            VALUES (?, ?, ?, ?, 0)
+            ON CONFLICT(question_key) DO UPDATE SET module = excluded.module,
+                category = excluded.category, topic = excluded.topic
+            WHERE manual = 0
+        """, updates)
         connection.execute(
             "UPDATE bank_imports SET result_json = ? WHERE id = ?", (_json(result), import_id)
         )
@@ -145,8 +243,12 @@ def commit(path, import_id):
 def list_questions(path):
     with _transaction(path) as connection:
         rows = connection.execute("""
-            SELECT question_id AS id, qid, number, paper, stem FROM bank_current
-            ORDER BY paper, number, qid
+            SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem,
+                   COALESCE(c.module, '未分类') AS module, COALESCE(c.category, '未分类') AS category,
+                   COALESCE(c.topic, '未分类') AS topic
+            FROM bank_current b JOIN question_versions q ON q.id = b.question_id
+            LEFT JOIN question_classifications c ON c.question_key = q.question_key
+            ORDER BY b.paper, b.number, b.qid
         """)
         questions = []
         for row in rows:
@@ -156,27 +258,42 @@ def list_questions(path):
         return {"questions": questions}
 
 
+def classify(path, question_ids, module, category, topic):
+    labels = [label.strip() or UNCLASSIFIED for label in (module, category, topic)]
+    with _transaction(path, write=True) as connection:
+        keys = connection.execute("""
+            SELECT q.question_key FROM question_versions q JOIN bank_current b ON b.question_id = q.id
+            WHERE q.id IN (SELECT value FROM json_each(?))
+        """, (_json(question_ids),)).fetchall()
+        if len(keys) != len(set(question_ids)):
+            raise StoreError(422, "invalid_selection", "部分题目不在当前题库，请重新选择。")
+        connection.executemany("""
+            INSERT INTO question_classifications(question_key, module, category, topic, manual)
+            VALUES (?, ?, ?, ?, 1)
+            ON CONFLICT(question_key) DO UPDATE SET module = excluded.module, category = excluded.category,
+                topic = excluded.topic, manual = 1
+        """, [(row["question_key"], *labels) for row in keys])
+
+
 def create_practice(path, question_ids):
     if not question_ids or len(question_ids) != len(set(question_ids)):
         raise StoreError(422, "invalid_selection", "请选择至少一道题，每道题只能出现一次。")
     with _transaction(path, write=True) as connection:
-        papers = set()
-        for question_id in question_ids:
-            row = connection.execute(
-                "SELECT paper FROM bank_current WHERE question_id = ?", (question_id,)
-            ).fetchone()
-            if row is None:
-                raise StoreError(422, "invalid_selection", "题目不在当前题库，请刷新后重新选择。")
-            papers.add(row["paper"])
+        rows = connection.execute("""
+            SELECT paper FROM bank_current WHERE question_id IN (SELECT value FROM json_each(?))
+        """, (_json(question_ids),)).fetchall()
+        if len(rows) != len(question_ids):
+            raise StoreError(422, "invalid_selection", "题目不在当前题库，请刷新后重新选择。")
+        papers = {row["paper"] for row in rows}
         title = papers.pop() if len(papers) == 1 else "题库练习"
         return {"task_id": insert_practice(connection, question_ids, title)}
 
 
-def insert_practice(connection, question_ids, title):
+def insert_practice(connection, question_ids, title, points=None):
     """Pin the selected versions in the caller's transaction."""
     task_id = str(uuid4())
     connection.execute("INSERT INTO tasks(id, title) VALUES (?, ?)", (task_id, title))
     connection.executemany("""
-        INSERT INTO task_questions(task_id, question_id, position, points) VALUES (?, ?, ?, 1)
-    """, ((task_id, qid, pos) for pos, qid in enumerate(question_ids)))
+        INSERT INTO task_questions(task_id, question_id, position, points) VALUES (?, ?, ?, ?)
+    """, ((task_id, qid, pos, points[qid] if points else 1) for pos, qid in enumerate(question_ids)))
     return task_id

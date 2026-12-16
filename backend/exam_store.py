@@ -14,6 +14,16 @@ from .demo import demo_explanation, demo_task
 
 BACKEND_DIR = Path(__file__).resolve().parent
 
+# Rank the complete history before applying any report date filter.
+ATTEMPT_ORDER = """
+    SELECT a.id, tq.question_id, q.question_key,
+           row_number() OVER (
+               PARTITION BY q.question_key ORDER BY julianday(a.submitted_at), a.rowid
+           ) AS n
+    FROM attempts a JOIN task_questions tq ON tq.task_id = a.task_id
+    JOIN question_versions q ON q.id = tq.question_id
+"""
+
 
 class StoreError(Exception):
     def __init__(self, status: int, code: str, message: str):
@@ -370,6 +380,8 @@ def _attempt_results(connection, attempt_id, questions, answers):
 
 
 def attempt(path, attempt_id):
+    from .performance import evidence, result_fields
+
     with _transaction(path) as connection:
         row = connection.execute("""
             SELECT id, task_id, answers_json, grading_snapshot_json, score, max_score
@@ -379,11 +391,20 @@ def attempt(path, attempt_id):
             raise StoreError(404, "attempt_not_found", "找不到该作答记录。")
         answers = json.loads(row["answers_json"])
         questions = json.loads(row["grading_snapshot_json"])["questions"]
+        facts = evidence(connection, [attempt_id])
+        results = _attempt_results(connection, row["id"], questions, answers)
+        decisions = []
+        for result in results:
+            fact = facts.get((attempt_id, result["question_id"]), {})
+            result.update(result_fields(fact))
+            if fact.get("decision"):
+                decisions.append(fact["decision"])
         return {
             "id": row["id"],
             "task_id": row["task_id"],
             "answers": answers,
-            "results": _attempt_results(connection, row["id"], questions, answers),
+            "results": results,
+            "decisions": decisions,
             "annotations": _annotations(connection, row["task_id"]),
             "score": row["score"],
             "max_score": row["max_score"],

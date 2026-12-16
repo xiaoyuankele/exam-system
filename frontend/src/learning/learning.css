@@ -46,6 +46,14 @@
 .tomorrow label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .tomorrow small, .tomorrow p, .tomorrow a span { color: #dfe9df; }
 .tomorrow :focus-visible { outline-color: #efcd86; }
+.tomorrow .suggestion-row + .suggestion-row { margin-top: 14px; }
+.adopt-suggestion { display: inline-flex; gap: 7px; align-items: center; font-size: 14px; padding: 8px 12px; border: 1px solid #789c8e; color: #fffdf4; border-radius: 8px; background: transparent; }
+.adopt-suggestion:hover { background: #ffffff17; }
+.learning .learn-actions .learn-link { display: inline-flex; gap: 7px; align-items: center; }
+.learning .learn-stats { background: #eef2e9; border-radius: 14px; padding: 19px 22px; border: 0; }
+.learning .learn-log { border-left: 3px solid transparent; padding-inline: 10px; }
+.learning .learn-log:hover, .learning .concept-row:hover { background: #f3f6ef; }
+.learning .learn-log:hover { border-left-color: var(--green); }
 .concept-index { margin-top: 18px; }
 .concept-index .learn-row { margin-bottom: 14px; }
 .concept-row { padding: 14px 0; text-decoration: none; border-top: 1px solid var(--line); }

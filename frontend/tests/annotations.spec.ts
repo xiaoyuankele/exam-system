@@ -114,7 +114,7 @@ const save = (page: Page) => page.getByRole('button', { name: '保存标注' }).
 
 test('在图前后拖选重复词与 emoji，原位编辑、取消和删除', async ({ page }) => {
   const { state, api } = await setup(page)
-  await page.goto('/')
+  await page.goto('/today')
   const target = page.locator('#question-stem')
   await dragText(page, target, '重复', 1)
   await editor(page).fill('只看第二处')

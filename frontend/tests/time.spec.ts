@@ -211,6 +211,7 @@ test('计时暂停、刷新、继续及版本冲突恢复，结束后只累计�
   await expect(display).toHaveText('00:00:13')
   const nav = page.getByRole('navigation', { name: '主导航' })
   await nav.getByRole('link', { name: '今日任务' }).click()
+  await page.getByRole('link', { name: '进入今日练习', exact: true }).click()
   await expect(page.getByRole('heading', { name: '行测专项练习' })).toBeVisible()
   await nav.getByRole('link', { name: '备考时间' }).click()
   await expect(display).toHaveText('00:00:13')

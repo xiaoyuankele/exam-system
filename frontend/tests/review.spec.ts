@@ -92,6 +92,14 @@ test('从历史链接重新打开已交卷练习，核对错题、未答和图�
   await expect(page).toHaveURL(/\/review$/)
   const records = page.getByRole('list', { name: '交卷记录' }).getByRole('link')
   await expect(records).toHaveCount(2)
+  await page.getByRole('button', { name: '有错题' }).click()
+  await expect(records).toHaveCount(1)
+  await page.getByRole('button', { name: '全部', exact: true }).click()
+  await page.getByLabel('搜索交卷记录').fill('第一次')
+  await expect(records).toHaveCount(1)
+  await expect(records.first()).toHaveAccessibleName(allCorrectTask.title)
+  await page.getByLabel('搜索交卷记录').clear()
+  await expect(records).toHaveCount(2)
   const recent = records.first()
   await expect(recent).toHaveAccessibleName(mixedTask.title)
   await expect(recent).toHaveAttribute('href', '/practice/count%2002')
@@ -193,7 +201,7 @@ test('乱序纯图选项保留原卷字母，混合 ID 按展示顺序编号', a
     { question_id: 'q2', correct_option_id: 'two', outcome: 'wrong', explanation: '二是偶数。', explanation_images: [] },
   ]
   await page.route('**/api/tasks/today', route => route.fulfill({ json: { task } }))
-  await page.goto('/')
+  await page.goto('/today')
 
   const letters = page.locator('.option-letter')
   await expect(letters).toHaveText(['B', 'A'])

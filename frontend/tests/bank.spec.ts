@@ -61,6 +61,30 @@ async function openBank(page: Page) {
   await expect(page).toHaveURL(/\/bank$/)
 }
 
+test('130 题整卷开练按题序传递全部 ID，搜索可批选和取消批选', async ({ page }) => {
+  const api = await setup(page)
+  const questions = Array.from({ length: 130 }, (_, i) => ({
+    id: 'v' + i, number: i + 1, qid: String(8000 + i), paper: '原创整卷',
+    stem: i % 3 === 0 ? '判断比较基准' : '找出出现的数字',
+  }))
+  await page.route('**/api/bank/questions', route => route.fulfill({ json: { questions } }))
+  let payload: unknown
+  await page.route('**/api/bank/practices', route => {
+    payload = route.request().postDataJSON()
+    return route.fulfill({ status: 503, json: { message: '练习暂不可用' } })
+  })
+  await openBank(page)
+  await page.getByLabel('搜索题库').fill('基准', { timeout: 3000 })
+  await page.getByRole('button', { name: '全选筛选结果' }).click()
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(44)
+  await page.getByRole('button', { name: '取消全选' }).click()
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await page.getByRole('button', { name: '整卷开练' }).click()
+  await expect(page.getByRole('alert')).toContainText('练习暂不可用')
+  expect(payload).toEqual({ question_ids: questions.map(q => q.id) })
+  expect(api.unexpected).toEqual([])
+})
+
 test('ZIP 原始字节预览、阻塞问题、首次入库与再次跳过', async ({ page }, info) => {
   const api = await setup(page)
   const uploads: { method: string, mime: string, body: Buffer | null }[] = []
@@ -92,6 +116,7 @@ test('ZIP 原始字节预览、阻塞问题、首次入库与再次跳过', asyn
   })
 
   await openBank(page)
+  await page.getByRole('button', { name: '导入试卷' }).click()
   const upload = page.locator('input[type=file]')
   const commitButton = page.getByRole('button', { name: '确认入库' })
   await upload.setInputFiles(zipPath)

@@ -1,29 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, getStudyTime, saveStudyEntry, setStudyPlan, updateStudyTimer } from './api'
-import type { StudyEntry, StudyEntryInput, StudyTime, StudyTimer, TimerCommand } from './api'
+import { ApiError, getPlan, getStudyTime, saveStudyEntry, setStudyPlan } from './api'
+import type { StudyEntry, StudyEntryInput, StudyTime, TimerCommand } from './api'
 import { ActivitySelect, activityLabels, EntryDialog, PlanDialog } from './TimeForms'
 import { errorMessage, useRead } from './useRead'
 import { duration, shiftDay } from './studyTime'
+import { TimerClock, useTimerCommands } from './StudyTimer'
+import { ChartNoAxesColumn, ListChecks, Pause, Play, Plus, Square, Timer } from 'lucide-react'
 import './study-time.css'
 
 type Activity = StudyEntry['activity']
 type Dialog = { kind: 'plan' } | { kind: 'entry', id: string, initial: StudyEntryInput, editing: boolean }
-
-function TimerClock({ timer, receivedAt }: { timer: StudyTimer | null, receivedAt: number }) {
-  const [now, setNow] = useState(Date.now)
-  const running = timer?.state === 'running'
-  useEffect(() => {
-    if (!running) return
-    const interval = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(interval)
-  }, [receivedAt, running])
-  const sinceRead = running ? Math.max(0, Math.floor((now - receivedAt) / 1000)) : 0
-  const seconds = (timer?.elapsed_seconds ?? 0) + sinceRead
-  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-  return <time role="timer" dateTime={'PT' + seconds + 'S'} className="timer-clock">
-    {parts.map(value => String(value).padStart(2, '0')).join(':')}
-  </time>
-}
 
 function WeeklySummary({ week, isCurrent, onEdit, disabled }: {
   week: StudyTime, isCurrent: boolean, onEdit: () => void, disabled: boolean
@@ -58,7 +44,7 @@ function ActivitySummary({ week }: { week: StudyTime }) {
   for (const entry of week.entries) sums[entry.activity] += entry.seconds
   return (
     <section className="panel study-breakdown" aria-labelledby="breakdown-heading">
-      <h2 id="breakdown-heading">活动汇总</h2>
+      <h2 id="breakdown-heading"><ChartNoAxesColumn />活动汇总</h2>
       <dl>
         {(Object.keys(sums) as Activity[]).map(activity => (
           <div key={activity}>
@@ -80,20 +66,29 @@ export function StudyTimeView() {
     return { week, receivedAt: Date.now() }
   }, [day])
   const { state, retry, refresh } = useRead(load)
+  const loadPlan = useCallback((signal: AbortSignal) => getPlan(day, signal), [day])
+  const plan = useRead(loadPlan)
+  const tasks = plan.state.status === 'ready' ? [...plan.state.data.items, ...plan.state.data.carryover] : []
+  const [linkedId, setLinkedId] = useState('')
   const [activity, setActivity] = useState<Activity>('practice')
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const writing = useRef(false)
-  const startId = useRef<string | null>(null)
+  const sendTimer = useTimerCommands()
   const week = state.status === 'ready' ? state.data.week : null
   const timer = week?.timer ?? null
+  const linked = tasks.find(item => item.id === (timer?.plan_item_id ?? linkedId))
+  const inactive = linked && linked.status !== 'todo'
 
   useEffect(() => {
     if (!week || dialog || busy) return
     function synchronize() {
-      if (!document.hidden && !writing.current) refresh()
+      if (!document.hidden && !writing.current) {
+        refresh()
+        plan.refresh()
+      }
     }
     function restore(event: PageTransitionEvent) {
       if (event.persisted) synchronize()
@@ -104,11 +99,13 @@ export function StudyTimeView() {
       window.removeEventListener('focus', synchronize)
       window.removeEventListener('pageshow', restore)
     }
-  }, [week, dialog, busy, refresh])
+  }, [week, dialog, busy, refresh, plan.refresh])
 
-  function readWeek(nextDay?: string, message = '') {
+  function readWeek(nextDay?: string, message = '', keepSelection = false) {
     setDay(nextDay)
+    if (!keepSelection) setLinkedId('')
     setNotice(message)
+    plan.refresh()
     retry()
   }
 
@@ -120,18 +117,16 @@ export function StudyTimeView() {
     try {
       await write()
       setDialog(null)
-      startId.current = null
       readWeek(nextDay, message)
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) {
-        setDialog(null)
-        startId.current = null
-        readWeek(day, '计时状态已更新，请按最新记录继续。')
-      } else if (dialog) {
+      if (dialog) {
         setFormError(errorMessage(cause))
+      } else if (cause instanceof ApiError && cause.status === 409) {
+        readWeek(day, cause.code === 'timer_conflict' || cause.code === 'stale_timer'
+          ? '计时状态已更新，请按最新记录继续。' : cause.message)
       } else {
         // A lost timer response can mean the change has already been applied.
-        readWeek(day, '计时操作未能确认。' + errorMessage(cause))
+        readWeek(day, '计时操作未能确认。' + errorMessage(cause), true)
       }
     } finally {
       writing.current = false
@@ -140,16 +135,8 @@ export function StudyTimeView() {
   }
 
   function changeTimer(action: TimerCommand['action']) {
-    let command: TimerCommand
-    if (action === 'start') {
-      startId.current ??= crypto.randomUUID()
-      command = { id: startId.current, action, version: 0, activity }
-    } else {
-      if (!timer) return
-      command = { id: timer.id, action, version: timer.version }
-    }
     const finish = action === 'finish'
-    void save(() => updateStudyTimer(command), finish ? timer?.day : day,
+    void save(() => sendTimer(timer, action, activity, linked?.id), finish ? timer?.day : day,
       finish ? '计时已结束，时长已计入开始日。' : '计时状态已保存。')
   }
 
@@ -205,28 +192,41 @@ export function StudyTimeView() {
         <WeeklySummary week={week} isCurrent={isCurrent} onEdit={() => setDialog({ kind: 'plan' })} disabled={busy} />
         <section className="panel study-timer" aria-labelledby="timer-heading">
           <div className="study-panel-heading">
-            <h2 id="timer-heading">学习计时</h2>
+            <h2 id="timer-heading"><Timer />学习计时</h2>
             {timer
               ? <span className="timer-state">{activityLabels[timer.activity]} · {timerState}</span>
               : <ActivitySelect value={activity} onChange={setActivity} disabled={busy} />}
           </div>
+          {timer?.plan_item_id ? <p>{linked?.title ?? '已关联计划任务'}</p>
+            : !timer && tasks.some(item => item.status === 'todo') && <label className="timer-target">
+              关联任务<select value={linked?.id ?? ''} disabled={busy} onChange={event => {
+                const task = tasks.find(row => row.id === event.target.value)
+                setLinkedId(event.target.value)
+                if (task) setActivity(task.activity)
+              }}>
+                <option value="">不关联</option>
+                {tasks.filter(item => item.status === 'todo').map(item => <option key={item.id} value={item.id}>{item.day} · {item.title}</option>)}
+              </select>
+            </label>}
           <TimerClock timer={timer} receivedAt={state.data.receivedAt} />
           <div className="timer-actions">
             {!timer
-              ? <button className="primary" disabled={busy} onClick={() => changeTimer('start')}>开始计时</button>
+              ? <button className="primary" disabled={busy || inactive || Boolean(linkedId && !linked)} onClick={() => changeTimer('start')}><Play />开始计时</button>
               : <>
                 {timer.state === 'running'
-                  ? <button className="primary" disabled={busy} onClick={() => changeTimer('pause')}>暂停计时</button>
-                  : <button className="primary" disabled={busy} onClick={() => changeTimer('resume')}>继续计时</button>}
-                <button className="secondary" disabled={busy} onClick={() => changeTimer('finish')}>结束计时</button>
+                  ? <button className="primary" disabled={busy} onClick={() => changeTimer('pause')}><Pause />暂停计时</button>
+                  : <button className="primary" disabled={busy || inactive} onClick={() => changeTimer('resume')}><Play />继续计时</button>}
+                <button className="secondary" disabled={busy} onClick={() => changeTimer('finish')}><Square />结束计时</button>
               </>}
           </div>
+          {linkedId && !linked && !timer && <button className="secondary" onClick={() => setLinkedId('')}>取消任务关联</button>}
+          {inactive && <p>请结束计时，或先<a href={'/plan?day=' + linked.day}>恢复计划任务</a>。</p>}
           <p>{timer ? '结束后计入 ' + timer.day : timerHint}</p>
         </section>
         <section className="panel study-entries" aria-labelledby="entries-heading">
           <div className="study-panel-heading">
-            <h2 id="entries-heading">时间明细</h2>
-            <button className="secondary" disabled={busy} onClick={() => editEntry()}>补记时长</button>
+            <h2 id="entries-heading"><ListChecks />时间明细</h2>
+            <button className="secondary" disabled={busy} onClick={() => editEntry()}><Plus />补记时长</button>
           </div>
           {!week.entries.length
             ? <p className="time-empty">这周还没有已完成的学习记录。</p>
@@ -234,7 +234,9 @@ export function StudyTimeView() {
               {week.entries.map(entry => (
                 <li key={entry.id}>
                   <time dateTime={entry.day}>{entry.day.slice(5, 7)} 月 {entry.day.slice(8)} 日</time>
-                  <div>{activityLabels[entry.activity]}<small>{entry.source === 'timer' ? '计时' : '补记'}</small></div>
+                  <div>{activityLabels[entry.activity]}<small>{entry.source === 'timer' ? '计时' : '补记'}</small>
+                    {entry.plan_item_id && <span className="time-item-title">{tasks.find(t => t.id === entry.plan_item_id)?.title ?? '已关联计划任务'}</span>}
+                  </div>
                   <strong>{duration(entry.seconds)}</strong>
                   <button className="time-action" disabled={busy} onClick={() => editEntry(entry)}>更正</button>
                 </li>

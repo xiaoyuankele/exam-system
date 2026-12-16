@@ -16,6 +16,11 @@ export type StudyEntry = Schemas['StudyEntry']
 export type StudyEntryInput = Schemas['StudyEntryInput']
 export type WeekPlan = Schemas['WeekPlan']
 export type TimerCommand = Schemas['TimerCommand']
+export type PlanWeek = Schemas['PlanWeek']
+export type PlanStage = Schemas['PlanStage']
+export type PlanFocus = Schemas['PlanFocus']
+export type PlanItem = Schemas['PlanItem']
+export type PlanItemInput = Schemas['PlanItemInput']
 export type LearningConcept = Schemas['LearningConcept']
 export type LearningRecord = Schemas['LearningRecord']
 export type LearningEntry = Schemas['LearningEntry']
@@ -141,6 +146,22 @@ export function createPractice(ids: string[]) {
 export function getStudyTime(day?: string, signal?: AbortSignal): Promise<StudyTime> {
   const query = day === undefined ? '' : `?day=${encodeURIComponent(day)}`
   return request<StudyTime>(`/api/study-time${query}`, { signal })
+}
+
+export function getPlan(day?: string, signal?: AbortSignal) {
+  return request<PlanWeek>('/api/plan' + (day ? '?day=' + encodeURIComponent(day) : ''), { signal })
+}
+
+export function saveStage(id: string, body: Schemas['PlanStageInput']) {
+  return sendUpdate('/api/plan/stages/' + encodeURIComponent(id), 'PUT', body)
+}
+
+export function saveFocus(id: string, body: Schemas['PlanFocusInput']) {
+  return sendUpdate('/api/plan/focuses/' + encodeURIComponent(id), 'PUT', body)
+}
+
+export function saveItem(id: string, body: PlanItemInput) {
+  return sendUpdate('/api/plan/items/' + encodeURIComponent(id), 'PUT', body)
 }
 
 async function sendUpdate(url: string, method: 'PUT' | 'POST', body: object): Promise<void> {

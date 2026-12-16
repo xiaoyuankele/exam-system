@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, getAttempt, getTask, getToday, submitTask } from './api'
 import type { Answers, Task } from './api'
-import { PracticeView, Shell, StatusView } from './PracticeView'
+import { PracticeView, StatusView } from './PracticeView'
+import { Shell } from './Shell'
+import { Planner } from './plan/Planner'
 import { BankView } from './BankView'
 import { ReviewHistory } from './ReviewHistory'
 import { StudyTimeView } from './StudyTimeView'
@@ -133,19 +135,21 @@ function TaskPage({ taskId }: { taskId?: string }) {
       }} />
   }
   return <Shell section={section}>
-    {hint && <a className="learning-hint" href={conceptUrl(hint.concept_id)}>
-      <strong>继续学习 · {hint.concept}</strong><span>{hint.reason}</span>
-    </a>}
     {conceptId && <a className="learn-back" href={conceptUrl(conceptId) + (attemptId ? '#practices' : '')}>
       {attemptId ? '返回概念，确认作答方式' : '返回概念'}
     </a>}
     {content}
+    {hint && <a className="learning-hint" href={conceptUrl(hint.concept_id)}>
+      <strong>继续学习 · {hint.concept}</strong><span>{hint.reason}</span>
+    </a>}
   </Shell>
 }
 
 export function App() {
   const path = window.location.pathname.replace(/\/$/, '')
-  if (!path) return <TaskPage />
+  if (!path) return <Shell section="home"><Planner home /></Shell>
+  if (path === '/plan') return <Shell section="plan"><Planner /></Shell>
+  if (path === '/today') return <TaskPage />
   if (path === '/bank') return <Shell section="bank"><BankView /></Shell>
   if (path === '/review') return <Shell section="review"><ReviewHistory /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>

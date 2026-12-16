@@ -1,0 +1,54 @@
+import { useEffect, type ReactNode } from 'react'
+import { BookOpen, BookOpenCheck, CalendarDays, Clock3, History, House, LibraryBig, NotebookPen } from 'lucide-react'
+import './shell.css'
+
+const pages = {
+  home: '今日任务', plan: '备考计划', time: '备考时间', learning: '学习中心',
+  bank: '题库', review: '历次复盘', today: '今日任务', submitted: '作答复盘', practice: '自选练习',
+}
+type Section = keyof typeof pages
+
+const groups = [
+  { title: '日常', items: [
+    { id: 'home', url: '/', title: '今日任务', short: '今日', Icon: House },
+    { id: 'plan', url: '/plan', title: '备考计划', short: '计划', Icon: CalendarDays },
+    { id: 'time', url: '/time', title: '备考时间', short: '时间', Icon: Clock3 },
+  ] },
+  { title: '学习与练习', items: [
+    { id: 'learning', url: '/learning', title: '学习中心', short: '学习', Icon: BookOpenCheck },
+    { id: 'bank', url: '/bank', title: '题库', short: '题库', Icon: LibraryBig },
+    { id: 'review', url: '/review', title: '复盘', short: '复盘', Icon: History },
+  ] },
+] as const
+
+export function Shell({ section, children }: { section: Section, children: ReactNode }) {
+  const active = section === 'today' ? 'home' : section === 'practice' ? 'bank' : section === 'submitted' ? 'review' : section
+  useEffect(() => {
+    document.title = pages[section] + ' · 备考手记'
+  }, [section])
+  return (
+    <div className="study-shell">
+      <a className="skip-link" href="#workspace">跳到正文</a>
+      <header className="side-rail">
+        <a href="/" className="wordmark">
+          <span className="brand-icon"><BookOpen size={26} strokeWidth={1.65} aria-hidden /></span>备考手记
+        </a>
+        <nav className="main-nav" aria-label="主导航">
+          {groups.map(group => <div className="nav-group" key={group.title}>
+            <span className="group-name">{group.title}</span>
+            {group.items.map(({ id, Icon, url, title, short }) =>
+              <a href={url} key={id} aria-label={title} aria-current={active === id ? 'page' : undefined}>
+                <Icon size={19} strokeWidth={1.7} aria-hidden />
+                <span className="wide-label">{title}</span><span className="compact-label">{short}</span>
+              </a>)}
+          </div>)}
+        </nav>
+        <a href="/learning?quick=1" className="sidebar-note"><NotebookPen size={17} aria-hidden />随手记</a>
+      </header>
+      <main id="workspace" className="workspace">
+        {['today', 'practice', 'submitted'].includes(section) && <div className="page-caption">{pages[section]}</div>}
+        {children}
+      </main>
+    </div>
+  )
+}

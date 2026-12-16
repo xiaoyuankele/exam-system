@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { StudyEntryInput, WeekPlan } from './api'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { getPlan, type StudyEntryInput, type WeekPlan } from './api'
+import { useRead } from './useRead'
 import './time-forms.css'
 
 type Activity = StudyEntryInput['activity']
@@ -31,7 +32,7 @@ type DialogProps = {
   onClose: () => void
 }
 
-function TimeDialog({ title, saveLabel, busy, error, onClose, onSubmit, children }: DialogProps & {
+export function TimeDialog({ title, saveLabel, busy, error, onClose, onSubmit, children }: DialogProps & {
   title: string
   saveLabel: string
   onSubmit: () => void
@@ -96,6 +97,10 @@ export function EntryDialog({ initial, today, editing, busy, error, onSave, onCl
 }) {
   const [day, setDay] = useState(initial.day)
   const [activity, setActivity] = useState(initial.activity)
+  const [itemId, setItemId] = useState(initial.plan_item_id ?? '')
+  const load = useCallback((signal: AbortSignal) => getPlan(day || today, signal), [day, today])
+  const { state, retry } = useRead(load)
+  const tasks = state.status === 'ready' ? [...state.data.items, ...state.data.carryover] : []
   const [minutes, setMinutes] = useState(String(Math.floor(initial.seconds / 60)))
   const [seconds, setSeconds] = useState(String(initial.seconds % 60))
   const [checkDuration, setCheckDuration] = useState(false)
@@ -106,7 +111,9 @@ export function EntryDialog({ initial, today, editing, busy, error, onSave, onCl
       setCheckDuration(true)
       return
     }
-    onSave({ day, activity, seconds: total })
+    const body: StudyEntryInput = { day, activity, seconds: total }
+    if (itemId || initial.plan_item_id) body.plan_item_id = itemId || null
+    onSave(body)
   }
   return (
     <TimeDialog title={editing ? '更正学习记录' : '补记学习时间'} saveLabel="保存记录" busy={busy}
@@ -117,6 +124,19 @@ export function EntryDialog({ initial, today, editing, busy, error, onSave, onCl
         <input type="date" required max={today} value={day} onChange={event => setDay(event.target.value)} />
       </label>
       <ActivitySelect value={activity} onChange={setActivity} />
+      <label className="time-form-field">关联计划任务
+        <select value={itemId} onChange={event => {
+          const item = tasks.find(task => task.id === event.target.value)
+          setItemId(event.target.value)
+          if (item) setActivity(item.activity)
+        }}>
+          <option value="">不关联</option>
+          {itemId && !tasks.some(item => item.id === itemId) && <option value={itemId}>保留原任务关联</option>}
+          {tasks.filter(item => item.status !== 'cancelled' || item.id === itemId).map(item =>
+            <option value={item.id} key={item.id}>{item.day} · {item.title}</option>)}
+        </select>
+      </label>
+      {state.status === 'error' && <button type="button" className="secondary" onClick={retry}>重试读取计划</button>}
       <fieldset className="time-form-duration">
         <legend>学习时长</legend>
         <div>

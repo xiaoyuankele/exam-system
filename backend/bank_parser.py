@@ -23,7 +23,7 @@ MAX_SECTIONS = 1000
 MAX_FIGURES = 4096
 MAX_PREVIEW_BYTES = 8 * 1024 * 1024
 
-SECTION = re.compile(r"^(?:##[ \t]+材料[ \t]*(?P<material>\d+)|###\s+第\s*(?P<number>\d+)\s*题(?P<label>[^\n]*))[ \t]*$", re.M)
+SECTION = re.compile(r"^(?:##[ \t]+材料[ \t]*(?P<material>\d+)|#{2,3}[ \t]+第\s*(?P<number>\d+)\s*题(?P<label>[^\n]*))[ \t]*$", re.M)
 OPTION = re.compile(r"^[-*][ \t]+\*\*([A-Z])\*\*[.．、][ \t]*(.*)$", re.M)
 ANSWER = re.compile(r"^\*\*答案\*\*[ \t]*[：:][ \t]*(.*)$", re.M)
 EXPLANATION = re.compile(r"^\*\*(?:官方)?解析\*\*[ \t]*[：:]?[ \t]*", re.M)
@@ -207,6 +207,8 @@ def _parse_document(source, figures):
     if not paper_line:
         raise invalid("Markdown 缺少试卷名。")
     paper = paper_line[1].strip().strip('"\'')
+    module_line = re.search(r'^模块:[ \t]*(.+)$', source, re.M)
+    module = module_line[1].strip().strip('"\'') if module_line else ""
     if not paper:
         raise invalid("试卷名为空。")
     if IMAGE_MARKER.search(source):
@@ -238,6 +240,9 @@ def _parse_document(source, figures):
         if not qid:
             figures.issues.append(f"第 {number} 题缺少 qid。")
         question = _question(block, qid, number, figures)
+        tag = re.search(r"·\s*([^<·]+)", section["label"])
+        question["source_tag"] = tag[1].strip() if tag else ""
+        question["source_module"] = module
         preview_size += len(json.dumps(question, ensure_ascii=False).encode()) + material_size
         if preview_size > MAX_PREVIEW_BYTES:
             raise StoreError(413, "archive_too_large", "含共享材料的预览内容超过 8 MiB。")

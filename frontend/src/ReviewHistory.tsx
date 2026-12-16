@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ArrowUpRight, BookCheck, Search } from 'lucide-react'
 import { listAttempts } from './api'
 import { errorMessage, useRead } from './useRead'
 import './review-history.css'
@@ -15,6 +17,11 @@ function SubmissionTime({ timestamp }: { timestamp: string }) {
 
 export function ReviewHistory() {
   const { state, retry } = useRead(listAttempts)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('all')
+  const attempts = state.status === 'ready' ? state.data.attempts : []
+  const visible = attempts.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())
+    && (filter === 'all' || (filter === 'wrong' ? item.wrong_count > 0 : item.unanswered_count > 0)))
   return (
     <section className="review-history" aria-labelledby="history-heading">
       <header className="review-history-heading">
@@ -31,9 +38,20 @@ export function ReviewHistory() {
         </div>
       )}
       {state.status === 'ready' && (state.data.attempts.length === 0
-        ? <div className="panel history-status"><h2>暂无交卷记录</h2><p>完成一次正式交卷后，可在这里回看答案和解析。</p></div>
-        : <ol className="panel history-list" aria-label="交卷记录">
-            {state.data.attempts.map(attempt => (
+        ? <div className="panel history-status"><BookCheck size={30} /><h2>暂无交卷记录</h2><p>完成一次正式交卷后，可在这里回看答案和解析。</p>
+            <a className="primary" href="/bank">去题库练习 <ArrowUpRight size={16} /></a></div>
+        : <>
+          <div className="history-tools">
+            <label className="catalog-search"><Search size={18} /><input type="search" aria-label="搜索交卷记录"
+              value={query} onChange={e => setQuery(e.target.value)} placeholder="按试卷或练习名称查找" /></label>
+            <div className="review-filters" role="group" aria-label="筛选交卷记录">
+              {Object.entries({ all: '全部', wrong: '有错题', missed: '有未答' }).map(([key,label]) =>
+                <button key={key} aria-pressed={key === filter} onClick={() => setFilter(key)}>{label}</button>)}
+            </div>
+          </div>
+          {!visible.length && <p className="panel history-status">没有符合条件的交卷记录。</p>}
+          <ol className="panel history-list" aria-label="交卷记录">
+            {visible.map(attempt => (
               <li key={attempt.id}>
                 <a className="history-record" href={'/practice/' + encodeURIComponent(attempt.task_id)} aria-label={attempt.title}>
                   <div className="history-info">
@@ -45,15 +63,20 @@ export function ReviewHistory() {
                       <span>未答 {attempt.unanswered_count} 题</span>
                     </div>
                   </div>
+                  <div className="history-bar" aria-hidden>
+                    <i style={{ flexGrow: attempt.correct_count }} /><i style={{ flexGrow: attempt.wrong_count }} />
+                    <i style={{ flexGrow: attempt.unanswered_count }} />
+                  </div>
                   <div className="history-score">
                     <span>得分</span>
                     <strong>{attempt.score}</strong> / {attempt.max_score} 分
-                    <span className="arrow" aria-hidden="true" />
+                    <ArrowUpRight size={18} aria-hidden />
                   </div>
                 </a>
               </li>
             ))}
           </ol>
+        </>
       )}
     </section>
   )

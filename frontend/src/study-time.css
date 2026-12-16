@@ -3,7 +3,13 @@
   --panel-inset: clamp(20px, 2.5vw, 30px);
 }
 .study-time h1 { font: 700 clamp(30px, 3.3vw, 46px)/1.35 var(--serif); }
-.study-time h2 { font: 700 24px/1.35 var(--serif); }
+.study-time h2 { display: flex; align-items: center; gap: 8px; font: 700 24px/1.35 var(--serif); }
+.study-time svg { width: 18px; height: 18px; }
+.timer-target { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; margin-block: 10px; font-size: 14px; }
+.timer-target select { min-width: 0; padding: 7px; color: var(--green); background: var(--paper); border: none; border-radius: 6px; text-overflow: ellipsis; }
+.study-timer p, .time-item-title { overflow-wrap: anywhere; }
+.study-timer a { color: #fffdf4; text-underline-offset: 3px; }
+.time-item-title { display: block; font-size: 13px; color: var(--muted); }
 .study-time-heading, .study-panel-heading, .week-picker, .week-picker nav, .timer-actions {
   display: flex;
   align-items: center;

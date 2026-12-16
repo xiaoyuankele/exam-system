@@ -11,6 +11,7 @@
     "generate:api": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "lucide-react": "^1.92.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

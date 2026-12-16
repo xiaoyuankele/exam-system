@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getLearning, type LearningConcept } from '../api'
 import { errorMessage, useRead } from '../useRead'
+import { shiftDay } from '../studyTime'
+import { CalendarPlus, FileDown, FileInput, PenLine } from 'lucide-react'
 import { outcomeText } from '../AnswerComparison'
 import { ConceptDetail } from './ConceptDetail'
 import { RecordDialog } from './RecordDialog'
@@ -46,11 +48,16 @@ function Tomorrow({ topics, today }: { topics: LearningConcept[], today: string 
       : !plan.length ? <p>当前时间内暂无可安排的建议。</p>
       : plan.map(topic => {
         const action = actions[topic.suggestion.action]
-        return <a key={topic.id} href={conceptUrl(topic.id)}>
-          <small>{action.label} · 约 {action.minutes} 分钟</small>
-          <strong>{topic.concept}</strong>
-          <span>{topic.suggestion.reason}</span>
-        </a>
+        return <div key={topic.id} className="suggestion-row">
+          <a href={conceptUrl(topic.id)}>
+            <small>{action.label} · 约 {action.minutes} 分钟</small>
+            <strong>{topic.concept}</strong>
+            <span>{topic.suggestion.reason}</span>
+          </a>
+          <button className="adopt-suggestion" onClick={() =>
+            location.assign('/plan?day=' + shiftDay(today, 1) + '&concept=' + encodeURIComponent(topic.id))}>
+            <CalendarPlus size={16} />加入明日计划</button>
+        </div>
       })}
   </section>
 }
@@ -63,8 +70,12 @@ export function LearningCenter() {
     const value = params.get('day') ?? ''
     return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : ''
   })
-  const [dialog, setDialog] = useState<'quick' | 'import' | 'report' | null>(null)
+  const [dialog, setDialog] = useState<'quick' | 'import' | 'report' | null>(params.get('quick') === '1' ? 'quick' : null)
   const [notice, setNotice] = useState('')
+  function closeDialog() {
+    setDialog(null)
+    if (params.has('quick')) window.history.replaceState(null, '', '/learning')
+  }
   useEffect(() => {
     if (state.status === 'ready' && window.location.hash === '#practices') {
       document.getElementById('practices')?.scrollIntoView()
@@ -79,7 +90,7 @@ export function LearningCenter() {
   }, [retry])
 
   function saved(message: string) {
-    setDialog(null)
+    closeDialog()
     setNotice(message)
     retry()
   }
@@ -117,9 +128,9 @@ export function LearningCenter() {
     <header className="learn-title">
       <h1>学习中心</h1>
       <div className="learn-actions">
-        {concepts.length > 0 && <button className="learn-link" onClick={() => setDialog('report')}>导出 Markdown</button>}
-        <button className="secondary" onClick={() => setDialog('import')}>导入归档</button>
-        <button className="primary" onClick={() => setDialog('quick')}>写速记</button>
+        {concepts.length > 0 && <button className="learn-link" onClick={() => setDialog('report')}><FileDown size={16} />导出 Markdown</button>}
+        <button className="secondary" onClick={() => setDialog('import')}><FileInput size={17} />导入归档</button>
+        <button className="primary" onClick={() => setDialog('quick')}><PenLine size={17} />写速记</button>
       </div>
     </header>
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -168,7 +179,7 @@ export function LearningCenter() {
       <ConceptIndex topics={concepts} today={today} />
     </>}
     {(dialog === 'quick' || dialog === 'import') && <RecordDialog quick={dialog === 'quick'} day={day}
-      onClose={() => setDialog(null)} onSaved={(date, message) => { selectDay(date); saved(message) }} />}
+      onClose={closeDialog} onSaved={(date, message) => { saved(message); selectDay(date) }} />}
     {dialog === 'report' && <ReportDialog topics={concepts} day={day} today={today} onClose={() => setDialog(null)} />}
   </div>
 }

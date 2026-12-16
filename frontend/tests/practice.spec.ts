@@ -17,6 +17,7 @@ test('今日任务经复盘页往返后恢复本任务的选择，交卷后以�
   await page.getByRole('link', { name: '复盘' }).click()
   await expect(page.getByRole('heading', { name: '历次复盘' })).toBeVisible()
   await page.getByRole('link', { name: '今日任务' }).click()
+  await page.getByRole('link', { name: '进入今日练习', exact: true }).click()
   await expect(page.getByRole('radio', { name: '圆形' })).toBeChecked()
   await page.reload()
   await expect(page.getByRole('radio', { name: '圆形' })).toBeChecked()
@@ -46,9 +47,30 @@ test('今日任务交卷后才展示参考答案与题源解析', async ({ page,
 
 test('空任务显示空状态，不能交卷', async ({ page, api }) => {
   api.empty = true
-  await page.goto('/')
+  await page.goto('/today')
   await expect(page.getByRole('heading', { name: '今日暂无任务' })).toBeVisible()
   await expect(page.getByRole('button', { name: '正式交卷' })).toHaveCount(0)
+  expect(api.submissions).toHaveLength(0)
+})
+
+test('长卷可用键盘切换阅读样式，刷新接续原题并直接定位未答', async ({ page, api }) => {
+  const questions = Array.from({ length: 130 }, (_, index) => ({
+    id: 'q' + index, stem: '练习题 ' + (index + 1), images: [], options: [{ id: 'a', text: '第一项' }],
+  }))
+  await page.route('**/api/tasks/today', route => route.fulfill({ json: { task: { id: 'practice', title: '长卷练习', questions } } }))
+  await page.goto('/today')
+  const large = page.getByRole('button', { name: '大字' })
+  await large.press('Enter')
+  await expect(large).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: '专注阅读' }).press('Enter')
+  await expect(page.getByRole('button', { name: '显示答题卡' })).toBeVisible()
+  await page.getByRole('button', { name: '第 130 题，未答' }).click()
+  await page.getByRole('radio', { name: '第一项' }).check()
+  await page.reload()
+  await expect(page.locator('#question-stem')).toHaveText('练习题 130')
+  await expect(page.getByRole('radio', { name: '第一项' })).toBeChecked()
+  await page.getByRole('button', { name: '定位未答' }).click()
+  await expect(page.locator('#question-stem')).toHaveText('练习题 1')
   expect(api.submissions).toHaveLength(0)
 })
 
@@ -189,6 +211,7 @@ test('今日任务读取失败后可从首页重新获取', async ({ page, api }
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('服务暂时不可用')
   await page.getByRole('button', { name: '重试' }).click()
+  await page.getByRole('link', { name: '进入今日练习', exact: true }).click()
   await expect(page.getByRole('heading', { name: '行测专项练习' })).toBeVisible()
   expect(api.submissions).toHaveLength(0)
 })

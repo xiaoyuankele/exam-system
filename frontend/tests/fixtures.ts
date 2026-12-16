@@ -44,6 +44,13 @@ export async function mockApi(page: Page) {
     const path = new URL(request.url()).pathname
     const key = request.method() + ' ' + path
     switch (key) {
+      case 'GET /api/learning':
+        return route.fulfill({ json: { today: '2026-12-16', concepts: [] } })
+      case 'GET /api/plan':
+        return route.fulfill({ json: { today: '2026-12-16', week_start: '2026-12-14', stages: [], focuses: [], items: [], carryover: [] } })
+      case 'GET /api/study-time':
+        return route.fulfill({ json: { today: '2026-12-16', week_start: '2026-12-14', planned_minutes: null,
+          total_seconds: 0, entries: [], timer: null } })
       case 'GET /api/tasks/today':
         state.todayRequests++
         return route.fulfill({ json: {
@@ -85,6 +92,7 @@ export async function mockApi(page: Page) {
 
 export async function openTask(page: Page) {
   await page.goto('/')
+  await page.getByRole('link', { name: '进入今日练习', exact: true }).click()
   await expect(page.getByRole('heading', { name: task.title })).toBeVisible()
 }
 

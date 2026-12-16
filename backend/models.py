@@ -1,6 +1,19 @@
-from typing import Literal
+from datetime import date
+from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+
+
+def _unicode_text(value: str) -> str:
+    # JSON can carry a lone UTF-16 surrogate. SQLite TEXT requires valid Unicode.
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("文本包含不完整的 Unicode 字符。") from exc
+    return value
+
+
+Text = Annotated[str, AfterValidator(_unicode_text)]
 
 
 class QuestionImage(BaseModel):
@@ -84,6 +97,9 @@ class BankQuestion(BaseModel):
     number: int
     paper: str
     stem: str
+    module: str = "未分类"
+    category: str = "未分类"
+    topic: str = "未分类"
 
 
 class BankQuestionList(BaseModel):
@@ -92,7 +108,23 @@ class BankQuestionList(BaseModel):
 
 class PracticeSelection(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    question_ids: list[str] = Field(min_length=1)
+    question_ids: list[Text] = Field(min_length=1)
+
+
+class ClassificationInput(PracticeSelection):
+    module: Text
+    category: Text
+    topic: Text
+
+
+class OutlineGroup(BaseModel):
+    module: str
+    category: str
+    topics: list[str]
+
+
+class Outline(BaseModel):
+    groups: list[OutlineGroup]
 
 
 class PracticeResult(BaseModel):
@@ -111,24 +143,13 @@ class SubmissionResult(BaseModel):
 class AnnotationInput(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    question_id: str
+    question_id: Text
     target: Literal["stem", "option"]
-    option_id: str | None = Field(description="题干传 null，选项传该题的选项 ID。")
+    option_id: Text | None = Field(description="题干传 null，选项传该题的选项 ID。")
     start: int | None = Field(ge=0, description="源字符串 UTF-16 起点（含）。整项标记传 null。")
     end: int | None = Field(ge=0, description="源字符串 UTF-16 终点（不含）。整项标记传 null。")
-    quote: str = Field(description="原文子串，跨图时保留完整 [[image:N]]。整项标记传空字符串。")
-    note: str = Field(description="个人括注，空字符串表示仅做标记。")
-
-    @field_validator("question_id", "option_id", "quote", "note")
-    @classmethod
-    def require_unicode_text(cls, value: str | None) -> str | None:
-        # JSON can carry a lone UTF-16 surrogate. SQLite TEXT requires valid Unicode.
-        if value is not None:
-            try:
-                value.encode("utf-8")
-            except UnicodeEncodeError as exc:
-                raise ValueError("文本包含不完整的 Unicode 字符。") from exc
-        return value
+    quote: Text = Field(description="原文子串，跨图时保留完整 [[image:N]]。整项标记传空字符串。")
+    note: Text = Field(description="个人括注，空字符串表示仅做标记。")
 
 
 class Annotation(AnnotationInput):
@@ -139,12 +160,66 @@ class AnnotationList(BaseModel):
     annotations: list[Annotation]
 
 
-class QuestionResult(BaseModel):
+Confidence = Literal["unknown", "independent", "assisted", "guess"]
+Mode = Literal["unknown", "independent", "assisted", "guess", "repeat"]
+Outcome = Literal["correct", "wrong", "unanswered"]
+
+
+class DecisionInput(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    note: Text
+    excluded: list[str]
+    uncertain: list[str]
+    confidence: Confidence
+    seconds: int | None = Field(ge=0)
+    choices: list[str]
+    selected: str | None
+    version: int | None = Field(default=None, ge=0, description="新建传 0，编辑传上次读取的版本号。")
+
+
+class Decision(DecisionInput):
     question_id: str
+    version: int
+
+
+class DecisionList(BaseModel):
+    decisions: list[Decision]
+
+
+class ClassifiedResult(BaseModel):
+    module: str
+    category: str
+    topic: str
+    mode: Mode
+    outcome: Outcome
+    question_id: str
+
+
+class QuestionResult(ClassifiedResult):
     correct_option_id: str
-    outcome: Literal["correct", "wrong", "unanswered"]
     explanation: str = Field(description="题源解析。[[image:N]] 引用本题解析数组的第 N 张图。")
     explanation_images: list[QuestionImage]
+
+
+class PerformanceRow(ClassifiedResult):
+    attempt_id: str
+    task_id: str
+    title: str
+    day: date
+    question_key: str
+    number: int | None
+    position: int
+    stem: str
+    points: int
+    earned: int
+    seconds: int | None
+    changed: bool
+    kind: Literal["practice", "mock", "paper"]
+
+
+class Performance(BaseModel):
+    today: date
+    rows: list[PerformanceRow]
 
 
 class AttemptSummary(BaseModel):
@@ -172,6 +247,7 @@ class Attempt(BaseModel):
     review_status: Literal["not_started", "running", "ready", "failed"]
     review: None
     annotations: list[Annotation]
+    decisions: list[Decision]
     results: list[QuestionResult]
 
 

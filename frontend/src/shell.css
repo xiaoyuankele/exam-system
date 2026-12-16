@@ -1,0 +1,92 @@
+body { --rail-width: 204px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.study-shell { padding-left: var(--rail-width); min-height: 100dvh; }
+.skip-link { position: fixed; z-index: 20; inset: 8px auto auto 12px; padding: 8px 16px; background: var(--paper); color: var(--green); transform: translateY(-150%); }
+.skip-link:focus { transform: none; }
+.side-rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail-width);
+  padding: 32px 18px 26px;
+  border-right: 1px solid var(--line);
+  background: #f2f4ed;
+  display: flex;
+  flex-direction: column;
+  z-index: 8;
+  overflow: auto;
+}
+.wordmark, .main-nav a, .sidebar-note { display: flex; align-items: center; gap: 13px; text-decoration: none; color: #3a5147; }
+.wordmark { gap: 10px; padding-left: 7px; font: 700 23px/1.3 var(--serif); color: var(--ink); letter-spacing: .045em; white-space: nowrap; }
+.brand-icon { position: relative; display: grid; place-items: center; width: 37px; height: 37px; background: var(--green); color: #fffdf1; border-radius: 11px; }
+.brand-icon::after { content: ""; position: absolute; height: 11px; width: 5px; right: 10px; top: 5px; background: #da8058; clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+.main-nav { margin: 38px 0; }
+.nav-group + .nav-group { margin-top: 30px; padding-top: 24px; border-top: 1px solid #d9e0d5; }
+.group-name { display: block; margin: 0 0 10px 15px; color: #697b70; font-size: 12px; font-weight: 550; letter-spacing: .08em; }
+.main-nav a, .sidebar-note { padding: 12px 15px; border-radius: 10px; margin-bottom: 5px; font-size: 15px; font-weight: 500; }
+.main-nav a:hover, .sidebar-note:hover { background: #e6ebe2; }
+.main-nav a[aria-current] { background: #dcebe1; color: #105647; font-weight: 650; }
+.compact-label { display: none; }
+.sidebar-note { margin-top: auto; justify-content: center; border: 1px solid #cad5ca; font-size: 14px; }
+.workspace { width: min(1210px, calc(100% - clamp(52px, 7.2vw, 122px))); margin-inline: auto; padding: clamp(28px, 3.1vw, 52px) 0 72px; }
+.workspace h1 { font-size: clamp(31px, 3vw, 42px); }
+.workspace .primary, .workspace .secondary, .workspace a.primary { border-radius: 9px; text-decoration: none; min-height: 42px; line-height: 1.35; }
+.workspace .primary, .workspace .secondary, .main-nav a, .workspace .panel { transition: background-color .14s, border-color .14s, box-shadow .14s; }
+.workspace a.primary { color: var(--paper); }
+.workspace .confirm-dialog { box-shadow: 0 24px 90px #162a2533; border-radius: 18px; }
+.workspace input, .workspace select, .workspace textarea { accent-color: var(--green); min-width: 0; }
+.workspace .status-panel > svg { color: var(--green); margin-bottom: 16px; }
+.reading-tools { display: flex; gap: 8px; flex-shrink: 0; }
+.reading-tools button { gap: 7px; padding-inline: 12px; }
+.reading-tools button[aria-pressed="true"] { background: #e5efe7; border-color: #8cab99; }
+.practice-grid.large-text .stem { font-size: 25px; }
+.practice-grid.large-text :is(.option-text, .material-block p, .source-explanation) { font-size: 19px; }
+.practice-grid.reading { grid-template-columns: minmax(0, 860px); justify-content: center; }
+.practice-grid.reading .answer-card { position: static; grid-row: auto; }
+.practice-grid.reading .mobile-card-link { display: inline; color: var(--green); }
+.task-heading > div:first-child { min-width: 0; }
+.workspace .task-heading h1 { font-size: clamp(26px, 2.6vw, 37px); }
+.workspace .question-meta b, .workspace .progress-label strong, .workspace .page-count { font-family: inherit; }
+.workspace .number-grid { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); }
+.workspace .number { font-size: 14px; padding-inline: 2px; border-radius: 7px; }
+.workspace .material-block p { line-height: 1.95; }
+.workspace .annotation-hint { line-height: 1.7; }
+.workspace .source-explanation { line-height: 1.95; }
+.workspace .answer-comparison { border: 0; background: #f1f5ee; padding: 20px; border-radius: 12px; }
+.workspace .timer-clock { font-family: inherit; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.workspace .study-timer { border: 0; background: #174e43; }
+.workspace .study-timer .primary { color: var(--green); }
+.workspace .learn-stats dd { font-family: inherit; font-size: 26px; line-height: 1.35; }
+#question-number { scroll-margin-top: 28px; }
+.jump-missed { background: none; border: 0; color: var(--green); text-decoration: underline; text-underline-offset: 3px; padding: 0; margin-left: auto; }
+@media (max-width: 1130px) {
+  body { --rail-width: 180px; }
+  .side-rail { padding-inline: 12px; }
+  .wordmark { font-size: 21px; }
+  .workspace { width: calc(100% - 52px); }
+  .workspace .task-heading { align-items: flex-start; gap: 15px; flex-wrap: wrap; }
+}
+@media (max-width: 940px) {
+  .study-shell { padding-left: 0; }
+  .side-rail { inset: auto 0 0; width: 100%; border-top: 1px solid var(--line); border-right: 0; padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); background: #fffef9; overflow: visible; }
+  .wordmark, .sidebar-note, .wide-label, .group-name { display: none; }
+  .main-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; gap: 1px; }
+  .nav-group { display: contents; }
+  .main-nav a { margin: 0; font-size: 12px; gap: 3px; padding: 6px 0; flex-direction: column; }
+  .compact-label { display: inline; }
+  .workspace { padding: 26px 0 calc(94px + env(safe-area-inset-bottom)); }
+  html { scroll-padding-bottom: 85px; }
+}
+@media (max-width: 660px) {
+  .workspace { width: calc(100% - 32px); padding-top: 20px; }
+  .workspace .primary, .workspace .secondary, .workspace button:not(.annotation-note, .number, .learn-link, .time-action) { min-height: 41px; }
+  .workspace .answer-comparison { padding: 16px; }
+  .workspace .option { align-items: flex-start; padding-inline: 6px 10px; gap: 5px; }
+  .workspace .option-main { align-self: center; }
+  .workspace .tick { align-self: center; }
+  .workspace input, .workspace select, .workspace textarea { font-size: 16px; }
+}
+@media (max-width: 340px) {
+  .workspace { width: calc(100% - 22px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace *, .main-nav a { transition: none !important; }
+}

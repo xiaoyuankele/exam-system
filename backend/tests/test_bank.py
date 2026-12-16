@@ -400,9 +400,11 @@ class BankApiTests(unittest.TestCase):
             saved = self.ok(upgraded.get(f"/api/attempts/{attempt_id}"))
             self.assertEqual(saved["answers"], {"old-question": "a"})
             self.assertEqual(saved["annotations"], [])
+            self.assertEqual(saved["decisions"], [])
             self.assertEqual(saved["results"], [{
                 "question_id": "old-question", "correct_option_id": "a", "outcome": "correct",
                 "explanation": "", "explanation_images": [],
+                "module": "未分类", "category": "未分类", "topic": "未分类", "mode": "unknown",
             }])
             self.assertEqual((saved["score"], saved["max_score"]), (1, 1))
             self.assertEqual(self.ok(upgraded.get("/api/tasks/today")), {"task": task})

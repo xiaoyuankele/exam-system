@@ -225,6 +225,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["getPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/stages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Stage */
+        put: operations["savePlanStage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/focuses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Focus */
+        put: operations["savePlanFocus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Item */
+        put: operations["savePlanItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outline */
+        get: operations["getOutline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank/classification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Classify */
+        put: operations["classifyQuestions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Decisions */
+        get: operations["getTaskDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/decisions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Decision */
+        put: operations["saveTaskDecision"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Performance */
+        get: operations["getPerformance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retryAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/study-time": {
         parameters: {
             query?: never;
@@ -551,6 +721,8 @@ export interface components {
             review: null;
             /** Annotations */
             annotations: components["schemas"]["Annotation"][];
+            /** Decisions */
+            decisions: components["schemas"]["Decision"][];
             /** Results */
             results: components["schemas"]["QuestionResult"][];
         };
@@ -595,11 +767,91 @@ export interface components {
             paper: string;
             /** Stem */
             stem: string;
+            /**
+             * Module
+             * @default 未分类
+             */
+            module: string;
+            /**
+             * Category
+             * @default 未分类
+             */
+            category: string;
+            /**
+             * Topic
+             * @default 未分类
+             */
+            topic: string;
         };
         /** BankQuestionList */
         BankQuestionList: {
             /** Questions */
             questions: components["schemas"]["BankQuestion"][];
+        };
+        /** ClassificationInput */
+        ClassificationInput: {
+            /** Question Ids */
+            question_ids: string[];
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topic */
+            topic: string;
+        };
+        /** Decision */
+        Decision: {
+            /** Note */
+            note: string;
+            /** Excluded */
+            excluded: string[];
+            /** Uncertain */
+            uncertain: string[];
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "unknown" | "independent" | "assisted" | "guess";
+            /** Seconds */
+            seconds: number | null;
+            /** Choices */
+            choices: string[];
+            /** Selected */
+            selected: string | null;
+            /** Version */
+            version: number;
+            /** Question Id */
+            question_id: string;
+        };
+        /** DecisionInput */
+        DecisionInput: {
+            /** Note */
+            note: string;
+            /** Excluded */
+            excluded: string[];
+            /** Uncertain */
+            uncertain: string[];
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "unknown" | "independent" | "assisted" | "guess";
+            /** Seconds */
+            seconds: number | null;
+            /** Choices */
+            choices: string[];
+            /** Selected */
+            selected: string | null;
+            /**
+             * Version
+             * @description 新建传 0，编辑传上次读取的版本号。
+             */
+            version?: number | null;
+        };
+        /** DecisionList */
+        DecisionList: {
+            /** Decisions */
+            decisions: components["schemas"]["Decision"][];
         };
         /** ErrorResponse */
         ErrorResponse: {
@@ -919,6 +1171,252 @@ export interface components {
             /** Images */
             images?: components["schemas"]["QuestionImage"][];
         };
+        /** Outline */
+        Outline: {
+            /** Groups */
+            groups: components["schemas"]["OutlineGroup"][];
+        };
+        /** OutlineGroup */
+        OutlineGroup: {
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topics */
+            topics: string[];
+        };
+        /** Performance */
+        Performance: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Rows */
+            rows: components["schemas"]["PerformanceRow"][];
+        };
+        /** PerformanceRow */
+        PerformanceRow: {
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "unknown" | "independent" | "assisted" | "guess" | "repeat";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "correct" | "wrong" | "unanswered";
+            /** Question Id */
+            question_id: string;
+            /** Attempt Id */
+            attempt_id: string;
+            /** Task Id */
+            task_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Question Key */
+            question_key: string;
+            /** Number */
+            number: number | null;
+            /** Position */
+            position: number;
+            /** Stem */
+            stem: string;
+            /** Points */
+            points: number;
+            /** Earned */
+            earned: number;
+            /** Seconds */
+            seconds: number | null;
+            /** Changed */
+            changed: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "practice" | "mock" | "paper";
+        };
+        /** PlanFocus */
+        PlanFocus: {
+            /**
+             * Stage Id
+             * Format: uuid
+             */
+            stage_id: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Title */
+            title: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** PlanFocusInput */
+        PlanFocusInput: {
+            /**
+             * Stage Id
+             * Format: uuid
+             */
+            stage_id: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Title */
+            title: string;
+        };
+        /** PlanItem */
+        PlanItem: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Title */
+            title: string;
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "theory" | "practice" | "mock" | "review";
+            /** Minutes */
+            minutes: number;
+            /** Criterion */
+            criterion: string;
+            /** Focus Id */
+            focus_id: string | null;
+            /** Concept Id */
+            concept_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "todo" | "done" | "cancelled";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Original Day
+             * Format: date
+             */
+            original_day: string;
+            /** Original Focus Id */
+            original_focus_id?: string | null;
+            /** Actual Seconds */
+            actual_seconds: number;
+        };
+        /** PlanItemInput */
+        PlanItemInput: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Title */
+            title: string;
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "theory" | "practice" | "mock" | "review";
+            /** Minutes */
+            minutes: number;
+            /** Criterion */
+            criterion: string;
+            /** Focus Id */
+            focus_id: string | null;
+            /** Concept Id */
+            concept_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "todo" | "done" | "cancelled";
+        };
+        /** PlanStage */
+        PlanStage: {
+            /** Title */
+            title: string;
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /**
+             * End Day
+             * Format: date
+             */
+            end_day: string;
+            /** Goal */
+            goal: string;
+            /** Archived */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** PlanStageInput */
+        PlanStageInput: {
+            /** Title */
+            title: string;
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /**
+             * End Day
+             * Format: date
+             */
+            end_day: string;
+            /** Goal */
+            goal: string;
+            /** Archived */
+            archived: boolean;
+        };
+        /** PlanWeek */
+        PlanWeek: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Stages */
+            stages: components["schemas"]["PlanStage"][];
+            /** Focuses */
+            focuses: components["schemas"]["PlanFocus"][];
+            /** Items */
+            items: components["schemas"]["PlanItem"][];
+            /** Carryover */
+            carryover: components["schemas"]["PlanItem"][];
+        };
         /** PracticeMode */
         PracticeMode: {
             /**
@@ -990,15 +1488,26 @@ export interface components {
         };
         /** QuestionResult */
         QuestionResult: {
-            /** Question Id */
-            question_id: string;
-            /** Correct Option Id */
-            correct_option_id: string;
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "unknown" | "independent" | "assisted" | "guess" | "repeat";
             /**
              * Outcome
              * @enum {string}
              */
             outcome: "correct" | "wrong" | "unanswered";
+            /** Question Id */
+            question_id: string;
+            /** Correct Option Id */
+            correct_option_id: string;
             /**
              * Explanation
              * @description 题源解析。[[image:N]] 引用本题解析数组的第 N 张图。
@@ -1031,6 +1540,8 @@ export interface components {
              * @enum {string}
              */
             source: "manual" | "timer";
+            /** Plan Item Id */
+            plan_item_id?: string | null;
         };
         /** StudyEntryInput */
         StudyEntryInput: {
@@ -1046,6 +1557,8 @@ export interface components {
             activity: "theory" | "practice" | "mock" | "review";
             /** Seconds */
             seconds: number;
+            /** Plan Item Id */
+            plan_item_id?: string | null;
         };
         /** StudyTime */
         StudyTime: {
@@ -1093,6 +1606,8 @@ export interface components {
             elapsed_seconds: number;
             /** Version */
             version: number;
+            /** Plan Item Id */
+            plan_item_id?: string | null;
         };
         /** Submission */
         Submission: {
@@ -1137,6 +1652,8 @@ export interface components {
             version: number;
             /** Activity */
             activity?: ("theory" | "practice" | "mock" | "review") | null;
+            /** Plan Item Id */
+            plan_item_id?: string | null;
         };
         /** TodayResponse */
         TodayResponse: {
@@ -1662,6 +2179,420 @@ export interface operations {
             };
         };
     };
+    getPlan: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanWeek"];
+                };
+            };
+            /** @description 日期、预计时长或计划内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    savePlanStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanStageInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 关联的阶段、周重点或学习概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 调整与已有计划或已完成记录冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 日期、预计时长或计划内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    savePlanFocus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanFocusInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 关联的阶段、周重点或学习概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 调整与已有计划或已完成记录冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 日期、预计时长或计划内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    savePlanItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanItemInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 关联的阶段、周重点或学习概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 调整与已有计划或已完成记录冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 日期、预计时长或计划内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getOutline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outline"];
+                };
+            };
+        };
+    };
+    classifyQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 指定的任务、作答或题目不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式、日期、选项或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getTaskDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionList"];
+                };
+            };
+            /** @description 指定的任务、作答或题目不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式、日期、选项或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveTaskDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description 指定的任务、作答或题目不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 草稿已更新或任务已交卷 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式、日期、选项或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPerformance: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Performance"];
+                };
+            };
+            /** @description 请求格式、日期、选项或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retryAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeResult"];
+                };
+            };
+            /** @description 指定的任务、作答或题目不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式、日期、选项或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getStudyTime: {
         parameters: {
             query?: {
@@ -1746,7 +2677,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 计时状态已变化，请重新读取 */
+            /** @description 关联的计划任务不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 计时或计划状态已变化，请重新读取 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1786,7 +2726,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 计时状态已变化，请重新读取 */
+            /** @description 关联的计划任务不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 计时或计划状态已变化，请重新读取 */
             409: {
                 headers: {
                     [name: string]: unknown;
