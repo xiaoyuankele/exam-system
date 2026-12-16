@@ -112,6 +112,35 @@ try {
   assert.equal(saved.review.items[0].reflection, note)
   assert.equal(saved.score, first.score)
 
+  const match = await page.request.post('/api/search', { data: { query: note, scope: 'review' } })
+  const [reviews] = (await match.json()).groups
+  assert.equal(reviews.total, 1)
+  assert.equal(reviews.results[0].url, '/practice/' + first.task_id + '?question=' + saved.results[0].question_id)
+
+  const mixed = await (await page.request.post('/api/bank/imports/mixed')).json()
+  const imported = await page.request.post('/api/bank/imports/' + mixed.id + '/commit')
+  assert.equal((await imported.json()).added, 6)
+  const essay = (await api('/bank/questions')).questions.find(q => q.qid === 'reading-05')
+  const created = await page.request.post('/api/bank/practices', { data: { question_ids: [essay.id] } })
+  const { task_id } = await created.json()
+  await visit('/practice/' + task_id)
+  const prose = '一、开放时间与需求错位。\n二、缺少线下预约渠道。'
+  await role('textbox', '作答正文').fill(prose)
+  await button('正式交卷').click()
+  await button('确认交卷').click()
+  await page.getByLabel('我的自评分').fill('4.5')
+  await button('保存自评').click()
+  await expect(page.getByText(/已自评.*\d{4}/).first()).toBeVisible()
+  const written = await api('/attempts/' + (await api('/tasks/' + task_id)).task.attempt_id)
+  assert.equal(written.score, null)
+  assert.equal(written.answers[essay.id], prose)
+  assert.equal(written.results[0].self_assessment.score, 4.5)
+  const week = await api('/reports/week')
+  const total = key => week.current.days.reduce((n, day) => n + day[key], 0)
+  assert.equal(total('written'), 1)
+  assert.equal(total('objective_total'), 1)
+  assert.equal(total('independent_correct'), 1)
+
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })
     for (const url of ['/', '/materials', '/learning', '/knowledge', '/bank', '/review', '/stats', '/time', '/plan']) {
@@ -121,7 +150,7 @@ try {
     }
   }
   assert.deepEqual(failures, [])
-  console.log('通过。课程速记、题库预览、自检、计划、新题实练、独立确认、复盘订正、统计与三种屏宽。')
+  console.log('通过。课程、题库、自检、计划、独立答题、订正回查、申论原稿和自评、周报与三种屏宽。')
 } finally {
   await browser.close()
 }

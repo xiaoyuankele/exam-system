@@ -4,6 +4,7 @@ import { listAttempts } from './api'
 import { MistakeBook } from './StatsView'
 import { kinds } from './performance'
 import { duration } from './studyTime'
+import { localDay } from './learning/summary'
 import { errorMessage, useRead } from './useRead'
 import './review-history.css'
 
@@ -21,14 +22,20 @@ function SubmissionTime({ timestamp }: { timestamp: string }) {
 export function ReviewHistory() {
   const { state, retry } = useRead(listAttempts)
   const [query, setQuery] = useState('')
+  const [day, setDay] = useState(() => new URLSearchParams(location.search).get('day') ?? '')
   const [mistakes, setMistakes] = useState(false)
   const [filter, setFilter] = useState('all')
   const attempts = state.status === 'ready' ? state.data.attempts : []
-  const visible = attempts.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())
+  const visible = attempts.filter(item => (!day || localDay(item.submitted_at) === day)
+    && item.title.toLowerCase().includes(query.trim().toLowerCase())
     && (filter === 'all' || (filter === 'wrong' ? item.wrong_count > 0 : filter === 'pending' ? item.written_pending > 0
       : item.unanswered_count > 0 || item.written_count < item.written_total)))
   return (
     <section className="review-history" aria-labelledby="history-heading">
+      {day && <p className="notice">正在回看 {day} 的交卷记录。<button className="learn-link" onClick={() => {
+        setDay('')
+        history.replaceState(null, '', '/review')
+      }}>查看全部日期</button></p>}
       <header className="review-history-heading">
         <h1 id="history-heading">历次复盘</h1>
         {state.status === 'ready' && state.data.attempts.length > 0 && (

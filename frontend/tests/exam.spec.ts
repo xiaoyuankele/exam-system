@@ -12,7 +12,7 @@ const mock = { id: 'practice', kind: 'mock', title: '原创限时卷', started_a
 test('题库设置限时模考，整卷按原题序发起，首页和题库均可接续', async ({ page }) => {
   const api = await mockApi(page)
   const posts: unknown[] = []
-  await page.route('**/api/tasks/open', route => route.fulfill({ json: { tasks: [{ ...mock, answered: 1, total: 2 }] } }))
+  await page.route('**/api/tasks/open*', route => route.fulfill({ json: { tasks: [{ ...mock, answered: 1, total: 2 }] } }))
   await page.route('**/api/bank/questions', route => route.fulfill({ json: {
     questions: questions.slice().reverse().map(q => ({ ...q, paper: mock.title, qid: String(q.number) })),
   } }))

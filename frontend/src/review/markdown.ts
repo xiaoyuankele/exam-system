@@ -69,11 +69,11 @@ export function exportReview(task: Task, attempt: Attempt) {
     } else {
       lines.push('', '**我的选择**　' + (choice == null ? '未答' : label(choice)))
       if (result?.correct_option_id != null) {
-      lines.push('**参考答案**　' + label(result.correct_option_id) + ' · ' + outcomeText[result.outcome])
-      if (result.module) lines.push('**考点**　' + [result.module, result.category, result.topic].filter(Boolean).join(' / '))
-      lines.push('', '**题源解析**　' + (plain(result.explanation, result.explanation_images) || '暂无题源解析。'))
-    } else lines.push('未取得这道题的参考答案与解析。')
-    lines.push('', '**当前作答方式**　' + modeNames[result?.mode ?? saved?.confidence ?? 'unknown'])
+        lines.push('**参考答案**　' + label(result.correct_option_id) + ' · ' + outcomeText[result.outcome])
+        if (result.module) lines.push('**考点**　' + [result.module, result.category, result.topic].filter(Boolean).join(' / '))
+        lines.push('', '**题源解析**　' + (plain(result.explanation, result.explanation_images) || '暂无题源解析。'))
+      } else lines.push('未取得这道题的参考答案与解析。')
+      lines.push('', '**当前作答方式**　' + modeNames[result?.mode ?? saved?.confidence ?? 'unknown'])
     }
     if (saved && kind !== 'written') {
       lines.push('**作答时标记**　' + modeNames[saved.confidence] + ' · 用时 ' + (saved.seconds == null ? '未知' : duration(saved.seconds)))

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Compass, CornerDownRight,
+  ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronLeft, ChevronRight, Clock3, Compass, CornerDownRight,
   FilePenLine, ListChecks, NotebookPen, Pause, Pencil, Play, Plus, RotateCcw, Square, Target, Timer,
 } from 'lucide-react'
 import {
@@ -354,6 +354,7 @@ export function Planner({ home = false }: { home?: boolean }) {
         <section className="panel resume-links">
           <h2>接着学</h2>
           {home && <><DueSummary /><RecentCourse /></>}
+          {home && <a href="/stats?view=week"><ChartNoAxesCombined /><span>每周回顾<small>时间、任务与学习产出</small></span><ChevronRight /></a>}
           {continuation && <a href={conceptUrl(continuation.concept_id)}><Compass /><span>继续学习 · {continuation.concept}<small>{continuation.reason}</small></span><ChevronRight /></a>}
           {original && <a href="/today" aria-label="进入今日练习"><FilePenLine /><span>{original.attempt_id ? '回看今日练习' : '进入今日练习'}<small>{original.title} · {original.questions.length} 题</small></span><ChevronRight /></a>}
           {!continuation && <a href="/learning?quick=1"><NotebookPen /><span>写一条学习速记</span><ChevronRight /></a>}

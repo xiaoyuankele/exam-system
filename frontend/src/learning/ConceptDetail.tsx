@@ -126,7 +126,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
           run(() => updateProgress(topic.id, { reflection: topic.reflection, resolved: topic.resolved, defer_until: null }), '建议已恢复。')}>恢复建议</button>}
         <button className="secondary" disabled={busy || Boolean(edit)} onClick={() => setLinking(true)}>关联题目</button>
         {openPractice
-          ? <a className="primary" href={practiceUrl(openPractice.task_id, topic.id)}>继续练习</a>
+          ? <button className="primary" disabled={busy || Boolean(edit)} onClick={start}>继续练习</button>
           : available && <button className="primary" disabled={busy || Boolean(edit)} onClick={start}>开始练习</button>}
       </div>
     </section>
@@ -183,7 +183,8 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
             <div className="learn-row">
               <strong>{practice.outcome ? outcomeText[practice.outcome] : '尚未交卷'}
                 {practice.submitted_at && ' · ' + localDay(practice.submitted_at)}</strong>
-              <a href={practiceUrl(practice.task_id, topic.id)}>{practice.attempt_id ? '回看作答与括注' : '接着作答'}</a>
+              {practice.attempt_id ? <a href={practiceUrl(practice.task_id, topic.id)}>回看作答与括注</a>
+                : <button className="learn-link" disabled={busy || Boolean(edit)} onClick={start}>接着作答</button>}
             </div>
             {link && <p>{link.paper} · {link.number == null ? link.qid : '第 ' + link.number + ' 题'}</p>}
             <PracticeModes practice={practice} disabled={busy || Boolean(edit)}

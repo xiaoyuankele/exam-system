@@ -68,6 +68,7 @@
 .km-history summary { color: var(--green); font-size: 15px; cursor: pointer; }
 .km-history article { padding: 16px 0 0 16px; border-left: 2px solid #a4b9a7; margin-top: 12px; }
 .km-history small { margin: 8px 0 3px; }
+#matched-check { background: #eef4ea; border-left-color: var(--green); padding: 14px; border-radius: 0 10px 10px 0; }
 .km-practice .km-row p { font-size: 15px; margin-top: 3px; }
 .knowledge a { gap: 5px; color: var(--green); font-size: 14px; text-underline-offset: 4px; }
 .km-sources a { margin-top: 12px; }

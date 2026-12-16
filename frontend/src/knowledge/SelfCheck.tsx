@@ -122,10 +122,18 @@ export function SelfCheck({ item, today, refresh, next }: {
 }
 
 export function CheckHistory({ item }: { item: KnowledgeTopic }) {
+  const checkId = new URLSearchParams(location.search).get('check')
+  const found = item.history.some(check => check.id === checkId)
+  useEffect(() => {
+    if (!found) return
+    const target = document.getElementById('matched-check')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'center' })
+  }, [found, checkId])
   if (!item.history.length) return null
-  return <details className="km-history">
+  return <details className="km-history" open={found || undefined}>
     <summary>历史自检（{item.history.length}）</summary>
-    {item.history.map(check => <article key={check.id}>
+    {item.history.map(check => <article key={check.id} id={check.id === checkId ? 'matched-check' : undefined} tabIndex={-1}>
       <strong>{check.day} · {ratings[check.rating]}</strong>
       {check.question && <p>{check.question}</p>}
       <small>当时的回答</small><p>{check.answer}</p>

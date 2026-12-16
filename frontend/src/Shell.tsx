@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
-import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, Map, NotebookPen, Presentation } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { WorkspaceSearch } from './WorkspaceSearch'
+import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, Map, NotebookPen, Presentation, Search } from 'lucide-react'
 import './shell.css'
 
 const pages = {
@@ -30,6 +31,35 @@ const groups = [
 
 export function Shell({ section, children }: { section: Section, children: ReactNode }) {
   const active = section === 'today' ? 'home' : ['practice', 'mock', 'paper'].includes(section) ? 'bank' : section === 'submitted' ? 'review' : section
+  const [search, setSearch] = useState(false)
+  const previous = useRef<HTMLElement | null>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  function open(target: HTMLElement | null) {
+    previous.current = target
+    document.getElementById('extra-pages')?.hidePopover?.()
+    setSearch(true)
+  }
+  function close(destination?: HTMLElement) {
+    setSearch(false)
+    const target = destination ?? previous.current
+    requestAnimationFrame(() => {
+      target?.focus({ preventScroll: true })
+      destination?.scrollIntoView({ block: 'center' })
+    })
+  }
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+        event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
+      event.preventDefault()
+      if (event.repeat || document.querySelector('dialog[open]') || ['today','practice','paper','mock'].includes(section)) return
+      const target = document.activeElement
+      if (target?.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return
+      open(target instanceof HTMLElement ? target : null)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [section])
   useEffect(() => {
     document.title = pages[section] + ' · 备考手记'
   }, [section])
@@ -40,6 +70,9 @@ export function Shell({ section, children }: { section: Section, children: React
         <a href="/" className="wordmark">
           <span className="brand-icon"><BookOpen size={26} strokeWidth={1.65} aria-hidden /></span>备考手记
         </a>
+        <button className="sidebar-search" aria-label="查找" aria-haspopup="dialog" onClick={e => open(e.currentTarget)}>
+          <Search size={16} />查找 <kbd>⌘ / Ctrl K</kbd>
+        </button>
         <nav className="main-nav" aria-label="主导航">
           {groups.map(group => <div className="nav-group" key={group.title}>
             <span className="group-name">{group.title}</span>
@@ -50,10 +83,11 @@ export function Shell({ section, children }: { section: Section, children: React
                 <span className="wide-label">{title}</span><span className="compact-label">{short}</span>
               </a>)}
           </div>)}
-          <button className="nav-more" popoverTarget="extra-pages" data-active={['time','stats','materials','knowledge'].includes(active)}>
+          <button ref={more} className="nav-more" popoverTarget="extra-pages" data-active={['time','stats','materials','knowledge'].includes(active)}>
             <Ellipsis size={19} />更多
           </button>
           <div id="extra-pages" popover="auto" className="extra-pages">
+            <button className="mobile-search" aria-haspopup="dialog" onClick={() => open(more.current)}><Search size={17} />查找</button>
             <a href="/knowledge" aria-current={active === 'knowledge' ? 'page' : undefined}><Map size={17} />知识地图</a>
             <a href="/materials" aria-current={active === 'materials' ? 'page' : undefined}><Presentation size={17} />课程与讲义</a>
             <a href="/time" aria-current={active === 'time' ? 'page' : undefined}><Clock3 size={17} />备考时间</a>
@@ -67,6 +101,7 @@ export function Shell({ section, children }: { section: Section, children: React
         {['today', 'practice', 'mock', 'paper', 'submitted'].includes(section) && <div className="page-caption">{pages[section]}</div>}
         {children}
       </main>
+      {search && <WorkspaceSearch close={close} />}
     </div>
   )
 }

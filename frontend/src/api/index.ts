@@ -20,6 +20,11 @@ export type ReviewAdoption = Schemas['ReviewAdoption']
 export type ReviewMode = Schemas['ReviewRequest']['mode']
 export type WrittenAssessment = Schemas['WrittenAssessment']
 export type AssessmentInput = Schemas['WrittenAssessmentInput']
+export type WeekReport = Schemas['WeekReport']
+export type ReportPeriod = Schemas['ReportPeriod']
+export type ReportDay = Schemas['ReportDay']
+export type SearchScope = Schemas['SearchInput']['scope']
+export type SearchGroup = Schemas['SearchGroup']
 export type QuestionResult = Schemas['QuestionResult']
 export type Decision = Schemas['Decision']
 export type PerformanceRow = Schemas['PerformanceRow']
@@ -224,8 +229,23 @@ export function listBankQuestions(signal?: AbortSignal) {
   return request<Schemas['BankQuestionList']>('/api/bank/questions', { signal })
 }
 
-export function getOpenTasks(signal?: AbortSignal) {
-  return request<Schemas['OpenTasks']>('/api/tasks/open', { signal })
+export function getOpenTasks(signal?: AbortSignal, includeHidden = false) {
+  return request<Schemas['OpenTasks']>('/api/tasks/open' + (includeHidden ? '?include_hidden=true' : ''), { signal })
+}
+
+export function setTaskHidden(taskId: string, hidden: boolean) {
+  return sendUpdate('/api/tasks/' + encodeURIComponent(taskId) + '/visibility', 'PUT', { hidden } satisfies Schemas['TaskVisibility'])
+}
+
+export function getWeekReport(day: string, signal?: AbortSignal) {
+  return request<WeekReport>('/api/reports/week' + (day ? '?day=' + encodeURIComponent(day) : ''), { signal })
+}
+
+export function searchWorkspace(query: string, scope: SearchScope, signal: AbortSignal) {
+  return request<Schemas['SearchResponse']>('/api/search', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+    body: JSON.stringify({ query, scope } satisfies Schemas['SearchInput']),
+  })
 }
 
 export function createPractice(ids: string[], kind: TaskKind = 'practice', minutes?: number) {

@@ -21,6 +21,7 @@ type PhotosProps = {
   onJump: (index: number) => void
   onLocked?: () => void
   onBlocked: (blocked: boolean) => void
+  onPages?: (pages: PaperPage[]) => void
 }
 
 function Candidates({ result, task, answers, onSelect }: Pick<PhotosProps,'task' | 'answers' | 'onSelect'> & { result: PaperRecognition }) {
@@ -43,7 +44,7 @@ function Candidates({ result, task, answers, onSelect }: Pick<PhotosProps,'task'
   </section>
 }
 
-export function PaperPhotos({ task, currentId, preferredPage, answers, readOnly, onSelect, onJump, onLocked, onBlocked }: PhotosProps) {
+export function PaperPhotos({ task, currentId, preferredPage, answers, readOnly, onSelect, onJump, onLocked, onBlocked, onPages }: PhotosProps) {
   const [pages, setPages] = useState<PaperPage[]>([])
   const [selected, setSelected] = useState('')
   const [result, setResult] = useState<PaperRecognition | null>(null)
@@ -58,6 +59,9 @@ export function PaperPhotos({ task, currentId, preferredPage, answers, readOnly,
   const [merged, setMerged] = useState(false)
   const page = pages.find(row => row.id === selected) ?? pages[0]
   const locked = busy || editing
+  useEffect(() => {
+    if (!busy && !error) onPages?.(pages)
+  }, [busy, error, pages, onPages])
   const inFlight = useRef(false)
   useEffect(() => {
     onBlocked(locked || Boolean(pending))

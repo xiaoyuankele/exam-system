@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { getPages, type Answers, type Attempt, type Task } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { getPages, type Answers, type Attempt, type PaperPage, type Task } from './api'
 import { WrittenEditor, WrittenResult } from './WrittenAnswer'
 import { MaterialBlock, optionLabels } from './QuestionContent'
 import { answerText, isChosen, isCombination, typeNames } from './objective'
@@ -136,17 +136,21 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   const notesReady = !annotationControls || annotationControls.ready
   const canSubmit = !busy && !blocked && !issue && notesReady && !annotationControls?.busy && !annotationControls?.error
 
+  const syncPages = useCallback((pages: PaperPage[]) => {
+    const ids = new Set(pages.flatMap(p => p.regions.map(r => r.question_id)))
+    setPaper(task.questions.filter(q => q.question_type === 'written' && ids.has(q.id)).map(q => q.id))
+    setPhotoError(false)
+  }, [task])
+
   useEffect(() => {
     if (kind !== 'paper' || !writtenTotal || finished || tab === 'photos') return
     const controller = new AbortController()
     getPages(task.id, controller.signal).then(({ pages }) => {
       if (controller.signal.aborted) return
-      const ids = new Set(pages.flatMap(p => p.regions.map(r => r.question_id)))
-      setPaper(task.questions.filter(q => q.question_type === 'written' && ids.has(q.id)).map(q => q.id))
-      setPhotoError(false)
+      syncPages(pages)
     }).catch(() => { if (!controller.signal.aborted) setPhotoError(true) })
     return () => controller.abort()
-  }, [kind, writtenTotal, finished, tab, task])
+  }, [kind, writtenTotal, finished, tab, task, syncPages])
 
   useEffect(() => {
     if (decisions && question && tab === 'questions') return decisions.visit(question.id)
@@ -323,6 +327,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
         {tab === 'sheet' ? <PaperSheet task={task} answers={answers} paperIds={paperIds} readOnly={busy || finished || Boolean(issue?.stale)}
           onSelect={onSelect} onClear={id => onSelect(id, null)} onJump={jump} />
           : tab === 'photos' ? <PaperPhotos task={task} answers={answers} currentId={question?.id} preferredPage={photoId}
+            onPages={writtenTotal && !finished ? syncPages : undefined}
             readOnly={finished || busy} onSelect={onSelect} onJump={jump} onLocked={onLocked} onBlocked={setBlocked} />
           : question ? <section className="panel question-panel" aria-labelledby="question-number">
           <div className="question-meta">

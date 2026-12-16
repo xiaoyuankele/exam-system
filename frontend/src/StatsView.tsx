@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronRight, ChartNoAxesCombined, Layers3, ListFilter } from 'lucide-react'
 import { getPerformance, retryAttempt, type PerformanceRow } from './api'
 import { outcomeText } from './AnswerComparison'
@@ -8,6 +8,8 @@ import { groupBy, kinds, modes, originalUrl, summarize } from './performance'
 import { duration } from './studyTime'
 import { errorMessage, useRead } from './useRead'
 import './stats.css'
+
+const WeeklyReport = lazy(() => import('./WeekReport'))
 
 function PerformanceData({ children }: { children: (rows: PerformanceRow[]) => ReactNode }) {
   const [range, setRange] = useState({ start: '', end: '' })
@@ -84,9 +86,10 @@ function Breakdown({ rows, trail, setTrail }: {
   rows: PerformanceRow[], trail: string[], setTrail: (path: string[]) => void
 }) {
   const [limit, setLimit] = useState(30)
+  const [dayLimit, setDayLimit] = useState(14)
   const filtered = rows.filter(row => trail.every((label, index) => row[levels[index]] === label))
   const level = levels[trail.length]
-  const dates = Array.from(groupBy(filtered, 'day')).sort(([a], [b]) => a.localeCompare(b))
+  const dates = Array.from(groupBy(filtered, 'day')).sort(([a], [b]) => b.localeCompare(a))
   const byMode = groupBy(filtered, 'mode')
   const topics = new Map<string, PerformanceRow[]>()
   for (const row of filtered) {
@@ -136,7 +139,7 @@ function Breakdown({ rows, trail, setTrail }: {
       <section className="panel report-block">
         <h2><ChartNoAxesCombined size={20} />每日正确率</h2>
         <div className="trend-list">
-          {dates.map(([day, group]) => {
+          {dates.slice(0, dayLimit).map(([day, group]) => {
             const totals = summarize(group)
             return <div className="trend-line" key={day}>
               <time dateTime={day}>{day}</time>
@@ -144,6 +147,7 @@ function Breakdown({ rows, trail, setTrail }: {
               <span>{totals.accuracy}（{totals.correct}/{totals.total}）</span>
             </div>
           })}
+          {dates.length > dayLimit && <button className="learn-link" onClick={() => setDayLimit(dayLimit + 30)}>查看更早日期</button>}
         </div>
       </section>
       <section className="panel report-block">
@@ -172,15 +176,20 @@ function Breakdown({ rows, trail, setTrail }: {
 
 export function StatsView() {
   const [trail, setTrail] = useState<string[]>([])
+  const weekly = new URLSearchParams(location.search).get('view') === 'week'
   return <div className="stats-page"><h1>学习统计</h1>
-    <PerformanceData>{rows => {
+    <nav className="report-tabs" aria-label="统计视图">
+      <a href="/stats" aria-current={!weekly ? 'page' : undefined}>作答统计</a>
+      <a href="/stats?view=week" aria-current={weekly ? 'page' : undefined}>每周回顾</a>
+    </nav>
+    {weekly ? <Suspense fallback={<p role="status">正在加载周回顾…</p>}><WeeklyReport /></Suspense> : <PerformanceData>{rows => {
       const practice = rows.filter(row => row.question_type !== 'written')
       const written = rows.filter(row => row.question_type === 'written')
       return <>
         {written.length > 0 && <WritingSummary rows={written} />}
         {(practice.length > 0 || !written.length) && <Breakdown rows={practice} trail={trail} setTrail={setTrail} />}
       </>
-    }}</PerformanceData>
+    }}</PerformanceData>}
   </div>
 }
 

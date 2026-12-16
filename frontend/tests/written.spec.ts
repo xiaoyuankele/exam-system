@@ -217,3 +217,31 @@ test('混合样卷仅展开后显示参考与解析，学习统计客观题分�
   await page.getByLabel('筛选题型').selectOption('written')
   await expect(page.locator('main')).not.toContainText(/0\s*\/\s*0|正确率/)
 })
+
+test('在答卷照片页直接交卷，刚保存和刚移除的主观题区域都按最新状态确认', async ({page}) => {
+  await setup(page,{paper:true})
+  const sheet={...emptyPage,regions:[]}
+  await page.route('**/api/tasks/practice', route=>route.fulfill({json:{task:{
+    id:'practice',title:'纸上练笔',kind:'paper',questions:[prompt],attempt_id:null,
+  }}}))
+  await page.route('**/api/tasks/practice/pages', route=>route.fulfill({json:{pages:[sheet]}}))
+  await page.route('**/api/tasks/practice/pages/*/regions', route=>{
+    sheet.regions=route.request().postDataJSON().regions
+    return route.fulfill({json:sheet})
+  })
+  await page.goto('/practice/practice')
+  await button(page,'答卷照片').click()
+  await button(page,'关联整页').click()
+  await button(page,'保存区域').click()
+  await expect(button(page,'移除关联')).toBeVisible()
+  await button(page,'正式交卷').click()
+  await expect(page.locator('#confirm-note')).toContainText('已完成全部 1 道题',{timeout:1000})
+  await button(page,'继续作答').click()
+  await button(page,'快速填涂').click()
+  await expect(page.getByText('仅有纸面作答')).toBeVisible()
+  await button(page,'答卷照片').click()
+  await button(page,'移除关联').click()
+  await expect(button(page,'移除关联')).toHaveCount(0)
+  await button(page,'正式交卷').click()
+  await expect(page.locator('#confirm-note')).toContainText('还有 1 题未答')
+})
