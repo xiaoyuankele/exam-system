@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from . import exam_store, learning, materials
 from .bank_api import bank_router
+from .knowledge_api import knowledge_router
 from .learning_api import learning_router
 from .materials_api import materials_router
 from .plan_api import plan_router
@@ -45,6 +46,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
     app.include_router(bank_router(path))
+    app.include_router(knowledge_router(path))
     inbox = os.getenv("EXAM_LEARNING_INBOX")
     inbox_dir = Path(inbox) if inbox else None
     if not inbox and path.absolute() == DEFAULT_DB.absolute():

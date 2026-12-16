@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCheck, FilePlus2, LibraryBig, Play, Search, X } from 'lucide-react'
-import { createPractice, listBankQuestions, type BankQuestion } from './api'
+import { createPractice, listBankQuestions, type BankQuestion, type TaskKind } from './api'
+import { OpenPractices } from './OpenPractices'
 import { ClassificationDialog, ClassificationFilters, emptyClassification, levels, matchesPath } from './Classification'
 import { BankImport } from './BankImport'
 import { errorMessage, useRead } from './useRead'
@@ -15,6 +16,9 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  const [kind, setKind] = useState<TaskKind>('practice')
+  const [minutes, setMinutes] = useState('120')
+  const invalidTime = kind === 'mock' && (!Number.isInteger(Number(minutes)) || Number(minutes) < 1 || Number(minutes) > 300)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const creating = useRef(false)
@@ -63,12 +67,12 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
   }
 
   async function startPractice(ids: string[]) {
-    if (creating.current || !ids.length) return
+    if (creating.current || !ids.length || invalidTime) return
     creating.current = true
     setBusy(true)
     setError('')
     try {
-      const { task_id } = await createPractice(ids)
+      const { task_id } = await createPractice(ids, kind, Number(minutes))
       window.location.assign('/practice/' + encodeURIComponent(task_id))
     } catch (cause) {
       creating.current = false
@@ -98,6 +102,20 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
       </label>
       </div>
       <ClassificationFilters questions={fromPaper} path={path} onChange={setPath} />
+      <section className="practice-modes" aria-label="练习方式">
+        <div className="switch-group" role="group" aria-label="选择练习方式">
+          {(['practice', 'mock', 'paper'] as const).map(mode => <button key={mode} type="button" disabled={busy}
+            aria-pressed={mode === kind} onClick={() => { setKind(mode); setError('') }}>
+            {{ practice: '普通练习', mock: '限时模考', paper: '纸卷' }[mode]}
+          </button>)}
+        </div>
+        {kind === 'mock' && <>
+          <label>模考时长（分钟）<input type="number" min={1} max={300} step={1} value={minutes}
+            required disabled={busy} onChange={e => setMinutes(e.target.value)} /></label>
+          <p>{invalidTime ? '请填写 1 至 300 之间的整数。' : '创建后立即计时。到期按服务器已保存的答案收卷，离开页面也会计时。'}</p>
+        </>}
+        {kind === 'paper' && <p>按原题号快速填涂，也可以上传答卷照片，核对后交卷。</p>}
+      </section>
       {notice && <p className="notice" role="status">{notice}</p>}
       <div className="bank-actions">
         <button className="batch-toggle" disabled={busy || !visible.length} onClick={toggleVisible}>
@@ -108,7 +126,7 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
           setError('')
         }}><X size={14} />清空选择</button>}
         <button className="secondary" disabled={!chosen.length || busy} onClick={() => setClassifying(true)}>批量分类</button>
-        <button className="primary" disabled={!chosen.length || busy} onClick={() => startPractice(chosen)}>
+        <button className="primary" disabled={!chosen.length || busy || invalidTime} onClick={() => startPractice(chosen)}>
           {busy ? '正在创建…' : '开始练习'}
         </button>
       </div>
@@ -130,7 +148,7 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
       {Array.from(byPaper, ([name, group]) => group.some(q => visibleIds.has(q.id)) && (
         <fieldset key={name} className="bank-paper" disabled={busy}>
           <legend><span>{name}<small>共 {group.length} 题</small></span>
-            <button type="button" className="secondary" disabled={busy}
+            <button type="button" className="secondary" disabled={busy || invalidTime}
               onClick={() => startPractice([...group].sort((a,b) => a.number - b.number).map(q => q.id))}>
               <Play size={15} />整卷开练</button>
           </legend>
@@ -160,6 +178,7 @@ export function BankView() {
           <FilePlus2 size={17} />{importing ? '收起导入' : '导入试卷'}</button>
       </div>
       <div hidden={!importing}><BankImport onCommitted={refresh} /></div>
+      <OpenPractices />
       <section className="panel bank-library" id="bank-questions" aria-labelledby="bank-title">
         <h2 id="bank-title"><LibraryBig size={21} />选题练习
           {state.status === 'ready' && <small>{new Set(state.data.questions.map(q => q.paper)).size} 份试卷 · {state.data.questions.length} 道题</small>}

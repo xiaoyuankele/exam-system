@@ -5,6 +5,11 @@ import { AnnotationField, type AnnotationControls } from './AnnotationField'
 import { AnswerComparison, outcomeText } from './AnswerComparison'
 import { DecisionPanel, OptionMarks } from './DecisionPanel'
 import type { DecisionSession } from './decisions'
+import { MockCountdown, MockCredit } from './MockExam'
+import { PaperSheet } from './paper/PaperSheet'
+import { PaperPhotos } from './paper/PaperPhotos'
+import { kinds } from './performance'
+import './exam.css'
 import { ArrowLeft, ArrowRight, BookOpenText, Grid2X2, Maximize2, Minimize2, Type } from 'lucide-react'
 
 type PracticeProps = {
@@ -16,6 +21,8 @@ type PracticeProps = {
   notice?: string
   annotationControls?: AnnotationControls
   decisions?: DecisionSession
+  expiresAt?: number
+  onLocked?: () => void
   onSelect: (questionId: string, optionId: string) => void
   onSubmit: () => void
 }
@@ -49,7 +56,16 @@ function Arrow({ back = false }: { back?: boolean }) {
   return back ? <ArrowLeft size={16} aria-hidden /> : <ArrowRight size={16} aria-hidden />
 }
 
-export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, decisions, onSelect, onSubmit }: PracticeProps) {
+type PaperTab = 'sheet' | 'questions' | 'photos'
+const tabs: { id: PaperTab, label: string }[] = [
+  { id: 'sheet', label: '快速填涂' }, { id: 'questions', label: '逐题作答' }, { id: 'photos', label: '答卷照片' },
+]
+
+export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, decisions,
+  expiresAt, onLocked, onSelect, onSubmit }: PracticeProps) {
+  const kind = attempt?.kind ?? task.kind ?? 'practice'
+  const [tab, setTab] = useState<PaperTab>(kind === 'paper' && !attempt ? 'sheet' : 'questions')
+  const [blocked, setBlocked] = useState(false)
   const pageKey = 'exam.question:' + task.id
   const [page, setPage] = useState(() => {
     if (attempt) {
@@ -89,11 +105,11 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   const notes = attempt?.annotations ?? annotationControls?.items ?? []
   const editingQuestion = annotationControls?.editor?.question_id
   const notesReady = !annotationControls || annotationControls.ready
-  const canSubmit = !busy && !issue && notesReady && !annotationControls?.busy && !annotationControls?.error
+  const canSubmit = !busy && !blocked && !issue && notesReady && !annotationControls?.busy && !annotationControls?.error
 
   useEffect(() => {
-    if (decisions && question) return decisions.visit(question.id)
-  }, [decisions, question])
+    if (decisions && question && tab === 'questions') return decisions.visit(question.id)
+  }, [decisions, question, tab])
 
   useEffect(() => {
     if (!finished || !question) return
@@ -105,7 +121,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat ||
+      if (tab !== 'questions' || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || busy || document.querySelector('dialog[open]')) return
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .annotation-editor')) return
       const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
@@ -120,7 +136,10 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   useEffect(() => {
     if (editingQuestion) {
       const restored = task.questions.findIndex(item => item.id === editingQuestion)
-      if (restored >= 0) setPage(restored)
+      if (restored >= 0) {
+        setPage(restored)
+        setTab('questions')
+      }
     }
   }, [editingQuestion, task.questions])
 
@@ -147,9 +166,30 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
       heading.current?.scrollIntoView({ block: 'start' })
       focusQuestion.current = false
     }
-  }, [index])
+  }, [index, tab])
+
+  async function switchTab(next: PaperTab) {
+    if (busy || blocked || next === tab) return
+    if (tab === 'questions') {
+      if (annotationControls?.editor && !await annotationControls.flush()) return
+      if (decisions && !await decisions.leave()) return
+    }
+    setTab(next)
+  }
+
+  function jump(index: number) {
+    if (blocked || busy) return
+    focusQuestion.current = true
+    setFilter('all')
+    setPage(index)
+    setTab('questions')
+  }
 
   async function goToPage(next: number) {
+    if (tab !== 'questions') {
+      jump(visible[next])
+      return
+    }
     if (next === position) {
       heading.current?.focus()
       return
@@ -174,20 +214,38 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
           <h1>{task.title}</h1>
           <div className="task-meta">
             <span className={'task-state' + (finished ? ' done' : '')}>{finished ? '已交卷' : '作答中'}</span>
-            <span>单项选择</span><span>共 {total} 题</span>
+            <span>{attempt ? kinds[kind] : '单项选择'}</span><span>共 {total} 题</span>
           </div>
         </div>
-        <div className="reading-tools">
+        {tab === 'questions' && <div className="reading-tools">
           <button className="secondary" aria-pressed={large} onClick={() => setLarge(!large)}><Type size={17} />大字</button>
           <button className="secondary" aria-pressed={reading} onClick={() => setReading(!reading)}>
             {reading ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             {reading ? '显示答题卡' : '专注阅读'}
           </button>
-        </div>
+        </div>}
       </div>
+      {expiresAt !== undefined && !finished && <MockCountdown expiresAt={expiresAt} saving={Boolean(decisions?.saving)} recovering={decisions?.recovering ?? 0}
+        issue={Boolean(issue || annotationControls?.error)} />}
+      {kind === 'mock' && attempt && <MockCredit attempt={attempt} />}
+      {kind === 'paper' && <div className="switch-group paper-tabs" role="group" aria-label="纸卷视图">
+        {tabs.map(({ id, label }) => <button type="button" key={id} aria-pressed={tab === id}
+          disabled={busy || blocked} onClick={() => switchTab(id)}>{label}</button>)}
+      </div>}
       {notice && <p className="notice" role="status">{notice}</p>}
+      {issue && decisions && <div role="alert" className="decision-error">
+        <p>第 {task.questions.findIndex(q => q.id === issue.id) + 1} 题 · {issue.message}</p>
+        {issue.stale && <p>载入后将采用最新作答，请先复制需要保留的本地文字。{decisions.get(issue.id).note}</p>}
+        <button type="button" className="secondary" disabled={decisions.saving} onClick={() =>
+          issue.stale ? decisions.reload(issue.id) : decisions.flush(issue.id)}>
+          {issue.stale ? '载入最新记录' : '重试保存思路'}</button>
+      </div>}
       <div className={'practice-grid' + (large ? ' large-text' : '') + (reading ? ' reading' : '')}>
-        {question ? <section className="panel question-panel" aria-labelledby="question-number">
+        {tab === 'sheet' ? <PaperSheet task={task} answers={answers} readOnly={busy || finished || Boolean(issue?.stale)}
+          onSelect={onSelect} onClear={id => decisions?.change(id, { selected: null })} onJump={jump} />
+          : tab === 'photos' ? <PaperPhotos task={task} answers={answers} currentId={question?.id}
+            readOnly={finished || busy} onSelect={onSelect} onJump={jump} onLocked={onLocked} onBlocked={setBlocked} />
+          : question ? <section className="panel question-panel" aria-labelledby="question-number">
           <div className="question-meta">
             <h2 id="question-number" tabIndex={-1} ref={heading}>
               <span className="question-bookmark" aria-hidden="true" />第 <b>{String(index + 1).padStart(2, '0')}</b> 题
@@ -196,13 +254,6 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
               ? <span className={'question-state outcome-' + result.outcome}>{outcomeText[result.outcome]}</span>
               : <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>}
           </div>
-          {issue && decisions && <div role="alert" className="decision-error">
-            <p>第 {task.questions.findIndex(q => q.id === issue.id) + 1} 题 · {issue.message}</p>
-            {issue.stale && <p>载入后将采用最新作答，请先复制需要保留的本地文字。{decisions.get(issue.id).note}</p>}
-            <button type="button" className="secondary" disabled={decisions.saving} onClick={() =>
-              issue.stale ? decisions.reload(issue.id) : decisions.flush(issue.id)}>
-              {issue.stale ? '载入最新记录' : '重试保存思路'}</button>
-          </div>}
           {!finished && <p className="annotation-hint">单击选项作答，拖选题干或选项文字可标记、写括注。</p>}
           {questionNotes.length > 0 && <p className="annotation-count" role="status">本题已保存 {questionNotes.length} 处标注</p>}
           {annotationControls?.loading && <p className="annotation-count" role="status">正在读取标注…</p>}
@@ -296,7 +347,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
                   <button key={q.id} aria-current={i === index ? 'step' : undefined}
                     aria-label={'第 ' + (i + 1) + ' 题，' + (outcome ? outcomeText[outcome] : hasAnswer ? '已答' : '未答')}
                     className={'number' + (outcome ? ' outcome-' + outcome : hasAnswer ? ' filled' : '')}
-                    disabled={busy} onClick={() => void goToPage(inFilter)}>{String(i + 1).padStart(2, '0')}</button>
+                    disabled={busy || blocked} onClick={() => void goToPage(inFilter)}>{String(i + 1).padStart(2, '0')}</button>
                 )
               })}
             </nav>

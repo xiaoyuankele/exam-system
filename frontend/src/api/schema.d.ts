@@ -89,6 +89,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Knowledge */
+        get: operations["getKnowledge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/checks/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Check */
+        put: operations["saveKnowledgeCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Practice */
+        post: operations["startKnowledgePractice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/learning/imports/preview": {
         parameters: {
             query?: never;
@@ -219,6 +270,127 @@ export interface paths {
         /** Mode */
         put: operations["setLearningPracticeMode"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Materials */
+        get: operations["listMaterials"];
+        put?: never;
+        /** Upload */
+        post: operations["uploadMaterial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["getMaterial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File */
+        get: operations["getMaterialFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Position */
+        put: operations["saveMaterialPosition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/bookmarks/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Bookmark */
+        put: operations["saveMaterialBookmark"];
+        post?: never;
+        /** Delete Bookmark */
+        delete: operations["deleteMaterialBookmark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Transcript */
+        put: operations["saveMaterialTranscript"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe */
+        post: operations["transcribeMaterial"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1028,6 +1200,125 @@ export interface components {
             /** Revised */
             revised: number;
         };
+        /** KnowledgeCheck */
+        KnowledgeCheck: {
+            /** Id */
+            id: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Answer */
+            answer: string;
+            /**
+             * Rating
+             * @enum {string}
+             */
+            rating: "again" | "hard" | "good" | "easy";
+            /** Question */
+            question: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Interval Days */
+            interval_days: number;
+            /**
+             * Due Day
+             * Format: date
+             */
+            due_day: string;
+        };
+        /** KnowledgeCheckInput */
+        KnowledgeCheckInput: {
+            /** Module */
+            module: string;
+            /** Topic */
+            topic: string;
+            /** Answer */
+            answer: string;
+            /**
+             * Rating
+             * @enum {string}
+             */
+            rating: "again" | "hard" | "good" | "easy";
+        };
+        /** KnowledgeMap */
+        KnowledgeMap: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Topics */
+            topics: components["schemas"]["KnowledgeTopic"][];
+        };
+        /** KnowledgePracticeInput */
+        KnowledgePracticeInput: {
+            /** Module */
+            module: string;
+            /** Topic */
+            topic: string;
+        };
+        /** KnowledgePracticeResult */
+        KnowledgePracticeResult: {
+            /** Task Id */
+            task_id: string;
+            /** Concept Id */
+            concept_id: string;
+        };
+        /** KnowledgeTopic */
+        KnowledgeTopic: {
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topic */
+            topic: string;
+            /** Builtin */
+            builtin: boolean;
+            /** Question */
+            question: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Concept Ids */
+            concept_ids: string[];
+            /** Learned */
+            learned: boolean;
+            /** Retold */
+            retold: boolean;
+            /** Unresolved */
+            unresolved: boolean;
+            /** Material Bookmarks */
+            material_bookmarks: components["schemas"]["MaterialReference"][];
+            /** Reasons */
+            reasons: string[];
+            /** Open Task Id */
+            open_task_id: string | null;
+            /** Open Concept Id */
+            open_concept_id: string | null;
+            /** Available */
+            available: number;
+            /** Attempted */
+            attempted: number;
+            /** Correct */
+            correct: number;
+            /** Wrong */
+            wrong: number;
+            /** Unanswered */
+            unanswered: number;
+            /** Assisted */
+            assisted: number;
+            /** Guess */
+            guess: number;
+            /** Due Day */
+            due_day: string | null;
+            /** Interval Days */
+            interval_days: number;
+            /** Last Rating */
+            last_rating: ("again" | "hard" | "good" | "easy") | null;
+            /** History */
+            history: components["schemas"]["KnowledgeCheck"][];
+        };
         /** LearningArchive */
         LearningArchive: {
             /**
@@ -1080,6 +1371,8 @@ export interface components {
             /** Defer Until */
             defer_until: string | null;
             suggestion: components["schemas"]["LearningSuggestion"];
+            /** Material Bookmarks */
+            material_bookmarks?: components["schemas"]["MaterialReference"][];
         };
         /** LearningEntry */
         LearningEntry: {
@@ -1310,6 +1603,111 @@ export interface components {
             /** Images */
             images: components["schemas"]["QuestionImage"][];
         };
+        /** MaterialBookmark */
+        MaterialBookmark: {
+            /** Position */
+            position: number;
+            /** Note */
+            note: string;
+            /** Concept Id */
+            concept_id?: string | null;
+            /** Id */
+            id: string;
+        };
+        /** MaterialBookmarkInput */
+        MaterialBookmarkInput: {
+            /** Position */
+            position: number;
+            /** Note */
+            note: string;
+            /** Concept Id */
+            concept_id?: string | null;
+        };
+        /** MaterialDetail */
+        MaterialDetail: {
+            material: components["schemas"]["MaterialInfo"];
+            /** Segments */
+            segments: components["schemas"]["MaterialSegment"][];
+            /** Bookmarks */
+            bookmarks: components["schemas"]["MaterialBookmark"][];
+        };
+        /** MaterialInfo */
+        MaterialInfo: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Module */
+            module: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "text" | "video" | "audio";
+            /** Url */
+            url: string;
+            /** Size */
+            size: number;
+            /** Position */
+            position: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Transcript Status
+             * @enum {string}
+             */
+            transcript_status: "empty" | "running" | "ready" | "failed";
+            /** Transcript Source */
+            transcript_source?: ("original" | "manual" | "machine") | null;
+            /** Transcript Revision */
+            transcript_revision: number;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Error */
+            error: string | null;
+            /** Segment Count */
+            segment_count: number;
+        };
+        /** MaterialList */
+        MaterialList: {
+            /** Materials */
+            materials: components["schemas"]["MaterialInfo"][];
+        };
+        /** MaterialPosition */
+        MaterialPosition: {
+            /** Position */
+            position: number;
+        };
+        /** MaterialReference */
+        MaterialReference: {
+            /** Id */
+            id: string;
+            /** Material Id */
+            material_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "text" | "video" | "audio";
+            /** Position */
+            position: number;
+            /** Note */
+            note: string;
+        };
+        /** MaterialSegment */
+        MaterialSegment: {
+            /** Position */
+            position: number;
+            /** Text */
+            text: string;
+        };
         /** OpenTask */
         OpenTask: {
             /** Id */
@@ -1362,11 +1760,11 @@ export interface components {
         PageRegions: {
             /** Regions */
             regions: components["schemas"]["PaperRegion"][];
+            /** Base Revision */
+            base_revision: string;
         };
         /** PaperPage */
         PaperPage: {
-            /** Regions */
-            regions: components["schemas"]["PaperRegion"][];
             /**
              * Id
              * Format: uuid
@@ -1376,6 +1774,10 @@ export interface components {
             url: string;
             /** Filename */
             filename: string;
+            /** Regions */
+            regions: components["schemas"]["PaperRegion"][];
+            /** Revision */
+            revision: string;
         };
         /** PaperPages */
         PaperPages: {
@@ -1933,6 +2335,13 @@ export interface components {
             task: components["schemas"]["Task"] | null;
             learning?: components["schemas"]["LearningHint"] | null;
         };
+        /** TranscriptInput */
+        TranscriptInput: {
+            /** Text */
+            text: string;
+            /** Base Revision */
+            base_revision: number;
+        };
         /** WeekPlan */
         WeekPlan: {
             /**
@@ -2136,6 +2545,128 @@ export interface operations {
                 };
             };
             /** @description 导入内容、选题或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeMap"];
+                };
+            };
+        };
+    };
+    saveKnowledgeCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeCheckInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 找不到该模块下的考点 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 自检编号冲突或暂无可用新题 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 考点、作答或评级无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    startKnowledgePractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgePracticeInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgePracticeResult"];
+                };
+            };
+            /** @description 找不到该模块下的考点 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 自检编号冲突或暂无可用新题 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 考点、作答或评级无效 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2442,6 +2973,421 @@ export interface operations {
                 };
             };
             /** @description 学习记录或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMaterials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialList"];
+                };
+            };
+        };
+    };
+    uploadMaterial: {
+        parameters: {
+            query: {
+                filename: string;
+                module?: string;
+                title?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialInfo"];
+                };
+            };
+            /** @description 不支持的资料格式 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败，请检查本机存储空间与权限 */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDetail"];
+                };
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMaterialFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的文件范围无效 */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveMaterialPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialPosition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveMaterialBookmark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialBookmarkInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 操作与资料类型或当前状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteMaterialBookmark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveMaterialTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscriptInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialInfo"];
+                };
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 操作与资料类型或当前状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败，请检查本机存储空间与权限 */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    transcribeMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialInfo"];
+                };
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 操作与资料类型或当前状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2895,7 +3841,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2947,7 +3893,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3005,7 +3951,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3036,7 +3982,9 @@ export interface operations {
     };
     deletePaperPage: {
         parameters: {
-            query?: never;
+            query: {
+                base_revision: string;
+            };
             header?: never;
             path: {
                 task_id: string;
@@ -3062,7 +4010,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3116,7 +4064,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3165,7 +4113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3221,7 +4169,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3271,7 +4219,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 任务类型、交卷状态或图片内容冲突 */
+            /** @description 任务类型、交卷状态、图片内容或批注版本冲突 */
             409: {
                 headers: {
                     [name: string]: unknown;

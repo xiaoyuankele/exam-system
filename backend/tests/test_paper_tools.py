@@ -25,7 +25,7 @@ class PaperToolTests(unittest.TestCase):
         self.ids = [q["id"] for q in self.client.get("/api/bank/questions").json()["questions"]]
         self.base = self.create("paper")
         self.page = self.base + "/pages/" + str(uuid4())
-        self.client.put(self.page, content=picture()).raise_for_status()
+        self.initial = self.client.put(self.page, content=picture()).json()["revision"]
 
     def create(self, kind):
         response = self.client.post("/api/bank/practices", json={"question_ids": self.ids, "kind": kind})
@@ -63,7 +63,7 @@ class PaperToolTests(unittest.TestCase):
 
     def test_replacement_during_recognition_invalidates_old_candidates(self):
         def replace_page(raw):
-            self.client.delete(self.page).raise_for_status()
+            self.client.delete(self.page, params={"base_revision": self.initial}).raise_for_status()
             self.client.put(self.page, content=picture("JPEG")).raise_for_status()
             return "1. B"
 
@@ -88,11 +88,12 @@ class PaperToolTests(unittest.TestCase):
 
         url = self.page + "/regions"
         mark = {"question_id": self.ids[0], "x": 0, "y": 0, "width": 1, "height": 1, "note": "第一处"}
-        first = self.client.put(url, json={"regions": [mark]}).json()
-        stale = self.client.put(url, json={"regions": []})
+        initial = {"regions": [mark], "base_revision": self.initial}
+        first = self.client.put(url, json=initial).json()
+        stale = self.client.put(url, json={"regions": [], "base_revision": self.initial})
         self.assertEqual(stale.status_code, 409)
-        self.assertEqual(self.client.delete(self.page).status_code, 409)
-        self.assertEqual(self.client.put(url, json={"regions": [mark]}).json(), first)
+        self.assertEqual(self.client.delete(self.page, params={"base_revision": self.initial}).status_code, 409)
+        self.assertEqual(self.client.put(url, json=initial).json(), first)
         second = {"base_revision": first["revision"], "regions": [{**mark, "note": "新批注"}]}
         updated = self.client.put(url, json=second).json()
         self.assertNotEqual(first["revision"], updated["revision"])
@@ -106,7 +107,9 @@ class PaperToolTests(unittest.TestCase):
     def test_simultaneous_edits_from_the_same_page_have_one_winner(self):
         mark = {"question_id": self.ids[0], "x": .5, "y": 0, "width": .5, "height": 1}
         def write(note):
-            return self.client.put(self.page + "/regions", json={"regions": [{**mark, "note": note}]})
+            return self.client.put(self.page + "/regions", json={
+                "base_revision": self.initial, "regions": [{**mark, "note": note}],
+            })
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             responses = list(pool.map(write, ["甲", "乙"]))
@@ -114,5 +117,25 @@ class PaperToolTests(unittest.TestCase):
         saved = next(r.json() for r in responses if r.status_code == 200)
         self.assertEqual(self.client.get(self.base + "/pages").json()["pages"], [saved])
         self.client.put(self.base + "/submission", json={"answers": {}}).raise_for_status()
-        self.assertEqual(self.client.put(self.page + "/regions", json={"regions": saved["regions"]}).status_code, 409)
+        body = {"regions": saved["regions"], "base_revision": saved["revision"]}
+        self.assertEqual(self.client.put(self.page + "/regions", json=body).status_code, 409)
         self.assertEqual(self.client.delete(self.page, params={"base_revision": saved["revision"]}).status_code, 409)
+
+    def test_clear_and_recreate_never_reuse_an_old_page_revision(self):
+        url = self.page + "/regions"
+        mark = {"question_id": self.ids[0], "x": 0, "y": 0, "width": 1, "height": 1}
+        first = {"regions": [mark], "base_revision": self.initial}
+        self.assertEqual(self.client.put(url, json={"regions": [mark]}).status_code, 422)
+        self.assertEqual(self.client.delete(self.page).status_code, 422)
+        marked = self.client.put(url, json=first).json()
+        clear = {"regions": [], "base_revision": marked["revision"]}
+        cleared = self.client.put(url, json=clear).json()
+        self.assertNotEqual(cleared["revision"], self.initial)
+        self.assertEqual(self.client.put(url, json=first).status_code, 409)
+        self.assertEqual(self.client.put(url, json=clear).json(), cleared)
+        old = {"base_revision": cleared["revision"]}
+        self.assertEqual(self.client.delete(self.page, params=old).status_code, 204)
+        new = self.client.put(self.page, content=picture("JPEG")).json()
+        self.assertNotIn(new["revision"], (self.initial, marked["revision"], cleared["revision"]))
+        self.assertEqual(self.client.delete(self.page, params=old).status_code, 409)
+        self.assertEqual(self.client.get(self.page).content, picture("JPEG"))

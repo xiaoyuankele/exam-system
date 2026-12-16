@@ -5,7 +5,7 @@ import './shell.css'
 const pages = {
   home: '今日任务', plan: '备考计划', time: '备考时间', learning: '学习中心',
   bank: '题库', review: '历次复盘', today: '今日任务', submitted: '作答复盘', practice: '自选练习',
-  stats: '学习统计',
+  stats: '学习统计', mock: '限时模考', paper: '纸卷作答',
 }
 type Section = keyof typeof pages
 
@@ -24,7 +24,7 @@ const groups = [
 ] as const
 
 export function Shell({ section, children }: { section: Section, children: ReactNode }) {
-  const active = section === 'today' ? 'home' : section === 'practice' ? 'bank' : section === 'submitted' ? 'review' : section
+  const active = section === 'today' ? 'home' : ['practice', 'mock', 'paper'].includes(section) ? 'bank' : section === 'submitted' ? 'review' : section
   useEffect(() => {
     document.title = pages[section] + ' · 备考手记'
   }, [section])
@@ -57,7 +57,7 @@ export function Shell({ section, children }: { section: Section, children: React
         <a href="/learning?quick=1" className="sidebar-note"><NotebookPen size={17} aria-hidden />随手记</a>
       </header>
       <main id="workspace" className="workspace">
-        {['today', 'practice', 'submitted'].includes(section) && <div className="page-caption">{pages[section]}</div>}
+        {['today', 'practice', 'mock', 'paper', 'submitted'].includes(section) && <div className="page-caption">{pages[section]}</div>}
         {children}
       </main>
     </div>

@@ -122,14 +122,18 @@ def report(path, start, end):
     if start and end and start > end:
         raise StoreError(422, "invalid_date_range", "开始日期应早于或等于结束日期。")
     with exam_transaction(path) as (connection, _):
-        attempts = connection.execute("""
-            SELECT a.id, a.task_id, t.title, t.kind, date(a.submitted_at, 'localtime') AS day,
-                   a.grading_snapshot_json, a.answers_json
-            FROM attempts a JOIN tasks t ON t.id = a.task_id
-            WHERE date(a.submitted_at, 'localtime') BETWEEN ? AND ?
-            ORDER BY julianday(a.submitted_at) DESC, a.rowid DESC
-        """, ((start or date.min).isoformat(), (end or date.max).isoformat())).fetchall()
-        facts = evidence(connection, [a["id"] for a in attempts])
+        return {"today": date.today(), "rows": report_rows(connection, start, end)}
+
+
+def report_rows(connection, start=None, end=None):
+    attempts = connection.execute("""
+        SELECT a.id, a.task_id, t.title, t.kind, date(a.submitted_at, 'localtime') AS day,
+               a.grading_snapshot_json, a.answers_json
+        FROM attempts a JOIN tasks t ON t.id = a.task_id
+        WHERE date(a.submitted_at, 'localtime') BETWEEN ? AND ?
+        ORDER BY julianday(a.submitted_at) DESC, a.rowid DESC
+    """, ((start or date.min).isoformat(), (end or date.max).isoformat())).fetchall()
+    facts = evidence(connection, [a["id"] for a in attempts])
     rows = []
     for attempt in attempts:
         answers = json.loads(attempt["answers_json"])
@@ -154,7 +158,7 @@ def report(path, start, end):
                 "seconds": decision["seconds"] if decision else None, "changed": len(choices) > 1,
                 "kind": attempt["kind"],
             })
-    return {"today": date.today(), "rows": rows}
+    return rows
 
 
 def retry(path, attempt_id, question_ids):

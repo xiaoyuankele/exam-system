@@ -59,6 +59,8 @@ export async function mockApi(page: Page) {
       }
     }
     switch (key) {
+      case 'GET /api/tasks/open':
+        return route.fulfill({ json: { tasks: [] } })
       case 'GET /api/learning':
         return route.fulfill({ json: { today: '2026-12-16', concepts: [] } })
       case 'GET /api/plan':

@@ -281,12 +281,13 @@ class ExamSessionTests(unittest.TestCase):
         self.assertEqual(self.client.get(page["url"]).content, raw)
         regions = [{"question_id": qid, "x": 0, "y": 0, "width": 1, "height": 1, "note": "原稿"}
                    for qid in self.ids]
-        updated = self.ok(self.client.put(url + "/regions", json={"regions": regions}))
+        updated = self.ok(self.client.put(url + "/regions", json={"regions": regions, "base_revision": page["revision"]}))
         self.assertEqual(updated["regions"], regions)
         self.assertEqual(self.ok(self.client.put(url, content=raw)), updated)
         self.ok(self.client.put(base + "/submission", json={"answers": {}}))
-        self.assertEqual(self.client.delete(url).status_code, 409)
-        self.assertEqual(self.client.put(url + "/regions", json={"regions": []}).status_code, 409)
+        version = {"base_revision": updated["revision"]}
+        self.assertEqual(self.client.delete(url, params=version).status_code, 409)
+        self.assertEqual(self.client.put(url + "/regions", json={"regions": [], **version}).status_code, 409)
         with TestClient(create_app(self.path, seed_demo=False)) as restarted:
             self.assertEqual(self.ok(restarted.get(base + "/pages"))["pages"], [updated])
 
@@ -297,24 +298,25 @@ class ExamSessionTests(unittest.TestCase):
             url = f"{target}/pages/{page_id}"
             other_url = f"{other}/pages/{page_id}"
             raw = picture(fmt)
-            self.ok(self.client.put(url, content=raw))
+            version = {"base_revision": self.ok(self.client.put(url, content=raw))["revision"]}
             result = self.client.get(url)
             self.assertEqual((result.headers["content-type"], result.content), (mime, raw))
             self.assertEqual(self.client.get(other_url).status_code, 404)
-            self.assertEqual(self.client.delete(other_url).status_code, 404)
-            self.assertEqual(self.client.put(other_url + "/regions", json={"regions": []}).status_code, 404)
+            self.assertEqual(self.client.delete(other_url, params=version).status_code, 404)
+            self.assertEqual(self.client.put(other_url + "/regions", json={"regions": [], **version}).status_code, 404)
             self.assertEqual(self.client.put(url, content=picture("PNG" if fmt != "PNG" else "JPEG")).status_code, 409)
-            self.assertEqual(self.client.delete(url).status_code, 204)
+            self.assertEqual(self.client.delete(url, params=version).status_code, 204)
         invalid = target + "/pages/" + str(uuid4())
         for raw in (b"not an image", picture("JPEG")[:50], picture("GIF")):
             self.assertEqual(self.client.put(invalid, content=raw).status_code, 422)
         self.assertEqual(self.client.put(invalid, content=b"x" * (15 * 1024**2 + 1)).status_code, 413)
         with patch("backend.paper.MAX_PIXELS", 100):
             self.assertEqual(self.client.put(invalid, content=picture()).status_code, 413)
-        self.ok(self.client.put(invalid, content=picture()))
+        initial = self.ok(self.client.put(invalid, content=picture()))
         region = {"question_id": self.ids[0], "x": 0, "y": 0, "width": .5, "height": .5, "note": ""}
-        valid = {"regions": [region, {**region, "y": .5}]}
-        self.ok(self.client.put(invalid + "/regions", json=valid))
+        valid = {"regions": [region, {**region, "y": .5}], "base_revision": initial["revision"]}
+        saved = self.ok(self.client.put(invalid + "/regions", json=valid))
         for edit in ({"x": .6}, {"y": -.1}, {"width": 0}, {"height": 1.1}, {"question_id": "other"}):
-            self.assertEqual(self.client.put(invalid + "/regions", json={"regions": [{**region, **edit}]}).status_code, 422)
+            body = {"regions": [{**region, **edit}], "base_revision": saved["revision"]}
+            self.assertEqual(self.client.put(invalid + "/regions", json=body).status_code, 422)
         self.assertEqual(self.ok(self.client.get(target + "/pages"))["pages"][0]["regions"], valid["regions"])

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ArrowUpRight, BookCheck, Search } from 'lucide-react'
 import { listAttempts } from './api'
 import { MistakeBook } from './StatsView'
+import { kinds } from './performance'
+import { duration } from './studyTime'
 import { errorMessage, useRead } from './useRead'
 import './review-history.css'
 
@@ -63,7 +65,9 @@ export function ReviewHistory() {
                 <a className="history-record" href={'/practice/' + encodeURIComponent(attempt.task_id)} aria-label={attempt.title}>
                   <div className="history-info">
                     <h2>{attempt.title}</h2>
-                    <div className="history-date"><SubmissionTime timestamp={attempt.submitted_at} /></div>
+                    <div className="history-date">{kinds[attempt.kind ?? 'practice']} · <SubmissionTime timestamp={attempt.submitted_at} />
+                      {attempt.kind === 'mock' && ' · 模考用时 ' + (attempt.duration_seconds == null ? '未知' : duration(attempt.duration_seconds))}
+                    </div>
                     <div className="history-counts">
                       <span>答对 {attempt.correct_count} 题</span>
                       <span>答错 {attempt.wrong_count} 题</span>

@@ -9,6 +9,7 @@ import {
 } from '../api'
 import { conceptUrl, weekOf } from '../learning/summary'
 import { TimerClock, useTimerCommands } from '../StudyTimer'
+import { OpenPractices } from '../OpenPractices'
 import { activityLabels, ActivitySelect } from '../TimeForms'
 import { shiftDay, duration } from '../studyTime'
 import { errorMessage, useRead } from '../useRead'
@@ -309,6 +310,7 @@ export function Planner({ home = false }: { home?: boolean }) {
         </details>}
       </div>
       <aside className="planner-side">
+        {home && <OpenPractices compact />}
         {time && <section className="panel quick-timer" id="quick-timer">
           <div className="plan-heading"><h2><Timer />学习计时</h2><a href="/time">明细<ChevronRight /></a></div>
           {timer ? <p>{activeTitle} · {timer.state === 'running' ? '计时中' : '已暂停'}</p>

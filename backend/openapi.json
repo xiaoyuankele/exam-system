@@ -253,6 +253,154 @@
         }
       }
     },
+    "/api/knowledge": {
+      "get": {
+        "tags": [
+          "知识地图"
+        ],
+        "summary": "Get Knowledge",
+        "operationId": "getKnowledge",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/knowledge/checks/{uuid}": {
+      "put": {
+        "tags": [
+          "知识地图"
+        ],
+        "summary": "Check",
+        "operationId": "saveKnowledgeCheck",
+        "parameters": [
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeCheckInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "找不到该模块下的考点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "自检编号冲突或暂无可用新题",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "考点、作答或评级无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/knowledge/practice": {
+      "post": {
+        "tags": [
+          "知识地图"
+        ],
+        "summary": "Practice",
+        "operationId": "startKnowledgePractice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgePracticeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgePracticeResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到该模块下的考点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "自检编号冲突或暂无可用新题",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "考点、作答或评级无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/learning/imports/preview": {
       "post": {
         "tags": [
@@ -2069,10 +2217,10 @@
           {
             "name": "base_revision",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "string",
-              "default": "0",
+              "minLength": 1,
               "title": "Base Revision"
             }
           }
@@ -3926,6 +4074,369 @@
         ],
         "title": "ImportResult"
       },
+      "KnowledgeCheck": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "again",
+              "hard",
+              "good",
+              "easy"
+            ],
+            "title": "Rating"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "interval_days": {
+            "type": "integer",
+            "title": "Interval Days"
+          },
+          "due_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Due Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "day",
+          "answer",
+          "rating",
+          "question",
+          "reference",
+          "interval_days",
+          "due_day"
+        ],
+        "title": "KnowledgeCheck"
+      },
+      "KnowledgeCheckInput": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Module"
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Answer"
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "again",
+              "hard",
+              "good",
+              "easy"
+            ],
+            "title": "Rating"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module",
+          "topic",
+          "answer",
+          "rating"
+        ],
+        "title": "KnowledgeCheckInput"
+      },
+      "KnowledgeMap": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeTopic"
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "topics"
+        ],
+        "title": "KnowledgeMap"
+      },
+      "KnowledgePracticeInput": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Module"
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Topic"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module",
+          "topic"
+        ],
+        "title": "KnowledgePracticeInput"
+      },
+      "KnowledgePracticeResult": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "concept_id": {
+            "type": "string",
+            "title": "Concept Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "concept_id"
+        ],
+        "title": "KnowledgePracticeResult"
+      },
+      "KnowledgeTopic": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "builtin": {
+            "type": "boolean",
+            "title": "Builtin"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "concept_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Concept Ids"
+          },
+          "learned": {
+            "type": "boolean",
+            "title": "Learned"
+          },
+          "retold": {
+            "type": "boolean",
+            "title": "Retold"
+          },
+          "unresolved": {
+            "type": "boolean",
+            "title": "Unresolved"
+          },
+          "material_bookmarks": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialReference"
+            },
+            "type": "array",
+            "title": "Material Bookmarks"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "open_task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Task Id"
+          },
+          "open_concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Concept Id"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "attempted": {
+            "type": "integer",
+            "title": "Attempted"
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "wrong": {
+            "type": "integer",
+            "title": "Wrong"
+          },
+          "unanswered": {
+            "type": "integer",
+            "title": "Unanswered"
+          },
+          "assisted": {
+            "type": "integer",
+            "title": "Assisted"
+          },
+          "guess": {
+            "type": "integer",
+            "title": "Guess"
+          },
+          "due_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Day"
+          },
+          "interval_days": {
+            "type": "integer",
+            "title": "Interval Days"
+          },
+          "last_rating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "again",
+                  "hard",
+                  "good",
+                  "easy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Rating"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeCheck"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "module",
+          "category",
+          "topic",
+          "builtin",
+          "question",
+          "reference",
+          "concept_ids",
+          "learned",
+          "retold",
+          "unresolved",
+          "material_bookmarks",
+          "reasons",
+          "open_task_id",
+          "open_concept_id",
+          "available",
+          "attempted",
+          "correct",
+          "wrong",
+          "unanswered",
+          "assisted",
+          "guess",
+          "due_day",
+          "interval_days",
+          "last_rating",
+          "history"
+        ],
+        "title": "KnowledgeTopic"
+      },
       "LearningArchive": {
         "properties": {
           "version": {
@@ -5120,14 +5631,15 @@
           },
           "base_revision": {
             "type": "string",
-            "title": "Base Revision",
-            "default": "0"
+            "minLength": 1,
+            "title": "Base Revision"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "regions"
+          "regions",
+          "base_revision"
         ],
         "title": "PageRegions"
       },

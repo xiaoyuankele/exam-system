@@ -1,7 +1,7 @@
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
@@ -28,7 +28,7 @@ class PaperRegion(BaseModel):
 class PageRegions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     regions: list[PaperRegion]
-    base_revision: str = "0"
+    base_revision: str = Field(min_length=1)
 
 
 class PaperPage(BaseModel):
@@ -97,7 +97,7 @@ def paper_router(path: Path) -> APIRouter:
 
     @router.delete("/pages/{page_id}", status_code=204, response_class=Response,
                    responses=errors, operation_id="deletePaperPage")
-    def delete_page(task_id: str, page_id: UUID, base_revision: str = "0"):
+    def delete_page(task_id: str, page_id: UUID, base_revision: str = Query(min_length=1)):
         paper.delete_page(path, task_id, str(page_id), base_revision)
 
     @router.post("/transfer", response_model=PaperTransfer, responses=optional, operation_id="startPaperTransfer")

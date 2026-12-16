@@ -63,6 +63,7 @@ function readDraft(task: Task): Answers {
 
 type SessionProps = {
   task: Task, onConflict: () => void, onSubmitted: (id: string) => void
+  expiresAt?: number
 }
 
 function TaskSession(props: SessionProps) {
@@ -74,15 +75,24 @@ function TaskSession(props: SessionProps) {
   return <EditableTask {...props} annotations={annotations} initial={state.data.decisions} />
 }
 
-function EditableTask({ task, initial, annotations, onConflict, onSubmitted }: SessionProps & {
+function EditableTask({ task, initial, annotations, onConflict, onSubmitted, expiresAt }: SessionProps & {
   initial: Decision[], annotations: ReturnType<typeof useAnnotations>
 }) {
   const [, render] = useReducer(value => value + 1, 0)
-  const [decisions] = useState(() => createDecisions(task, initial, readDraft(task), render, onConflict))
+  const deadline = useRef(expiresAt)
+  deadline.current = expiresAt
+  const [decisions] = useState(() => createDecisions(task, initial, readDraft(task), render, onConflict, () => deadline.current))
   const answers = decisions.answers
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
+
+  useEffect(() => {
+    if (task.kind !== 'mock') return
+    decisions.recover()
+    window.addEventListener('online', decisions.recover)
+    return () => window.removeEventListener('online', decisions.recover)
+  }, [task.kind, decisions])
 
   useEffect(() => {
     try {
@@ -99,14 +109,14 @@ function EditableTask({ task, initial, annotations, onConflict, onSubmitted }: S
   }
 
   async function submit() {
-    if (submitting.current) return
+    if (submitting.current || decisions.expired()) return
     submitting.current = true
     setBusy(true)
     setSubmissionError(null)
     try {
       if (!await annotations.flush()) return
       const versions = await decisions.submitReady()
-      if (!versions) return
+      if (!versions || decisions.expired()) return
       const result = await submitTask(task.id, decisions.answers, versions)
       onSubmitted(result.attempt_id)
     } catch (error) {
@@ -129,32 +139,58 @@ function EditableTask({ task, initial, annotations, onConflict, onSubmitted }: S
   }
 
   return <PracticeView task={task} answers={answers} attempt={null} annotationControls={annotations} decisions={decisions}
-    busy={busy} submissionError={submissionError} onSelect={select} onSubmit={submit} />
+    expiresAt={expiresAt} onLocked={onConflict} busy={busy} submissionError={submissionError} onSelect={select} onSubmit={submit} />
 }
 
 function TaskPage({ taskId }: { taskId?: string }) {
-  const load = useCallback((signal: AbortSignal) =>
-    taskId ? getTask(taskId, signal) : getToday(signal), [taskId])
-  const { state, retry } = useRead(load)
+  const load = useCallback(async (signal: AbortSignal) => {
+    const requestedAt = performance.now()
+    const response = taskId ? await getTask(taskId, signal) : await getToday(signal)
+    return { ...response, requestedAt }
+  }, [taskId])
+  const { state, retry, refresh } = useRead(load)
   const [conflictTaskId, setConflictTaskId] = useState<string | null>(null)
   const [submittedId, setSubmittedId] = useState<string | null>(null)
   const task = state.status === 'ready' ? state.data.task : null
   const attemptId = task?.attempt_id ?? submittedId
+  const timed = task?.kind === 'mock' && !attemptId
+  const expiresAt = timed && task.deadline && task.server_now && state.status === 'ready'
+    ? state.data.requestedAt + Date.parse(task.deadline) - Date.parse(task.server_now) : undefined
+  useEffect(() => {
+    if (expiresAt === undefined || !Number.isFinite(expiresAt)) return
+    const timeout = window.setTimeout(retry, Math.max(150, expiresAt - performance.now()))
+    function sync() {
+      if (!document.hidden) refresh()
+    }
+    function restore(event: PageTransitionEvent) { if (event.persisted) sync() }
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pageshow', restore)
+    return () => {
+      clearTimeout(timeout)
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pageshow', restore)
+    }
+  }, [expiresAt, retry, refresh])
   const hint = state.status === 'ready' && 'learning' in state.data ? state.data.learning : null
   const conceptId = taskId && new URLSearchParams(window.location.search).get('concept')
-  const section = !taskId ? 'today' : attemptId ? 'submitted' : 'practice'
+  const section = !taskId ? 'today' : attemptId ? 'submitted' : task?.kind ?? 'practice'
   let content
   if (state.status === 'loading') content = <StatusView kind="loading" />
   else if (state.status === 'error') {
     content = <StatusView kind="error" message={`${taskId ? '练习' : '今日任务'}读取失败。${errorMessage(state.error)}`} onRetry={retry} />
   } else if (!task) content = <StatusView kind="empty" onRetry={retry} />
+  else if (timed && !Number.isFinite(expiresAt)) {
+    content = <StatusView kind="error" message="未能校准模考时间，请重新读取。" onRetry={retry} />
+  } else if (expiresAt !== undefined && expiresAt <= performance.now()) {
+    content = <StatusView kind="loading" message="正在核对自动收卷结果…" />
+  }
   else if (attemptId) {
     content = <SavedAttempt task={task} id={attemptId}
       notice={conflictTaskId === task.id ? '此任务已有正式交卷记录，以下是当时保存的答案和成绩。' : undefined} />
   } else if (conflictTaskId === task.id) {
     content = <StatusView kind="error" message="此任务已交卷，暂未读到作答记录。请重新读取成绩。" onRetry={retry} />
   } else {
-    content = <TaskSession key={task.id} task={task} onSubmitted={setSubmittedId}
+    content = <TaskSession key={task.id} task={task} expiresAt={expiresAt} onSubmitted={setSubmittedId}
       onConflict={() => {
         setConflictTaskId(task.id)
         retry()

@@ -52,10 +52,17 @@ export function IllustratedText({ text, images = [], renderPart }: IllustratedPr
 }
 
 export function MaterialBlock({ material }: { material: NonNullable<Question['material']> }) {
+  const [full, setFull] = useState(false)
+  const long = material.text.length > 450 || material.images.length > 1
   return (
     <details className="material-block" open>
       <summary>阅读材料</summary>
-      <p><IllustratedText text={material.text} images={material.images} /></p>
+      <p className={long && !full ? 'scrollable-material' : undefined} tabIndex={long && !full ? 0 : undefined}>
+        <IllustratedText text={material.text} images={material.images} />
+      </p>
+      {long && <button className="material-size" type="button" aria-pressed={full} onClick={() => setFull(!full)}>
+        {full ? '限制材料高度' : '展开完整材料'}
+      </button>}
     </details>
   )
 }

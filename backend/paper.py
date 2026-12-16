@@ -1,6 +1,5 @@
 """Original paper answer sheets and question regions."""
 
-import hashlib
 import json
 import re
 import shutil
@@ -66,14 +65,14 @@ def _page(row):
     regions = json.loads(encoded)
     return {
         "id": row["id"], "filename": row["filename"], "regions": regions,
-        "revision": hashlib.sha256(encoded.encode()).hexdigest()[:24] if regions else "0",
+        "revision": row["revision"],
         "url": f"/api/tasks/{quote(row['task_id'], safe='')}/pages/{row['id']}",
     }
 
 
 def _lookup(connection, task_id, page_id):
     row = connection.execute("""
-        SELECT id, task_id, filename, regions_json FROM paper_pages WHERE task_id = ? AND id = ?
+        SELECT id, task_id, filename, regions_json, revision FROM paper_pages WHERE task_id = ? AND id = ?
     """, (task_id, page_id)).fetchone()
     if not row:
         raise StoreError(404, "page_not_found", "该任务下没有这张答卷。")
@@ -84,7 +83,7 @@ def list_pages(path, task_id):
     with _transaction(path) as connection:
         require_paper(connection, task_id)
         rows = connection.execute("""
-            SELECT id, task_id, filename, regions_json FROM paper_pages WHERE task_id = ? ORDER BY rowid
+            SELECT id, task_id, filename, regions_json, revision FROM paper_pages WHERE task_id = ? ORDER BY rowid
         """, (task_id,))
         return {"pages": [_page(row) for row in rows]}
 
@@ -108,7 +107,8 @@ def save_page(path, task_id, page_id, raw, filename=None, *, session_valid=None)
             raise StoreError(410, "transfer_ended", "本次传图已结束，请重新扫码。")
         require_paper(connection, task_id, writable=True)
         saved = connection.execute("""
-            INSERT INTO paper_pages(id, task_id, filename, media_type, original) VALUES (?, ?, ?, ?, ?)
+            INSERT INTO paper_pages(id, task_id, filename, media_type, original, revision)
+            VALUES (?, ?, ?, ?, ?, lower(hex(randomblob(16))))
             ON CONFLICT(id) DO NOTHING
         """, (page_id, task_id, name, media_type, raw))
         if not saved.rowcount and not connection.execute("""
@@ -123,7 +123,7 @@ def _check_revision(page, base_revision):
         raise StoreError(409, "stale_page", "答卷批注已更新，请保留草稿，重新核对后再操作。")
 
 
-def save_regions(path, task_id, page_id, regions, base_revision="0"):
+def save_regions(path, task_id, page_id, regions, base_revision):
     with _transaction(path, write=True) as connection:
         require_paper(connection, task_id, writable=True)
         page = _lookup(connection, task_id, page_id)
@@ -133,12 +133,14 @@ def save_regions(path, task_id, page_id, regions, base_revision="0"):
         if page["regions"] == regions:
             return page
         _check_revision(page, base_revision)
-        connection.execute("UPDATE paper_pages SET regions_json = ? WHERE task_id = ? AND id = ?",
-                           (json.dumps(regions, ensure_ascii=False), task_id, page_id))
+        connection.execute("""
+            UPDATE paper_pages SET regions_json = ?, revision = lower(hex(randomblob(16)))
+            WHERE task_id = ? AND id = ?
+        """, (json.dumps(regions, ensure_ascii=False), task_id, page_id))
         return _lookup(connection, task_id, page_id)
 
 
-def delete_page(path, task_id, page_id, base_revision="0"):
+def delete_page(path, task_id, page_id, base_revision):
     with _transaction(path, write=True) as connection:
         require_paper(connection, task_id, writable=True)
         _check_revision(_lookup(connection, task_id, page_id), base_revision)

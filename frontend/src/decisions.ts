@@ -32,7 +32,8 @@ function readPending(task: Task): Pending[] {
   }
 }
 
-export function createDecisions(task: Task, initial: Decision[], legacy: Answers, update: () => void, locked: () => void) {
+export function createDecisions(task: Task, initial: Decision[], legacy: Answers, update: () => void, locked: () => void,
+  deadline: () => number | undefined) {
   const key = decisionDraftKey(task.id)
   const records = new Map(initial.map(record => [record.question_id, record]))
   const dirty = new Set<string>()
@@ -45,6 +46,12 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   let delay: number | undefined
   let stopped = false
   let reloading = false
+  let recovering = 0
+
+  function expired() {
+    const end = deadline()
+    return end !== undefined && performance.now() >= end
+  }
 
   for (const [id, option] of Object.entries(legacy)) {
     if (!records.has(id)) {
@@ -84,12 +91,16 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   function change(id: string, fields: Partial<Decision>) {
-    if (failed.get(id)?.stale || stopped) return
+    if (failed.get(id)?.stale || stopped || expired()) return
     records.set(id, { ...get(id), ...fields })
     dirty.add(id)
     remember()
     clearTimeout(delay)
-    delay = window.setTimeout(() => { if (!failed.has(id)) void flush(id) }, 500)
+    if (task.kind === 'paper' || (task.kind === 'mock' && ('selected' in fields || (deadline() ?? Infinity) - performance.now() <= 10000))) {
+      if (!failed.has(id)) void flush(id)
+    } else {
+      delay = window.setTimeout(() => { if (!failed.has(id)) void flush(id) }, 500)
+    }
   }
 
   function select(id: string, optionId: string) {
@@ -126,7 +137,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
 
   // Serialize writes for a question. A response acknowledges only the snapshot sent.
   async function drain(id: string) {
-    while (dirty.has(id)) {
+    while (dirty.has(id) && !expired()) {
       // If the server wrote an earlier payload but the response was lost, replay
       // exactly that payload to recover its version before sending later edits.
       const sent = unconfirmed.get(id) ?? get(id)
@@ -161,7 +172,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   function flush(id: string) {
-    if (stopped || failed.get(id)?.stale) return Promise.resolve(false)
+    if (stopped || expired() || failed.get(id)?.stale) return Promise.resolve(false)
     if (id === current) checkpoint()
     const writing = writes.get(id)
     if (writing) return writing
@@ -179,6 +190,20 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
     checkpoint()
     since = null
     clearTimeout(delay)
+  }
+
+  function recover() {
+    if (stopped || expired() || recovering) return
+    const pending = Array.from(dirty).filter(id => !failed.get(id)?.stale)
+    if (!pending.length) return
+    recovering = pending.length
+    update()
+    for (const id of pending) {
+      void flush(id).finally(() => {
+        recovering--
+        update()
+      })
+    }
   }
 
   function resume() {
@@ -262,7 +287,8 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   return {
-    get, change, select, mark, visit, leave, resume, submitReady, checkVersions, flush, reload,
+    get, change, select, mark, visit, leave, resume, submitReady, checkVersions, flush, reload, expired, recover,
+    get recovering() { return recovering },
     get error() {
       const id = failed.keys().next().value
       return id ? { id, ...failed.get(id)! } : null

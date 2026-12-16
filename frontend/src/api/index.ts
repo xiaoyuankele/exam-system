@@ -3,6 +3,11 @@ import type { components } from './schema'
 type Schemas = components['schemas']
 export type Question = Schemas['Question']
 export type Task = Schemas['Task']
+export type TaskKind = Task['kind']
+export type PaperPage = Schemas['PaperPage']
+export type PaperRegion = Schemas['PaperRegion']
+export type PaperTransfer = Schemas['PaperTransfer']
+export type PaperRecognition = Schemas['PaperRecognition']
 export type Annotation = Schemas['Annotation']
 export type Attempt = Schemas['Attempt']
 export type QuestionResult = Schemas['QuestionResult']
@@ -177,12 +182,64 @@ export function listBankQuestions(signal?: AbortSignal) {
   return request<Schemas['BankQuestionList']>('/api/bank/questions', { signal })
 }
 
-export function createPractice(ids: string[]) {
+export function getOpenTasks(signal?: AbortSignal) {
+  return request<Schemas['OpenTasks']>('/api/tasks/open', { signal })
+}
+
+export function createPractice(ids: string[], kind: TaskKind = 'practice', minutes?: number) {
+  const selection: Schemas['QuestionSelection'] | Schemas['PracticeSelection'] = kind === 'practice'
+    ? { question_ids: ids } : { question_ids: ids, kind, duration_minutes: kind === 'mock' ? minutes : undefined }
   return request<Schemas['PracticeResult']>('/api/bank/practices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question_ids: ids } satisfies Schemas['QuestionSelection']),
+    body: JSON.stringify(selection),
   })
+}
+
+export async function recordMockTime(attemptId: string) {
+  await requestResponse('/api/attempts/' + encodeURIComponent(attemptId) + '/study-time', { method: 'PUT' })
+}
+
+function paperPath(id: string) {
+  return '/api/tasks/' + encodeURIComponent(id)
+}
+
+function pagePath(taskId: string, pageId: string) {
+  return paperPath(taskId) + '/pages/' + encodeURIComponent(pageId)
+}
+
+export function getPages(taskId: string, signal?: AbortSignal) {
+  return request<Schemas['PaperPages']>(paperPath(taskId) + '/pages', { signal })
+}
+
+export function uploadPage(taskId: string, pageId: string, file: File) {
+  return request<PaperPage>(pagePath(taskId, pageId) + '?filename=' + encodeURIComponent(file.name), {
+    method: 'PUT', headers: { 'Content-Type': file.type }, body: file,
+  })
+}
+
+export function saveRegions(taskId: string, page: PaperPage, regions: PaperRegion[]) {
+  return request<PaperPage>(pagePath(taskId, page.id) + '/regions', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ regions, base_revision: page.revision } satisfies Schemas['PageRegions']),
+  })
+}
+
+export async function deletePage(taskId: string, page: PaperPage) {
+  const revision = encodeURIComponent(page.revision)
+  await requestResponse(pagePath(taskId, page.id) + '?base_revision=' + revision, { method: 'DELETE' })
+}
+
+export function startTransfer(taskId: string) {
+  return request<PaperTransfer>(paperPath(taskId) + '/transfer', { method: 'POST' })
+}
+
+export async function stopTransfer(taskId: string) {
+  await requestResponse(paperPath(taskId) + '/transfer', { method: 'DELETE', keepalive: true })
+}
+
+export function recognizePage(taskId: string, pageId: string) {
+  return request<PaperRecognition>(pagePath(taskId, pageId) + '/recognize', { method: 'POST' })
 }
 
 export function getStudyTime(day?: string, signal?: AbortSignal): Promise<StudyTime> {

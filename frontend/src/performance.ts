@@ -1,7 +1,7 @@
 import type { PerformanceRow } from './api'
 import { duration } from './studyTime'
 
-export const kinds = { practice: '自选练习', mock: '整卷模考', paper: '纸卷' }
+export const kinds = { practice: '普通练习', mock: '限时模考', paper: '纸卷' }
 export const modes = {
   independent: '独立新题', assisted: '使用提示', guess: '猜答', repeat: '重做', unknown: '未确认',
 }

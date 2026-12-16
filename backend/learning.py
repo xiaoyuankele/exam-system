@@ -120,21 +120,28 @@ def _concepts(connection):
             })
         action, reason = _suggest(concept)
         concept["suggestion"] = {"action": action, "reason": reason}
-    return {key: value for key, value in concepts.items() if value["records"] or value["practices"]}
+    checked = {row[0] for row in connection.execute("SELECT DISTINCT concept_id FROM knowledge_checks")}
+    return {key: value for key, value in concepts.items()
+            if value["records"] or value["practices"] or key in checked}
+
+
+def concepts_with_bookmarks(connection):
+    concepts = _concepts(connection)
+    rows = connection.execute("""
+        SELECT b.concept_id, b.id, b.material_id, b.position, b.note, m.title, m.kind
+        FROM material_bookmarks b JOIN materials m ON m.id = b.material_id
+        WHERE b.concept_id IS NOT NULL ORDER BY m.updated_at DESC, b.position
+    """)
+    for row in rows:
+        concept = concepts.get(row["concept_id"])
+        if concept:
+            concept.setdefault("material_bookmarks", []).append(dict(row))
+    return concepts
 
 
 def center(path):
     with exam_transaction(path) as (connection, _):
-        concepts = _concepts(connection)
-        rows = connection.execute("""
-            SELECT b.concept_id, b.id, b.material_id, b.position, b.note, m.title, m.kind
-            FROM material_bookmarks b JOIN materials m ON m.id = b.material_id
-            WHERE b.concept_id IS NOT NULL ORDER BY m.updated_at DESC, b.position
-        """)
-        for row in rows:
-            concept = concepts.get(row["concept_id"])
-            if concept:
-                concept.setdefault("material_bookmarks", []).append(dict(row))
+        concepts = concepts_with_bookmarks(connection)
         return {"today": date.today(), "concepts": list(concepts.values())}
 
 
@@ -192,11 +199,15 @@ def practice(path, concept_id):
         question_id = _available_question(concept)
         if not question_id:
             raise StoreError(409, "no_new_question", "请先关联一道未见过的新题。")
-        task_id = insert_practice(connection, [question_id], concept["concept"] + "专项练习")
-        connection.execute("""
-            INSERT INTO learning_practices(task_id, question_id, concept_id) VALUES (?, ?, ?)
-        """, (task_id, question_id, concept_id))
-        return {"task_id": task_id}
+        return {"task_id": insert_learning_practice(connection, concept_id, question_id, concept["concept"])}
+
+
+def insert_learning_practice(connection, concept_id, question_id, title):
+    task_id = insert_practice(connection, [question_id], title + "专项练习")
+    connection.execute("""
+        INSERT INTO learning_practices(task_id, question_id, concept_id) VALUES (?, ?, ?)
+    """, (task_id, question_id, concept_id))
+    return task_id
 
 
 def set_mode(path, task_id, mode):

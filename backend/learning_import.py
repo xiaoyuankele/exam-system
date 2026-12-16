@@ -79,6 +79,14 @@ def _match_concepts(connection, archive, changes, items):
     replaced = {entry["id"] for entry, _, prior in changes if prior}
     known = defaultdict(set)
     modules = defaultdict(set)
+    # Starting a check/practice can create a concept before its first course record.
+    for row in connection.execute("""
+        SELECT c.* FROM learning_concepts c
+        WHERE NOT EXISTS (SELECT 1 FROM learning_current r WHERE r.concept_id = c.id)
+    """):
+        module = _key(row["module"])
+        known[module, _key(row["concept"])].add(row["id"])
+        modules[row["id"]].add(module)
     for row in connection.execute("SELECT * FROM learning_current"):
         if (row["day"] == archive["day"] and row["source_id"] == archive["source_id"]
                 and row["entry_id"] in replaced):
