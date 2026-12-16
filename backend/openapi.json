@@ -635,6 +635,254 @@
         }
       }
     },
+    "/api/plan": {
+      "get": {
+        "tags": [
+          "学习计划"
+        ],
+        "summary": "Get Plan",
+        "operationId": "getPlan",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanWeek"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期、预计时长或计划内容无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plan/stages/{id}": {
+      "put": {
+        "tags": [
+          "学习计划"
+        ],
+        "summary": "Save Stage",
+        "operationId": "savePlanStage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanStageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "日期、预计时长或计划内容无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "关联的阶段、周重点或学习概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "调整与已有计划或已完成记录冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plan/focuses/{id}": {
+      "put": {
+        "tags": [
+          "学习计划"
+        ],
+        "summary": "Save Focus",
+        "operationId": "savePlanFocus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanFocusInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "日期、预计时长或计划内容无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "关联的阶段、周重点或学习概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "调整与已有计划或已完成记录冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plan/items/{id}": {
+      "put": {
+        "tags": [
+          "学习计划"
+        ],
+        "summary": "Save Item",
+        "operationId": "savePlanItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "日期、预计时长或计划内容无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "关联的阶段、周重点或学习概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "调整与已有计划或已完成记录冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/study-time": {
       "get": {
         "tags": [
@@ -762,8 +1010,18 @@
               }
             }
           },
+          "404": {
+            "description": "关联的计划任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "计时状态已变化，请重新读取",
+            "description": "计时或计划状态已变化，请重新读取",
             "content": {
               "application/json": {
                 "schema": {
@@ -806,8 +1064,18 @@
               }
             }
           },
+          "404": {
+            "description": "关联的计划任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "计时状态已变化，请重新读取",
+            "description": "计时或计划状态已变化，请重新读取",
             "content": {
               "application/json": {
                 "schema": {
@@ -2517,6 +2785,387 @@
         ],
         "title": "Option"
       },
+      "PlanFocus": {
+        "properties": {
+          "stage_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stage Id"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage_id",
+          "week_start",
+          "title",
+          "id"
+        ],
+        "title": "PlanFocus"
+      },
+      "PlanFocusInput": {
+        "properties": {
+          "stage_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Stage Id"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage_id",
+          "week_start",
+          "title"
+        ],
+        "title": "PlanFocusInput"
+      },
+      "PlanItem": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "theory",
+              "practice",
+              "mock",
+              "review"
+            ],
+            "title": "Activity"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Minutes"
+          },
+          "criterion": {
+            "type": "string",
+            "title": "Criterion"
+          },
+          "focus_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Id"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "done",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "original_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Original Day"
+          },
+          "original_focus_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Focus Id"
+          },
+          "actual_seconds": {
+            "type": "integer",
+            "title": "Actual Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "title",
+          "activity",
+          "minutes",
+          "criterion",
+          "focus_id",
+          "concept_id",
+          "status",
+          "id",
+          "original_day",
+          "actual_seconds"
+        ],
+        "title": "PlanItem"
+      },
+      "PlanItemInput": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "theory",
+              "practice",
+              "mock",
+              "review"
+            ],
+            "title": "Activity"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Minutes"
+          },
+          "criterion": {
+            "type": "string",
+            "title": "Criterion"
+          },
+          "focus_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Id"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "done",
+              "cancelled"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "title",
+          "activity",
+          "minutes",
+          "criterion",
+          "focus_id",
+          "concept_id",
+          "status"
+        ],
+        "title": "PlanItemInput"
+      },
+      "PlanStage": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "start_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Day"
+          },
+          "end_day": {
+            "type": "string",
+            "format": "date",
+            "title": "End Day"
+          },
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "start_day",
+          "end_day",
+          "goal",
+          "archived",
+          "id"
+        ],
+        "title": "PlanStage"
+      },
+      "PlanStageInput": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "start_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Day"
+          },
+          "end_day": {
+            "type": "string",
+            "format": "date",
+            "title": "End Day"
+          },
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "start_day",
+          "end_day",
+          "goal",
+          "archived"
+        ],
+        "title": "PlanStageInput"
+      },
+      "PlanWeek": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/PlanStage"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "focuses": {
+            "items": {
+              "$ref": "#/components/schemas/PlanFocus"
+            },
+            "type": "array",
+            "title": "Focuses"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "carryover": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": "array",
+            "title": "Carryover"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "week_start",
+          "stages",
+          "focuses",
+          "items",
+          "carryover"
+        ],
+        "title": "PlanWeek"
+      },
       "PracticeMode": {
         "properties": {
           "mode": {
@@ -2799,6 +3448,18 @@
               "timer"
             ],
             "title": "Source"
+          },
+          "plan_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Item Id"
           }
         },
         "type": "object",
@@ -2833,6 +3494,18 @@
             "maximum": 86400.0,
             "minimum": 1.0,
             "title": "Seconds"
+          },
+          "plan_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Item Id"
           }
         },
         "additionalProperties": false,
@@ -2937,6 +3610,18 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "plan_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Item Id"
           }
         },
         "type": "object",
@@ -3067,6 +3752,18 @@
               }
             ],
             "title": "Activity"
+          },
+          "plan_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Item Id"
           }
         },
         "additionalProperties": false,

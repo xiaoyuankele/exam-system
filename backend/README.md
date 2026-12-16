@@ -65,6 +65,16 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 - `PUT /api/study-time/plan` 按周更新目标，接受 1–10080 分钟或 null。补记与更正使用 `PUT /api/study-time/entries/{id}`，时长为 1–86400 秒，同一条记录重试时复用 UUID。
 - `POST /api/study-time/timer` 开始时传入新 UUID、活动和版本 0。暂停、继续、结束时使用最近一次读取到的 ID 和版本。成功返回 204；遇到 409 时重新读取当前计时。计时跨周归开始日，扣除暂停后按整秒入账，最少 1 秒。更正已结束的计时时保留 `timer` 来源。
 
+## 阶段、周重点和每日任务
+
+用客户端生成的 UUID 依次向 `/api/plan/stages/{id}`、`/api/plan/focuses/{id}` 和 `/api/plan/items/{id}` 发送 PUT 请求。临时任务可将 `focus_id` 和 `concept_id` 都设为 null。周重点以周一为起始日，首次安排任务时，日期须落在重点所在周及所属阶段内。
+
+`GET /api/plan?day=YYYY-MM-DD` 返回所选周的安排。早于今天、仍待完成且在所选周之外的任务列在 `carryover`。跨周改派后，`focus_id` 指向当前重点，`original_day` 和可选的 `original_focus_id` 用于追溯首次安排。调整已归档阶段的重点前需先恢复原阶段。
+
+完成或取消正在计时的任务前，先暂停或结束计时。暂停后即使任务已经完成或取消，仍可结束计时并记入已累计的时长。需要继续计时或调整已完成任务时，先单独把任务状态改回 `todo`。
+
+开始计时或补记时传 `plan_item_id` 可关联任务。更正时省略该字段保留原关联，显式传 null 解除关联。任务的 `actual_seconds` 汇总所有关联的已结束记录。任务改期后，时间账本仍按实际学习日期统计。
+
 ## 学习中心
 
 用 `POST /api/learning/imports/preview` 预览 v1 归档。确认后，同日、同来源、同 ID 的内容以最新修订为准。不同来源讨论同一概念时各保留一条记录。未入库的题目按卷名和 qid 暂存，导入对应题库后自动关联。

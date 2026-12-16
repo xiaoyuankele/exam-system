@@ -34,6 +34,7 @@ class StudyEntryInput(BaseModel):
     day: Day
     activity: Activity
     seconds: int = Field(strict=True, ge=1, le=86400)
+    plan_item_id: UUID | None = None
 
 
 class StudyEntry(BaseModel):
@@ -42,6 +43,7 @@ class StudyEntry(BaseModel):
     activity: Activity
     seconds: int
     source: Literal["manual", "timer"]
+    plan_item_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class StudyTimer(BaseModel):
@@ -51,6 +53,7 @@ class StudyTimer(BaseModel):
     state: Literal["running", "paused"]
     elapsed_seconds: int
     version: int
+    plan_item_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class StudyTime(BaseModel):
@@ -68,18 +71,25 @@ class TimerCommand(BaseModel):
     action: Literal["start", "pause", "resume", "finish"]
     version: int = Field(strict=True, ge=0)
     activity: Activity | None = None
+    plan_item_id: UUID | None = None
 
     @model_validator(mode="after")
     def check_start(self):
         if self.action == "start" and (self.version != 0 or self.activity is None):
             raise ValueError("开始计时需要活动和版本 0。")
+        if self.action != "start" and self.plan_item_id is not None:
+            raise ValueError("请在开始计时时关联计划任务。")
         return self
 
 
 def study_time_router(path: Path) -> APIRouter:
     router = APIRouter(prefix="/api/study-time", tags=["备考时间"])
     invalid = {422: {"model": ErrorResponse, "description": "日期、时长或请求格式无效"}}
-    conflicts = {**invalid, 409: {"model": ErrorResponse, "description": "计时状态已变化，请重新读取"}}
+    conflicts = {
+        **invalid,
+        404: {"model": ErrorResponse, "description": "关联的计划任务不存在"},
+        409: {"model": ErrorResponse, "description": "计时或计划状态已变化，请重新读取"},
+    }
 
     @router.get("", response_model=StudyTime, operation_id="getStudyTime", responses=invalid)
     def get_study_time(day: Day | None = None):
@@ -97,13 +107,15 @@ def study_time_router(path: Path) -> APIRouter:
         operation_id="saveStudyEntry", responses=conflicts,
     )
     def save_entry(id: UUID, entry: StudyEntryInput):
-        study_time.save_entry(path, str(id), entry.day, entry.activity, entry.seconds)
+        link = entry.model_dump(mode="json", include={"plan_item_id"}, exclude_unset=True)
+        study_time.save_entry(path, str(id), entry.day, entry.activity, entry.seconds, **link)
 
     @router.post(
         "/timer", status_code=204, response_class=Response,
         operation_id="updateStudyTimer", responses=conflicts,
     )
     def timer(command: TimerCommand):
-        study_time.update_timer(path, str(command.id), command.action, command.version, command.activity)
+        link = str(command.plan_item_id) if command.plan_item_id else None
+        study_time.update_timer(path, str(command.id), command.action, command.version, command.activity, link)
 
     return router

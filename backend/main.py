@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 from . import exam_store, learning
 from .bank_api import bank_router
 from .learning_api import learning_router
+from .plan_api import plan_router
 from .study_time_api import study_time_router
 from .models import (
     Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse,
@@ -37,6 +38,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     if not inbox and path.absolute() == DEFAULT_DB.absolute():
         inbox_dir = DEFAULT_DB.parents[2] / ".local-data" / "learning" / "inbox"
     app.include_router(learning_router(path, inbox_dir))
+    app.include_router(plan_router(path))
     app.include_router(study_time_router(path))
 
     @app.exception_handler(exam_store.StoreError)
