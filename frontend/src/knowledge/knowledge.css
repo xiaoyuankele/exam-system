@@ -1,0 +1,101 @@
+.knowledge { min-width: 0; overflow-wrap: anywhere; }
+.km-top, .km-actions, .km-row, .km-arrows, .km-groups, .km-list button,
+.knowledge a, .km-result h3, .km-groups button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.km-top { gap: 16px 34px; }
+.km-top h1 { font: 700 clamp(30px,3.4vw,43px)/1.3 var(--serif); letter-spacing: .035em; }
+.km-top > .secondary { margin-left: auto; }
+.km-coverage { color: var(--muted); font-size: 14px; }
+.km-coverage progress { display: block; margin-top: 7px; width: 100%; height: 6px; accent-color: var(--green); border: 0; }
+.km-coverage progress::-webkit-progress-bar { background: #dce5db; border-radius: 6px; }
+.km-coverage progress::-webkit-progress-value { background: var(--green); border-radius: 6px; }
+.km-coverage small { margin-top: 6px; }
+.km-groups { margin: 21px 0; border-bottom: 1px solid var(--line); gap: clamp(15px,3vw,42px); }
+.km-groups button, .km-arrows button, .km-list button { border: 0; background: transparent; color: var(--muted); }
+.km-groups button { padding: 10px 2px 12px; font-size: 15px; gap: 7px; border-bottom: 3px solid transparent; }
+.km-groups button[aria-pressed="true"] { color: var(--green); border-color: var(--green); font-weight: 650; }
+.km-groups button:hover, .knowledge a:hover { color: var(--rust); }
+.km-groups span { font-size: 13px; }
+.km-notice { padding: 0 0 16px; color: var(--green); font-size: 14px; }
+.km-choose { display: none; }
+.km-layout { display: grid; grid-template-columns: minmax(286px, 32%) minmax(0,1fr); gap: clamp(16px,2vw,28px); align-items: start; }
+.km-catalog { position: sticky; top: 16px; overflow: clip; }
+#km-catalog-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.km-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
+.km-filters .catalog-search { grid-column: 1 / -1; font-size: 14px; }
+.km-filters select { min-width: 0; min-height: 39px; padding: 7px 8px; border: 1px solid #ccd7cc; border-radius: 8px; color: var(--ink); background: var(--paper); font: inherit; font-size: 14px; }
+.km-filters small { text-align: right; }
+.knowledge small { display: block; color: var(--muted); font-size: 13px; }
+.km-list { position: relative; overflow-y: auto; max-height: max(240px, min(100dvh - 246px, 638px)); padding: 0 12px 12px; }
+.km-list h3 { font: 700 20px/1.5 var(--serif); margin: 19px 9px 2px; }
+.km-list h4 { margin: 11px 9px 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.km-list button { width: 100%; justify-content: space-between; border-radius: 8px; text-align: left; padding: 10px 12px; font-size: 15px; line-height: 1.5; color: var(--ink); gap: 4px; }
+.km-list button:hover, .km-arrows button:enabled:hover { background: #f0f4ed; }
+.km-list button[aria-current] { color: var(--green); background: #e3eee5; font-weight: 600; box-shadow: inset 3px 0 #46785f; }
+.km-list button small { color: #893e23; font-size: 12px; }
+.km-list button small:last-child:not(:nth-child(2)) { width: 100%; }
+.km-list p, .km-empty { padding: 28px; line-height: 1.8; }
+.km-empty p { margin: 10px 0; }
+.km-detail { min-width: 0; }
+.km-sheet { padding: clamp(18px,2.6vw,36px); padding-top: 20px; }
+.km-row { justify-content: space-between; }
+.km-breadcrumbs { color: var(--muted); font-size: 14px; }
+.km-arrows { gap: 6px; }
+.km-arrows button { display: grid; place-items: center; border: 1px solid var(--line); width: 38px; height: 38px; border-radius: 50%; color: var(--green); }
+.km-arrows button:disabled { opacity: .42; }
+.km-sheet h2 { margin: 6px 0; font: 700 clamp(25px,2.7vw,35px)/1.45 var(--serif); scroll-margin-top: 60px; }
+.km-evidence, .km-past, .km-reasons, .km-rating-caption, .km-attempt { font-size: 14px; color: var(--muted); }
+.km-reasons, .knowledge [role="alert"] { color: #903d24; margin-top: 10px; }
+.km-sheet h3 { font-size: 16px; font-weight: 650; }
+.km-check, .km-result, .km-practice, .km-history, .km-sources, .km-tomorrow, .km-attempt { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+.km-check h3 { display: flex; align-items: center; gap: 9px; font-size: 14px; color: var(--green); }
+.km-check h3::before { content: ""; height: 14px; width: 3px; border-radius: 4px; background: #b76342; }
+.km-question { margin: 11px 0 17px; font: 600 clamp(18px,1.65vw,22px)/1.8 var(--serif); }
+.km-check label { font-size: 14px; color: var(--muted); }
+.km-check textarea { display: block; margin-top: 6px; border: 1px solid #bccbbe; border-radius: 10px; background: #fcfcf8; width: 100%; padding: 12px 14px; resize: vertical; font-size: 16px; line-height: 1.75; color: var(--ink); }
+.km-actions, .km-rating-caption, .km-past { margin-top: 12px; }
+.km-reference, .km-result, .km-attempt { padding: 16px 18px; background: #edf3eb; border-radius: 10px; border: 0; margin-top: 15px; }
+.km-reference strong { color: var(--green); font-size: 14px; }
+.km-sheet p { line-height: 1.75; white-space: pre-wrap; }
+.km-reference p, .km-result p, .km-practice small, .km-tomorrow small { margin-top: 6px; }
+.km-ratings { display: grid; grid-template-columns: repeat(4,1fr); gap: 9px; margin-top: 12px; }
+.km-ratings button { min-width: 0; padding-inline: 6px; }
+.km-ratings button:first-child { color: var(--rust); }
+.km-history summary { color: var(--green); font-size: 15px; cursor: pointer; }
+.km-history article { padding: 16px 0 0 16px; border-left: 2px solid #a4b9a7; margin-top: 12px; }
+.km-history small { margin: 8px 0 3px; }
+.km-practice .km-row p { font-size: 15px; margin-top: 3px; }
+.knowledge a { gap: 5px; color: var(--green); font-size: 14px; text-underline-offset: 4px; }
+.km-sources a { margin-top: 12px; }
+.km-sources svg { flex: none; }
+.knowledge .resume-links > a { text-decoration: none; margin: 14px 0 0; gap: 14px; padding: 14px 8px; }
+@media (max-width: 960px) {
+  .km-layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .km-catalog { display: none; position: static; }
+  .km-catalog.expanded { display: block; }
+  .km-choose { display: flex; margin-bottom: 12px; width: 100%; }
+  .km-list { max-height: 44dvh; }
+  .km-top { gap: 14px 22px; }
+  .km-top .secondary { padding-inline: 10px; }
+  .km-top .km-coverage { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 560px) {
+  .km-top { gap: 10px; }
+  .km-top h1 { font-size: 28px; }
+  .km-groups { margin: 12px 0; justify-content: space-between; gap: 0; }
+  .km-groups button { flex: 1; font-size: 13px; padding: 6px 0; flex-direction: column; gap: 1px; }
+  .km-top .secondary { font-size: 13px; gap: 4px; }
+  .km-sheet { padding: 13px; }
+  .km-question { font-size: 18px; margin: 9px 0; }
+  .km-check, .km-practice, .km-history, .km-tomorrow, .km-sources { margin-top: 14px; padding-top: 14px; }
+  .km-ratings { gap: 6px; }
+  .km-breadcrumbs { gap: 4px; }
+  .km-arrows button { width: 41px; }
+  .km-arrows { gap: 3px; }
+  .km-evidence { font-size: 13px; }
+  .km-result, .km-attempt, .km-reference { padding: 13px; }
+}

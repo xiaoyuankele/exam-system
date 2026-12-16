@@ -88,6 +88,9 @@ class PreviewQuestion(BaseModel):
     qid: str
     number: int
     stem: str
+    module: str = "未分类"
+    category: str = "未分类"
+    topic: str = "未分类"
     status: Literal["new", "duplicate", "revised"]
     options: list[Option]
     answer: str

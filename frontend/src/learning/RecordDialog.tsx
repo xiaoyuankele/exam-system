@@ -54,7 +54,8 @@ function ArchivePreview({ preview }: { preview: LearningPreview }) {
   </>
 }
 
-export function RecordDialog({ quick, day, onClose, onSaved, origin }: {
+export function RecordDialog({ quick, day, onClose, onSaved, origin, custom }: {
+  custom?: boolean
   quick: boolean, day: string, onClose: () => void, onSaved: (day: string, message: string, archive: LearningPreview['archive']) => void
   origin?: { materialId: string, title: string, module: string, location: string }
 }) {
@@ -132,15 +133,16 @@ export function RecordDialog({ quick, day, onClose, onSaved, origin }: {
     void process({ version: 1, day, source_id: sourceId, source: String(source).trim() || '手动速记', entries: [{ ...entry, id }] })
   }
 
-  return <LearningDialog title={preview ? '导入预览' : quick ? '写速记' : '导入归档'} busy={busy} onClose={onClose}>
+  return <LearningDialog title={preview ? '导入预览' : custom ? '自定义考点' : quick ? '写速记' : '导入归档'} busy={busy} onClose={onClose}>
     <form onSubmit={submit}>
       <fieldset className="learn-form" hidden={Boolean(preview)} disabled={busy || Boolean(preview)}>
         {quick ? <>
+          {custom && <p>用一条学习速记添加考点。写下疑问或自己的解释。同模块里已有的名称或别名会沿用原概念。</p>}
           <div className="learn-pair">
             <label>日期<input required name="day" type="date" defaultValue={day} /></label>
             <label>模块<input required name="module" defaultValue={origin?.module} placeholder="例如资料分析" /></label>
           </div>
-          <label>概念<input required name="concept" placeholder="例如增长率的比较基准" /></label>
+          <label>{custom ? '考点名称' : '概念'}<input required name="concept" placeholder="例如增长率的比较基准" /></label>
           <label>待解疑问<textarea name="unresolved" rows={2} placeholder="哪一步还说不清？" /></label>
           <label>本人复述<textarea name="self_explanation" rows={2} placeholder="用自己的话写一句" /></label>
           <details open={Boolean(origin)}>
@@ -182,7 +184,7 @@ export function RecordDialog({ quick, day, onClose, onSaved, origin }: {
           setError('')
         }}>返回修改</button>}
         <button className="primary" disabled={busy || expired || Boolean(preview && (preview.issues.length || !preview.items.length))}>
-          {busy ? '正在处理…' : preview ? '确认导入' : quick ? '保存速记' : '预览导入'}
+          {busy ? '正在处理…' : preview ? '确认导入' : custom ? '保存考点' : quick ? '保存速记' : '预览导入'}
         </button>
       </div>
     </form>

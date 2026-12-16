@@ -59,6 +59,18 @@ function LinkDialog({ topic, onClose, onSaved }: {
 
 const modes: PracticeMode[] = ['independent', 'assisted', 'guess']
 
+export function PracticeModes({ practice, disabled, onChoose }: {
+  practice: LearningConcept['practices'][number], disabled: boolean, onChoose: (mode: PracticeMode) => void
+}) {
+  if (!practice.attempt_id || practice.outcome === 'unanswered') return null
+  if (practice.mode === 'repeat') return <p>旧题重做，单独记录。</p>
+  return <div role="group" aria-label="确认作答方式" className="learn-modes">
+    <p>{practice.mode === 'unknown' ? '这次是怎样答出来的？' : '作答方式'}</p>
+    {modes.map(mode => <button className="secondary" key={mode} type="button"
+      aria-pressed={practice.mode === mode} disabled={disabled} onClick={() => onChoose(mode)}>{modeNames[mode]}</button>)}
+  </div>
+}
+
 export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
   topic: LearningConcept, today: string, selectedDay: string, onSaved: (message: string) => void
 }) {
@@ -171,14 +183,8 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
               <a href={practiceUrl(practice.task_id, topic.id)}>{practice.attempt_id ? '回看作答与括注' : '接着作答'}</a>
             </div>
             {link && <p>{link.paper} · {link.number == null ? link.qid : '第 ' + link.number + ' 题'}</p>}
-            {practice.attempt_id && practice.outcome !== 'unanswered' && (practice.mode === 'repeat'
-              ? <p>旧题重做，单独记录。</p>
-              : <div role="group" aria-label="确认作答方式" className="learn-modes">
-                <p>{practice.mode === 'unknown' ? '这次是怎样答出来的？' : '作答方式'}</p>
-                {modes.map(mode => <button className="secondary" key={mode} type="button"
-                  aria-pressed={practice.mode === mode} disabled={busy || Boolean(edit)}
-                  onClick={() => run(() => confirmPracticeMode(practice.task_id, mode), '作答方式已保存。')}>{modeNames[mode]}</button>)}
-              </div>)}
+            <PracticeModes practice={practice} disabled={busy || Boolean(edit)}
+              onChoose={mode => run(() => confirmPracticeMode(practice.task_id, mode), '作答方式已保存。')} />
           </article>
         })}
       </section>}

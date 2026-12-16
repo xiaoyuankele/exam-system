@@ -72,6 +72,7 @@
 .reader-footer { border-top: 1px solid var(--line); }
 .reader-footer strong { color: var(--green); }
 .pdf-scroll { max-height: 66dvh; min-height: 180px; overflow: auto; background: #ebeee6; }
+.pdf-scroll:focus-visible { outline: 3px solid var(--rust); outline-offset: -3px; }
 .pdf-scroll canvas { margin: auto; height: auto; }
 .pdf-scroll canvas:not([hidden]) { display: block; }
 .pdf-scroll p { text-align: center; padding: 25px; }
@@ -113,7 +114,7 @@
 .course-segments button, .bookmark-jump { width: 100%; padding: 12px; border-radius: 9px; text-align: left; line-height: 1.7; }
 .course-segments button:focus-visible, .bookmark-jump:focus-visible { outline-offset: -3px; }
 .course-segments button > span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-.course-segments mark { background: #fde4b6; color: #663f1f; border-radius: 2px; }
+.course-segments mark, .prose-reader mark { background: #fde4b6; color: #663f1f; border-radius: 2px; }
 .course-segments button small, .bookmark-jump small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; margin-bottom: 3px; }
 .bookmark-jump small { display: flex; }
 .course-segments button:hover, .bookmark-jump:hover { background: #f1f4ee; }

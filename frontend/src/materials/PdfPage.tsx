@@ -63,7 +63,7 @@ export default function PdfPage({ url, page, zoom }: { url: string, page: number
 
   useEffect(() => { container.current?.scrollTo(0, 0) }, [page])
 
-  return <div className="pdf-scroll" ref={container}>
+  return <div className="pdf-scroll" ref={container} role="region" tabIndex={0} aria-label="PDF 原页阅读区">
     {error ? <div role="alert" className="reader-message">这一页未能显示，可打开原件查看。
       <button className="secondary" onClick={() => setReload(value => value + 1)}>重试渲染</button></div>
       : rendered !== page && <p role="status">正在排版第 {page} 页…</p>}

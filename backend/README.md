@@ -1,5 +1,13 @@
 # 本地练习与题库服务
 
+## 日常启动
+
+首次使用或前端更新后，在仓库根目录执行 `npm --prefix frontend run build`。安装下方 Python 依赖后，使用 `backend/.venv/bin/python -m backend.study` 同时启动页面和接口。打开 [本机学习工作台](http://127.0.0.1:5173/)，刷新练习或课程链接可继续使用。日常入口默认关闭每日演示题，显式设置 `EXAM_SEED_DEMO=1` 可启用。
+
+使用 `--port` 可另选端口，监听地址固定为 127.0.0.1。`EXAM_WEB_DIST` 可指定另一份构建产物，`EXAM_DB_PATH` 可指定隔离数据库。开发时仍可使用下面的独立 API 启动方式。
+
+## 开发启动
+
 在仓库根目录使用 Python 3.12 执行以下命令。
 
 ```sh
@@ -24,9 +32,9 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 要验证空任务，使用新的数据库路径并设置 `EXAM_SEED_DEMO=0`。自动化测试也可调用 `create_app(db_path=..., seed_demo=False)`。
 
-## 从 ZIP 到一次独立练习
+## 从题包到一次独立练习
 
-1. 将一份 ERRRC 格式的 UTF-8 Markdown 和它引用的本地图片按原有相对目录打包。把 ZIP 原始字节以 `application/zip` 发送至 `POST /api/bank/imports/preview`。接口返回卷名、模块内原题号、qid、候选答案、标准答案、材料、解析和阻塞问题。预览中的图片使用 `/api/bank/imports/{id}/images/{image_id}`。
+1. 调用 `POST /api/bank/imports/starter` 预览原创专项，或通过 `GET /api/bank/starter.md` 下载同一份 Markdown 模板。自编题可直接以 `text/markdown` 上传 UTF-8 文本至 `POST /api/bank/imports/preview`，上限 8 MiB。带图的试卷按原有相对目录打包为 ZIP，以 `application/zip` 上传至同一接口，上限 32 MiB。预览包含卷名、原题号、qid、模块、分类、考点、题目内容及阻塞问题。预览中的图片使用 `/api/bank/imports/{id}/images/{image_id}`。
 2. `issues` 为空时，调用 `POST /api/bank/imports/{id}/commit`。同卷同 qid 的相同内容计入 `skipped`，内容改变时创建新版本并计入 `revised`。重试同一个确认会返回该次确认的原结果。并行预览遇到相互冲突的修订时返回 409，可以重新预览。
 3. 从 `GET /api/bank/questions` 按卷名和题号选择当前版本 ID，再向 `POST /api/bank/practices` 发送 `{"question_ids":[…]}`。打开 `GET /api/tasks/{task_id}` 取得按选择顺序排列的题目，用原有交卷接口评分。独立练习固定到组题时的版本，练习前后都可按 task_id 找回。
 

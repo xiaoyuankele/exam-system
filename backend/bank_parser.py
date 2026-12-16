@@ -1,4 +1,4 @@
-"""Read one ERRRC-style exam module and its local images from an in-memory ZIP."""
+"""Read one Markdown exam module, optionally bundled with local images in a ZIP."""
 
 import hashlib
 import json
@@ -86,6 +86,9 @@ class _Figures:
         if self.figure_count > MAX_FIGURES:
             raise StoreError(413, "archive_too_large", "试卷图片引用超过 4096 次。")
         ref = unicodedata.normalize("NFC", unquote(ref.strip()))
+        if self.archive is None:
+            self.issues.append(f"单个 Markdown 文件缺少配图：{ref[:200]}。请将题目与图片按相对目录打包为 ZIP。")
+            return None
         name = posixpath.normpath(posixpath.join(self.base, ref))
         if not ref or ref.startswith("/") or re.search(r"[\\:\x00-\x1f]", ref) or name not in self.files:
             self.issues.append(f"找不到压缩包内的相对路径图片：{ref[:200]}")
@@ -259,6 +262,25 @@ def _parse_document(source, figures):
     return paper, questions
 
 
+def _read_document(raw, figures):
+    if len(raw) > MAX_FILE_BYTES:
+        raise StoreError(413, "markdown_too_large", "Markdown 题包超过 8 MiB。")
+    try:
+        source = raw.decode("utf-8-sig").replace("\r\n", "\n")
+    except UnicodeDecodeError as exc:
+        raise invalid("Markdown 文件须使用 UTF-8 编码。") from exc
+    if "\x00" in source:
+        raise invalid("请使用 UTF-8 Markdown 文本。")
+    paper, questions = _parse_document(source, figures)
+    if figures.archive is None and not figures.figure_count and re.search(r"!\[[^\]\n]*\][(\[]", source):
+        figures.issues.append("发现未能读取的 Markdown 配图，请将试卷与图片按相对目录打包为 ZIP。")
+    return paper, questions, list(dict.fromkeys(figures.issues)), figures.assets
+
+
+def parse_markdown(raw: bytes):
+    return _read_document(raw, _Figures(None, {}, ""))
+
+
 def parse_archive(raw: bytes):
     if len(raw) > MAX_ARCHIVE_BYTES:
         raise StoreError(413, "archive_too_large", "ZIP 超过 32 MiB。")
@@ -269,9 +291,6 @@ def parse_archive(raw: bytes):
             if len(documents) != 1:
                 raise invalid("请选择只含一份试卷 Markdown 和相对路径配图的 ZIP。")
             name = documents[0]
-            source = archive.read(files[name]).decode("utf-8-sig").replace("\r\n", "\n")
-            figures = _Figures(archive, files, name)
-            paper, questions = _parse_document(source, figures)
-            return paper, questions, list(dict.fromkeys(figures.issues)), figures.assets
+            return _read_document(archive.read(files[name]), _Figures(archive, files, name))
     except (zipfile.BadZipFile, UnicodeError, NotImplementedError, EOFError, zlib.error) as exc:
         raise invalid("无法读取 ZIP 或 UTF-8 Markdown 文件。") from exc

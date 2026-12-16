@@ -1,12 +1,12 @@
 import { useEffect, type ReactNode } from 'react'
-import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, NotebookPen, Presentation } from 'lucide-react'
+import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, Map, NotebookPen, Presentation } from 'lucide-react'
 import './shell.css'
 
 const pages = {
   home: '今日任务', plan: '备考计划', time: '备考时间', learning: '学习中心',
   bank: '题库', review: '历次复盘', today: '今日任务', submitted: '作答复盘', practice: '自选练习',
   stats: '学习统计', mock: '限时模考', paper: '纸卷作答',
-  materials: '课程与讲义',
+  materials: '课程与讲义', knowledge: '知识地图',
 }
 type Section = keyof typeof pages
 
@@ -18,6 +18,7 @@ const groups = [
   ] },
   { title: '知识学习', items: [
     { id: 'learning', url: '/learning', title: '学习中心', short: '学习', Icon: BookOpenCheck },
+    { id: 'knowledge', url: '/knowledge', title: '知识地图', short: '考点', Icon: Map },
     { id: 'materials', url: '/materials', title: '课程与讲义', short: '课程', Icon: Presentation },
   ] },
   { title: '练习与复盘', items: [
@@ -43,16 +44,17 @@ export function Shell({ section, children }: { section: Section, children: React
           {groups.map(group => <div className="nav-group" key={group.title}>
             <span className="group-name">{group.title}</span>
             {group.items.map(({ id, Icon, url, title, short }) =>
-              <a href={url} key={id} aria-label={title} className={['time','stats','materials'].includes(id) ? 'wide-nav' : undefined}
+              <a href={url} key={id} aria-label={title} className={['time','stats','materials','knowledge'].includes(id) ? 'wide-nav' : undefined}
                 aria-current={active === id ? 'page' : undefined}>
                 <Icon size={19} strokeWidth={1.7} aria-hidden />
                 <span className="wide-label">{title}</span><span className="compact-label">{short}</span>
               </a>)}
           </div>)}
-          <button className="nav-more" popoverTarget="extra-pages" data-active={['time','stats','materials'].includes(active)}>
+          <button className="nav-more" popoverTarget="extra-pages" data-active={['time','stats','materials','knowledge'].includes(active)}>
             <Ellipsis size={19} />更多
           </button>
           <div id="extra-pages" popover="auto" className="extra-pages">
+            <a href="/knowledge" aria-current={active === 'knowledge' ? 'page' : undefined}><Map size={17} />知识地图</a>
             <a href="/materials" aria-current={active === 'materials' ? 'page' : undefined}><Presentation size={17} />课程与讲义</a>
             <a href="/time" aria-current={active === 'time' ? 'page' : undefined}><Clock3 size={17} />备考时间</a>
             <a href="/stats" aria-current={active === 'stats' ? 'page' : undefined}><ChartNoAxesCombined size={17} />学习统计</a>

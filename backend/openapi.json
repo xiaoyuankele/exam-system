@@ -19,6 +19,11 @@
                 "type": "string",
                 "format": "binary"
               }
+            },
+            "text/markdown": {
+              "schema": {
+                "type": "string"
+              }
             }
           },
           "required": true
@@ -35,7 +40,7 @@
             }
           },
           "413": {
-            "description": "ZIP 超出导入限制",
+            "description": "ZIP 或 Markdown 超出导入限制",
             "content": {
               "application/json": {
                 "schema": {
@@ -45,7 +50,109 @@
             }
           },
           "415": {
-            "description": "须上传 application/zip 原始字节",
+            "description": "须上传 ZIP 或 UTF-8 Markdown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "导入内容、选题或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bank/imports/starter": {
+      "post": {
+        "tags": [
+          "题库"
+        ],
+        "summary": "Starter Import",
+        "operationId": "previewStarterImport",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的记录不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "模板过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "导入内容、选题或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bank/starter.md": {
+      "get": {
+        "tags": [
+          "题库"
+        ],
+        "summary": "Starter Template",
+        "operationId": "downloadStarter",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的记录不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "模板过大",
             "content": {
               "application/json": {
                 "schema": {
@@ -6748,6 +6855,21 @@
           "stem": {
             "type": "string",
             "title": "Stem"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module",
+            "default": "未分类"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "未分类"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic",
+            "default": "未分类"
           },
           "status": {
             "type": "string",

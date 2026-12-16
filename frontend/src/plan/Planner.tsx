@@ -11,6 +11,7 @@ import { conceptUrl, weekOf } from '../learning/summary'
 import { TimerClock, useTimerCommands } from '../StudyTimer'
 import { OpenPractices } from '../OpenPractices'
 import { RecentCourse } from '../materials/Library'
+import { DueSummary } from '../knowledge/DueSummary'
 import { activityLabels, ActivitySelect } from '../TimeForms'
 import { shiftDay, duration } from '../studyTime'
 import { errorMessage, useRead } from '../useRead'
@@ -257,6 +258,8 @@ export function Planner({ home = false }: { home?: boolean }) {
             原定 {item.original_day}{item.original_focus_id && ' · 原周重点'}</a>}
           {focus && <a href={'/plan?day=' + focus.week_start + '#focus-' + focus.id}>{focus.title}</a>}
           {concept && <a href={conceptUrl(concept.id)}>{concept.concept}</a>}
+          {item.activity === 'review' && item.title.startsWith('考点复习 · ') &&
+            <a href={'/knowledge?' + new URLSearchParams({ review: item.title, concept: item.concept_id ?? '' })}>回到考点</a>}
         </div>
         {item.criterion && <p>{item.criterion}</p>}
         {running && <small>计时中，请先暂停或结束再完成任务。</small>}
@@ -342,7 +345,7 @@ export function Planner({ home = false }: { home?: boolean }) {
         </section>}
         <section className="panel resume-links">
           <h2>接着学</h2>
-          {home && <RecentCourse />}
+          {home && <><DueSummary /><RecentCourse /></>}
           {continuation && <a href={conceptUrl(continuation.concept_id)}><Compass /><span>继续学习 · {continuation.concept}<small>{continuation.reason}</small></span><ChevronRight /></a>}
           {original && <a href="/today" aria-label="进入今日练习"><FilePenLine /><span>{original.attempt_id ? '回看今日练习' : '进入今日练习'}<small>{original.title} · {original.questions.length} 题</small></span><ChevronRight /></a>}
           {!continuation && <a href="/learning?quick=1"><NotebookPen /><span>写一条学习速记</span><ChevronRight /></a>}

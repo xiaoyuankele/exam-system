@@ -28,8 +28,8 @@ export function MaterialReader({ id }: { id: string }) {
   return <Reader key={id} initial={state.data} />
 }
 
-function TextReader({ paragraphs, position, onSelect, zoom }: {
-  paragraphs: MaterialSegment[], position: number, onSelect: (position: number) => void, zoom: number
+function TextReader({ paragraphs, position, onSelect, zoom, match }: {
+  paragraphs: MaterialSegment[], position: number, onSelect: (position: number) => void, zoom: number, match?: { term: string }
 }) {
   const box = useRef<HTMLDivElement>(null)
   const scrolledTo = useRef(0)
@@ -41,11 +41,16 @@ function TextReader({ paragraphs, position, onSelect, zoom }: {
     const pane = box.current
     const current = pane?.querySelector<HTMLElement>('[aria-current]')
     if (!pane || !current) return
+    const mark = current.querySelector('mark')
+    if (mark) {
+      mark.scrollIntoView({ block: 'center' })
+      return
+    }
     const top = current.offsetTop
     if (top < pane.scrollTop || top + current.offsetHeight > pane.scrollTop + pane.clientHeight) {
       pane.scrollTop = Math.max(0, top - 16)
     }
-  }, [position])
+  }, [position, match])
   useEffect(() => {
     const pane = box.current!
     let timer: number
@@ -75,20 +80,23 @@ function TextReader({ paragraphs, position, onSelect, zoom }: {
   return <div className="prose-reader" ref={box} style={{ fontSize: 18 * zoom + 'px' }}>
     {paragraphs.map(segment => <button key={segment.position} type="button" aria-current={position === segment.position ? 'location' : undefined}
       className={/^#{1,6}\s/.test(segment.text) ? 'section-heading' : ''} onClick={() => onSelect(segment.position)}>
-      <small>{segment.position}</small><span>{segment.text.replace(/^#{1,6}\s+/, '')}</span>
+      <small>{segment.position}</small>
+      <span>{match && position === segment.position ? snippet(segment.text, match.term, true)
+        : segment.text.replace(/^#{1,6}\s+/, '')}</span>
     </button>)}
   </div>
 }
 
-function snippet(text: string, term: string) {
+function snippet(text: string, term: string, full = false) {
   if (!term) return text || '本页无可检索文字'
   const at = text.toLowerCase().indexOf(term)
   const end = at + term.length
-  return <>{at > 14 && '…'}{text.slice(Math.max(0, at - 14), at)}<mark>{text.slice(at, end)}</mark>{text.slice(end)}</>
+  const start = full ? 0 : Math.max(0, at - 14)
+  return <>{start > 0 && '…'}{text.slice(start, at)}<mark>{text.slice(at, end)}</mark>{text.slice(end)}</>
 }
 
 function SegmentList({ detail, active, select }: {
-  detail: MaterialDetail, active: number, select: (index: number) => void
+  detail: MaterialDetail, active: number, select: (index: number, term: string) => void
 }) {
   const [query, setQuery] = useState('')
   const { material, segments } = detail
@@ -116,7 +124,7 @@ function SegmentList({ detail, active, select }: {
     {!results.length && <p className="reader-message">没有找到匹配内容。</p>}
     <ol ref={list} className="course-segments">
       {results.map(segment => <li key={segment.index}>
-        <button aria-current={segment.index === active ? 'location' : undefined} onClick={() => select(segment.index)}>
+        <button aria-current={segment.index === active ? 'location' : undefined} onClick={() => select(segment.index, term)}>
           <small>{plain ? locationText('text', segment.index + 1) : locationText(material.kind, segment.position)}</small>
           <span>{snippet(segment.text, term)}</span>
         </button>
@@ -145,6 +153,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
   const [playerDuration, setPlayerDuration] = useState<number>()
   const player = useRef<HTMLMediaElement | null>(null)
   const [selected, setSelected] = useState(-1)
+  const [match, setMatch] = useState<{ term: string }>()
   const plain = untimed(detail)
   const active = plain ? selected : activeSegment(segments, position)
   const running = material.transcript_status === 'running'
@@ -192,8 +201,9 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     }
   }
 
-  function jump(value: number) {
+  function jump(value: number, term?: string) {
     setSelected(-1)
+    setMatch(term && material.kind === 'text' ? { term } : undefined)
     const target = limitPosition(material, Math.min(value, playerDuration ?? Infinity))
     if (player.current && player.current.readyState >= 1) player.current.currentTime = target
     move(target)
@@ -293,7 +303,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
           </div>
           {material.kind === 'pdf'
             ? <Suspense fallback={<p role="status">正在加载本地阅读器…</p>}><PdfPage url={material.url} page={position} zoom={zoom} /></Suspense>
-            : <TextReader paragraphs={segments} position={position} zoom={zoom} onSelect={jump} />}
+            : <TextReader paragraphs={segments} position={position} zoom={zoom} onSelect={jump} match={match} />}
           {material.kind === 'pdf' && !segments[active]?.text && <p className="reader-message">本页无可检索文字，可直接查看原页或记书签。</p>}
         </>}
         <footer className="reader-footer">
@@ -324,7 +334,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
                 <button disabled={busy} onClick={() => { capture(); setCorrecting(true) }}>{segments.length ? '校正字幕' : '导入或录入字幕'}</button>
               </div>
             </div>}
-            <SegmentList detail={detail} active={active} select={index => plain ? setSelected(index) : jump(segments[index].position)} />
+            <SegmentList detail={detail} active={active} select={(index, term) => plain ? setSelected(index) : jump(segments[index].position, term)} />
           </>}
       </aside>
     </div>

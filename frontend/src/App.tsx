@@ -10,6 +10,8 @@ import { ReviewHistory } from './ReviewHistory'
 import { StatsView } from './StatsView'
 import { StudyTimeView } from './StudyTimeView'
 import { LearningCenter } from './learning/LearningCenter'
+import { KnowledgeView } from './knowledge/KnowledgeView'
+import { mapUrl } from './knowledge/topics'
 import { Library } from './materials/Library'
 import { MaterialReader } from './materials/MaterialReader'
 import { conceptUrl } from './learning/summary'
@@ -174,7 +176,10 @@ function TaskPage({ taskId }: { taskId?: string }) {
     }
   }, [expiresAt, retry, refresh])
   const hint = state.status === 'ready' && 'learning' in state.data ? state.data.learning : null
-  const conceptId = taskId && new URLSearchParams(window.location.search).get('concept')
+  const params = new URLSearchParams(window.location.search)
+  const conceptId = taskId && params.get('concept')
+  const module = params.get('module')
+  const topic = params.get('topic')
   const section = !taskId ? 'today' : attemptId ? 'submitted' : task?.kind ?? 'practice'
   let content
   if (state.status === 'loading') content = <StatusView kind="loading" />
@@ -199,6 +204,9 @@ function TaskPage({ taskId }: { taskId?: string }) {
       }} />
   }
   return <Shell section={section}>
+    {module && topic && taskId && conceptId && <a className="learn-back" style={{ marginRight: 18 }}
+      href={mapUrl({ module, topic }, attemptId ? taskId : undefined, conceptId)}>
+      {attemptId ? '返回考点，确认作答方式' : '返回考点'}</a>}
     {conceptId && <a className="learn-back" href={conceptUrl(conceptId) + (attemptId ? '#practices' : '')}>
       {attemptId ? '返回概念，确认作答方式' : '返回概念'}
     </a>}
@@ -219,6 +227,7 @@ export function App() {
   if (path === '/stats') return <Shell section="stats"><StatsView /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>
   if (path === '/learning') return <Shell section="learning"><LearningCenter /></Shell>
+  if (path === '/knowledge') return <Shell section="knowledge"><KnowledgeView /></Shell>
   if (path === '/materials') return <Shell section="materials"><Library /></Shell>
   const course = path.match(/^\/materials\/([^/]+)$/)
   if (course) {

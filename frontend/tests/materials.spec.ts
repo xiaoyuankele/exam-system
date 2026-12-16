@@ -324,3 +324,22 @@ test('窄屏长文稿滚动到末段能重开接读，专注模式隐藏导航�
   await expect(page.locator('.prose-reader [aria-current]')).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('手机点中长段末尾的检索结果，正文高亮进入视口并保留段落进度', async ({ page }) => {
+  const { detail, positions } = await setup(page, { ...text, segment_count: 180 })
+  detail.segments = Array.from({ length: 180 }, (_, i) => ({
+    position: i + 1, text: i === 144 ? '长段落内容。'.repeat(440) + '<b>末尾关键词</b>' : '下一段。',
+  }))
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/materials/handout')
+  await page.getByLabel('搜索正文或字幕').fill('末尾关键词')
+  await page.locator('.course-segments button').click()
+  const mark = page.locator('.prose-reader mark')
+  await expect(mark).toBeInViewport({ timeout: 1500 })
+  await expect(mark).toHaveText('末尾关键词')
+  await expect(page.locator('.prose-reader b')).toHaveCount(0)
+  await expect.poll(() => positions.at(-1)).toBe(145)
+  await page.getByRole('button', { name: '下一段', exact: true }).click()
+  await expect(mark).toHaveCount(0)
+  await expect(page.getByLabel('段号')).toHaveValue('146')
+})

@@ -88,7 +88,7 @@
 .plan-item input[type="checkbox"] { width: 19px; height: 19px; flex: 0 0 19px; margin: 4px 0 0; cursor: pointer; }
 .item-body { min-width: 0; flex: 1; }
 .item-body > strong { font-size: 17px; font-weight: 600; display: block; }
-.plan-item:is(.done,.cancelled) .item-body > strong { text-decoration: line-through; color: #758077; }
+.plan-item:is(.done,.cancelled) .item-body > strong { text-decoration: line-through; color: var(--muted); }
 .item-meta { flex-wrap: wrap; color: var(--muted); font-size: 13px; gap: 4px 12px; margin-top: 7px; }
 .item-meta span { gap: 4px; }
 .item-meta svg { width: 14px; height: 14px; }
@@ -151,6 +151,7 @@
   .landscape p { max-width: 95%; font-size: 14px; color: var(--ink); }
   .hero-actions { gap: 10px 13px; }
   .hero-actions .primary { padding: 10px 12px; }
+  .hero-link { background: #fffaf0f5; padding: 9px 10px; border-radius: 9px; }
   .planner { --inset: 17px; }
   .plan-item { gap: 9px; flex-wrap: wrap; }
   .item-body { flex-basis: 67%; }

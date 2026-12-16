@@ -136,11 +136,16 @@ def preview(path, paper, questions, issues, assets):
         prefix = f"/api/bank/imports/{import_id}/images"
         return {
             "id": import_id, "paper": paper, "issues": issues,
-            "questions": [
-                question_with_image_urls({**item["question"], "status": item["status"]}, prefix)
-                for item in staged
-            ],
+            "questions": [_preview_question(item, prefix) for item in staged],
         }
+
+
+def _preview_question(item, prefix):
+    module, category, topic = item["classification"] or item["base_classification"]
+    return question_with_image_urls({
+        **item["question"], "status": item["status"],
+        "module": module, "category": category, "topic": topic,
+    }, prefix)
 
 
 def preview_image(path, import_id, image_id):
@@ -158,11 +163,12 @@ def preview_image(path, import_id, image_id):
 def _save_version(connection, paper, question, fingerprint, version):
     question_id = str(uuid4())
     key = _question_key(paper, question["qid"])
+    source = f"ERRRC/xingcezhenti · {paper}" if "网友回忆版" in paper else paper
     connection.execute("""
         INSERT INTO question_versions
             (id, question_key, version, source, stem, options_json, correct_option_id)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (question_id, key, version, f"ERRRC/xingcezhenti · {paper}",
+    """, (question_id, key, version, source,
           question["stem"], _json(question["options"]), question["answer"]))
 
     material = question["material"]

@@ -34,6 +34,9 @@ export type PlanFocus = Schemas['PlanFocus']
 export type PlanItem = Schemas['PlanItem']
 export type PlanItemInput = Schemas['PlanItemInput']
 export type LearningConcept = Schemas['LearningConcept']
+export type KnowledgeMap = Schemas['KnowledgeMap']
+export type KnowledgeTopic = Schemas['KnowledgeTopic']
+export type KnowledgeCheck = Schemas['KnowledgeCheck']
 export type LearningRecord = Schemas['LearningRecord']
 export type LearningEntry = Schemas['LearningEntry']
 export type LearningPreview = Schemas['LearningPreview']
@@ -289,6 +292,20 @@ export function updateStudyTimer(command: TimerCommand): Promise<void> {
 
 export function getLearning(signal?: AbortSignal) {
   return request<Schemas['LearningCenter']>('/api/learning', { signal })
+}
+
+export function getKnowledge(signal?: AbortSignal) {
+  return request<KnowledgeMap>('/api/knowledge', { signal })
+}
+
+export function saveCheck(id: string, check: Schemas['KnowledgeCheckInput']) {
+  return sendUpdate('/api/knowledge/checks/' + encodeURIComponent(id), 'PUT', check)
+}
+
+export function practiceKnowledge({ module, topic }: Schemas['KnowledgePracticeInput']) {
+  return request<Schemas['KnowledgePracticeResult']>('/api/knowledge/practice', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ module, topic }),
+  })
 }
 
 function materialPath(id: string) {

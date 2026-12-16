@@ -10,6 +10,22 @@ from .models import (
 )
 
 
+STARTER_FILE = Path(__file__).resolve().parents[1] / "content" / "analysis-starter.md"
+
+
+def _starter_bytes():
+    try:
+        if STARTER_FILE.resolve() != STARTER_FILE or not STARTER_FILE.is_file():
+            raise FileNotFoundError
+        with STARTER_FILE.open("rb") as stream:
+            raw = stream.read(bank_parser.MAX_FILE_BYTES + 1)
+    except (OSError, RuntimeError) as exc:
+        raise StoreError(404, "starter_unavailable", "找不到内置原创专项，请检查题包文件是否完整。") from exc
+    if len(raw) > bank_parser.MAX_FILE_BYTES:
+        raise StoreError(413, "markdown_too_large", "Markdown 题包不能超过 8 MiB。")
+    return raw
+
+
 def bank_router(path: Path) -> APIRouter:
     router = APIRouter(prefix="/api/bank", tags=["题库"])
     invalid = {"model": ErrorResponse, "description": "导入内容、选题或请求格式无效"}
@@ -20,24 +36,54 @@ def bank_router(path: Path) -> APIRouter:
         response_model=ImportPreview,
         operation_id="previewBankImport",
         responses={
-            413: {"model": ErrorResponse, "description": "ZIP 超出导入限制"},
-            415: {"model": ErrorResponse, "description": "须上传 application/zip 原始字节"},
+            413: {"model": ErrorResponse, "description": "ZIP 或 Markdown 超出导入限制"},
+            415: {"model": ErrorResponse, "description": "须上传 ZIP 或 UTF-8 Markdown"},
             422: invalid,
         },
         openapi_extra={"requestBody": {"required": True, "content": {
-            "application/zip": {"schema": {"type": "string", "format": "binary"}}
+            "application/zip": {"schema": {"type": "string", "format": "binary"}},
+            "text/markdown": {"schema": {"type": "string"}},
         }}},
     )
     async def preview_import(request: Request):
-        if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/zip":
-            raise StoreError(415, "expected_zip", "请以 application/zip 发送 ZIP 文件。")
+        mime = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if mime == "application/zip":
+            parse, limit = bank_parser.parse_archive, bank_parser.MAX_ARCHIVE_BYTES
+        elif mime == "text/markdown":
+            parse, limit = bank_parser.parse_markdown, bank_parser.MAX_FILE_BYTES
+        else:
+            raise StoreError(415, "unsupported_bank_format", "请上传 ZIP 题包或 UTF-8 Markdown 文件。")
         raw = bytearray()
         async for chunk in request.stream():
-            if len(raw) + len(chunk) > bank_parser.MAX_ARCHIVE_BYTES:
-                raise StoreError(413, "zip_too_large", "ZIP 压缩包应小于或等于 32 MiB。")
+            if len(raw) + len(chunk) > limit:
+                raise StoreError(413, "archive_too_large", "ZIP 题包上限 32 MiB，Markdown 文件上限 8 MiB。")
             raw.extend(chunk)
-        parsed = await run_in_threadpool(bank_parser.parse_archive, bytes(raw))
+        parsed = await run_in_threadpool(parse, bytes(raw))
         return await run_in_threadpool(bank_store.preview, path, *parsed)
+
+    starter_errors = {404: missing, 413: {"model": ErrorResponse, "description": "模板过大"}, 422: invalid}
+
+    @router.post("/imports/starter", response_model=ImportPreview, responses=starter_errors,
+                 operation_id="previewStarterImport")
+    async def starter_import(request: Request):
+        if request.query_params:
+            raise StoreError(422, "invalid_starter_request", "原创专项仅支持内置题包。")
+        async for chunk in request.stream():
+            if chunk:
+                raise StoreError(422, "invalid_starter_request", "原创专项无需上传内容。")
+        raw = await run_in_threadpool(_starter_bytes)
+        parsed = await run_in_threadpool(bank_parser.parse_markdown, raw)
+        return await run_in_threadpool(bank_store.preview, path, *parsed)
+
+    @router.get("/starter.md", response_class=Response, operation_id="downloadStarter",
+                responses={**starter_errors, 200: {"content": {"text/markdown": {"schema": {"type": "string"}}}}})
+    def starter_template(request: Request):
+        if request.query_params:
+            raise StoreError(422, "invalid_starter_request", "只提供内置 Markdown 模板。")
+        return Response(_starter_bytes(), media_type="text/markdown", headers={
+            "Content-Disposition": 'attachment; filename="analysis-starter.md"',
+            "X-Content-Type-Options": "nosniff",
+        })
 
     @router.post(
         "/imports/{id}/commit",
