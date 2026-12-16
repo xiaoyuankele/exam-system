@@ -6,6 +6,9 @@ export type Task = Schemas['Task']
 export type Annotation = Schemas['Annotation']
 export type Attempt = Schemas['Attempt']
 export type QuestionResult = Schemas['QuestionResult']
+export type Decision = Schemas['Decision']
+export type PerformanceRow = Schemas['PerformanceRow']
+export type Classification = Pick<PerformanceRow, 'module' | 'category' | 'topic'>
 export type AttemptSummary = Schemas['AttemptSummary']
 export type Answers = Schemas['Submission']['answers']
 export type BankQuestion = Schemas['BankQuestion']
@@ -78,17 +81,56 @@ export function getTask(id: string, signal?: AbortSignal) {
   return request<Schemas['TaskResponse']>(`/api/tasks/${encodeURIComponent(id)}`, { signal })
 }
 
-export function submitTask(taskId: string, answers: Answers) {
+export function submitTask(taskId: string, answers: Answers, decision_versions: Record<string, number>) {
   return request<Schemas['SubmissionResult']>(`/api/tasks/${encodeURIComponent(taskId)}/submission`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answers } satisfies Schemas['Submission']),
+    body: JSON.stringify({ answers, decision_versions } satisfies Schemas['Submission']),
   })
 }
 
 export async function getAttempt(id: string, signal?: AbortSignal): Promise<Attempt> {
   const attempt = await request<Attempt>(`/api/attempts/${encodeURIComponent(id)}`, { signal })
-  return { ...attempt, annotations: attempt.annotations ?? [], results: attempt.results ?? [] }
+  return { ...attempt, annotations: attempt.annotations ?? [], results: attempt.results ?? [], decisions: attempt.decisions ?? [] }
+}
+
+function decisionsPath(taskId: string) {
+  return '/api/tasks/' + encodeURIComponent(taskId) + '/decisions'
+}
+
+export function getDecisions(taskId: string, signal?: AbortSignal) {
+  return request<Schemas['DecisionList']>(decisionsPath(taskId), { signal })
+}
+
+export function saveDecision(taskId: string, decision: Decision) {
+  const { question_id, ...body } = decision
+  const payload = JSON.stringify(body satisfies Schemas['DecisionInput'])
+  return request<Decision>(decisionsPath(taskId) + '/' + encodeURIComponent(question_id), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    keepalive: new Blob([payload]).size < 64 * 1024, body: payload,
+  })
+}
+
+export function getOutline(signal?: AbortSignal) {
+  return request<Schemas['Outline']>('/api/outline', { signal })
+}
+
+export function classifyQuestions(body: Schemas['ClassificationInput']) {
+  return sendUpdate('/api/bank/classification', 'PUT', body)
+}
+
+export function getPerformance(start: string, end: string, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  if (start) params.set('start', start)
+  if (end) params.set('end', end)
+  return request<Schemas['Performance']>('/api/performance' + (params.size ? '?' + params : ''), { signal })
+}
+
+export function retryAttempt(id: string, question_ids: string[]) {
+  return request<Schemas['PracticeResult']>('/api/attempts/' + encodeURIComponent(id) + '/retry', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question_ids } satisfies Schemas['QuestionSelection']),
+  })
 }
 
 export function listAttempts(signal?: AbortSignal) {
@@ -139,7 +181,7 @@ export function createPractice(ids: string[]) {
   return request<Schemas['PracticeResult']>('/api/bank/practices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question_ids: ids } satisfies Schemas['PracticeSelection']),
+    body: JSON.stringify({ question_ids: ids } satisfies Schemas['QuestionSelection']),
   })
 }
 

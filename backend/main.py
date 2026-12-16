@@ -12,9 +12,11 @@ from .bank_api import bank_router
 from .learning_api import learning_router
 from .plan_api import plan_router
 from .performance_api import performance_router
+from .paper_api import paper_router
 from .study_time_api import study_time_router
+from .transfer import TransferManager
 from .models import (
-    Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse,
+    Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse, OpenTasks,
     Submission, SubmissionResult, TaskResponse, TodayResponse,
 )
 
@@ -30,7 +32,11 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         exam_store.initialize(path, seed=seed_demo)
-        yield
+        app.state.transfers = TransferManager(path)
+        try:
+            yield
+        finally:
+            app.state.transfers.stop()
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
     app.include_router(bank_router(path))
@@ -41,6 +47,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     app.include_router(learning_router(path, inbox_dir))
     app.include_router(plan_router(path))
     app.include_router(performance_router(path))
+    app.include_router(paper_router(path))
     app.include_router(study_time_router(path))
 
     @app.exception_handler(exam_store.StoreError)
@@ -65,6 +72,10 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     @app.get("/api/tasks/today", response_model=TodayResponse, operation_id="getTodayTask")
     def get_today():
         return {**exam_store.today(path), "learning": learning.today_hint(path)}
+
+    @app.get("/api/tasks/open", response_model=OpenTasks, operation_id="getOpenTasks")
+    def get_open_tasks():
+        return exam_store.open_tasks(path)
 
     @app.get(
         "/api/tasks/{task_id}",
@@ -136,12 +147,15 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
         operation_id="submitTask",
         responses={
             404: {"model": ErrorResponse, "description": "任务不存在"},
-            409: {"model": ErrorResponse, "description": "该任务已经使用其他答案交卷"},
+            409: {"model": ErrorResponse, "description": "草稿版本已变化，或该任务已用其他答案交卷"},
             422: {"model": ErrorResponse, "description": "请求格式或答案无效"},
         },
     )
-    def submit_task(task_id: str, submission: Submission):
-        return exam_store.submit(path, task_id, submission.answers)
+    def submit_task(task_id: str, submission: Submission, request: Request):
+        versions = submission.decision_versions if "decision_versions" in submission.model_fields_set else None
+        result = exam_store.submit(path, task_id, submission.answers, versions)
+        request.app.state.transfers.stop(task_id)
+        return result
 
     @app.get("/api/attempts", response_model=AttemptList, operation_id="listAttempts")
     def list_attempts():
@@ -158,6 +172,18 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     )
     def get_attempt(attempt_id: str):
         return exam_store.attempt(path, attempt_id)
+
+    @app.put(
+        "/api/attempts/{id}/study-time", response_class=Response, status_code=204,
+        operation_id="recordMockTime",
+        responses={
+            404: {"model": ErrorResponse, "description": "作答不存在"},
+            409: {"model": ErrorResponse, "description": "作答非限时模考，或用时与已登记模考重叠"},
+            422: {"model": ErrorResponse, "description": "请求格式错误"},
+        },
+    )
+    def record_mock_time(id: str):
+        exam_store.record_mock_time(path, id)
 
     @app.get(
         "/api/attempts/{attempt_id}/questions/{question_id}/images/{image_id}",

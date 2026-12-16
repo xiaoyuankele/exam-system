@@ -52,6 +52,20 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 刷新后从今日任务取出 `attempt_id`，调用 `GET /api/attempts/{attempt_id}` 取回成绩。漏答得 0 分，本轮 `review_status` 为 `not_started`，`review` 为 null。
 
+首次交卷可附 `decision_versions`，传入已读取的全部题目草稿版本。空对象表示尚无任何草稿。其他窗口增改题目后，服务返回 `409 stale_decision`，需重新核对。已交卷的相同答案重试仍返回原作答。
+
+## 限时模考与纸卷
+
+创建练习时可传 `kind`，取值为 `practice`、`mock` 或 `paper`。限时模考从创建时开始，`duration_minutes` 为 1–300 分钟，省略时取 120 分钟。用 `GET /api/tasks/open` 接续未交卷的自选练习。到期后按服务端截止时刻和已保存的选项结算，服务重启或访问任务、历史、统计时补办到期收卷。交卷前的改选、标注和首次提交与收卷使用同一写锁。
+
+作答详情的 `study_time_overlap` 表示本场与主动计时的运行区间或已登记的另一场模考有重叠。用户核对后可调用 `PUT /api/attempts/{id}/study-time` 将模考用时记入开始日，`study_time_recorded` 表示已登记。重复确认沿用原时间条目及其后续更正。两场模考时间重叠时只允许登记一场，另一场返回 `409 mock_time_overlap`。首尾相接的两场可分别登记。
+
+纸卷照片支持静态 JPEG、PNG、WebP，单张上限 15 MiB、5000 万像素、单边 12000 像素。每张原图使用独立 UUID。区域坐标按图宽高归一化，整页可用 `x=0, y=0, width=1, height=1`。交卷后仍可回看原图和区域。
+
+手机传图由用户手动开启。后端在局域网私有地址的随机端口临时提供选图和上传页，主应用继续监听本机回环地址。一次只开放一份纸卷，有效期 5 分钟。手动关闭、切换传图会话或交卷会撤销旧链接。测试可显式设置 `EXAM_TRANSFER_HOST=127.0.0.1`。没有可用局域网地址时，可在电脑上直接上传。
+
+本地识别在 macOS 上使用 Swift 和系统 Vision，其他环境可使用已安装的 Tesseract 命令。识别只返回原文和待核对候选。重复题号、模糊行、超出卷内题号的行和已有选择由本人对照原图处理。识别环境不可用时仍可手动填涂。
+
 ## 历次作答与交卷对照
 
 调用 `GET /api/attempts` 可按交卷时间从新到旧取回正式作答。每项含带时区的交卷时间、原分数，以及答对、答错、未答三类题数。打开某次作答后，按 `task_id` 取回当时的题目，用作答详情中的 `results` 按原题序对照参考答案、`answers` 和 `annotations`。

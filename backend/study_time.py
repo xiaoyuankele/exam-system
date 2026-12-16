@@ -132,6 +132,7 @@ def update_timer(path, timer_id, action, version, activity, plan_item_id=None):
                 INSERT INTO study_entries(id, day, activity, source, version, running_since_ns, plan_item_id)
                 VALUES (?, ?, ?, 'timer', 1, ?, ?)
             """, (timer_id, day, activity, now, plan_item_id))
+            connection.execute("INSERT INTO timer_intervals(entry_id, started_ns) VALUES (?, ?)", (timer_id, now))
             return
 
         if not active or active["id"] != timer_id or active["version"] != version:
@@ -141,6 +142,13 @@ def update_timer(path, timer_id, action, version, activity, plan_item_id=None):
             raise StoreError(409, "timer_conflict", "当前计时状态与请求不符，请刷新后重试。")
         if action == "resume" and active["plan_item_id"]:
             _check_plan_item(connection, active["plan_item_id"], for_timer=True)
+
+        if action == "resume":
+            connection.execute("INSERT INTO timer_intervals(entry_id, started_ns) VALUES (?, ?)", (timer_id, now))
+        elif running:
+            connection.execute("""
+                UPDATE timer_intervals SET ended_ns = ? WHERE entry_id = ? AND ended_ns IS NULL
+            """, (now, timer_id))
 
         # Carry fractions across pause/resume and round down only for display or final credit.
         elapsed = _elapsed_ns(active, now)

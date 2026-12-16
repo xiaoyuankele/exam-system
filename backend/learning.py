@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date
 
 from .bank_store import insert_practice
-from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction
+from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, exam_transaction
 
 
 def _suggest(concept):
@@ -124,14 +124,14 @@ def _concepts(connection):
 
 
 def center(path):
-    with _transaction(path) as connection:
+    with exam_transaction(path) as (connection, _):
         return {"today": date.today(), "concepts": list(_concepts(connection).values())}
 
 
 def today_hint(path):
     today = date.today().isoformat()
     priority = ["clarify", "continue", "verify", "retest", "practice", "link"]
-    with _transaction(path) as connection:
+    with exam_transaction(path) as (connection, _):
         concepts = _concepts(connection).values()
     for action in priority:
         for concept in concepts:
@@ -149,7 +149,7 @@ def _require_concept(connection, concept_id):
 
 
 def progress(path, concept_id, reflection, resolved, defer_until):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         _require_concept(connection, concept_id)
         connection.execute("""
             UPDATE learning_concepts SET reflection = ?, resolved = ?, defer_until = ? WHERE id = ?
@@ -157,7 +157,7 @@ def progress(path, concept_id, reflection, resolved, defer_until):
 
 
 def link_questions(path, concept_id, question_ids):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         _require_concept(connection, concept_id)
         rows = connection.execute("""
             SELECT q.question_id, q.paper, q.qid FROM bank_current q
@@ -172,7 +172,7 @@ def link_questions(path, concept_id, question_ids):
 
 
 def practice(path, concept_id):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         concept = _concepts(connection).get(concept_id)
         if not concept:
             raise StoreError(404, "concept_not_found", "找不到该学习概念。")
@@ -190,7 +190,7 @@ def practice(path, concept_id):
 
 
 def set_mode(path, task_id, mode):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         row = connection.execute("""
             SELECT a.id FROM learning_practices p LEFT JOIN attempts a ON a.task_id = p.task_id
             WHERE p.task_id = ?

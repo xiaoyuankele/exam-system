@@ -72,6 +72,7 @@ def bank_router(path: Path) -> APIRouter:
         responses={422: invalid},
     )
     def create_practice(selection: PracticeSelection):
-        return bank_store.create_practice(path, selection.question_ids)
+        kind = selection.kind if "kind" in selection.model_fields_set else None
+        return bank_store.create_practice(path, selection.question_ids, kind, selection.duration_minutes)
 
     return router

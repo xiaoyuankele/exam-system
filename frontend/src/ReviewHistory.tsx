@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, BookCheck, Search } from 'lucide-react'
 import { listAttempts } from './api'
+import { MistakeBook } from './StatsView'
 import { errorMessage, useRead } from './useRead'
 import './review-history.css'
 
@@ -18,6 +19,7 @@ function SubmissionTime({ timestamp }: { timestamp: string }) {
 export function ReviewHistory() {
   const { state, retry } = useRead(listAttempts)
   const [query, setQuery] = useState('')
+  const [mistakes, setMistakes] = useState(false)
   const [filter, setFilter] = useState('all')
   const attempts = state.status === 'ready' ? state.data.attempts : []
   const visible = attempts.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())
@@ -30,6 +32,11 @@ export function ReviewHistory() {
           <span>共 {state.data.attempts.length} 次交卷</span>
         )}
       </header>
+      <div className="review-tabs">
+        <button aria-pressed={!mistakes} onClick={() => setMistakes(false)}>交卷记录</button>
+        <button aria-pressed={mistakes} onClick={() => setMistakes(true)}>错题本</button>
+      </div>
+      {mistakes ? <MistakeBook /> : <>
       {state.status === 'loading' && <p className="panel history-status" role="status">正在读取交卷记录…</p>}
       {state.status === 'error' && (
         <div className="panel history-status">
@@ -68,7 +75,7 @@ export function ReviewHistory() {
                     <i style={{ flexGrow: attempt.unanswered_count }} />
                   </div>
                   <div className="history-score">
-                    <span>得分</span>
+                    <span>练习分</span>
                     <strong>{attempt.score}</strong> / {attempt.max_score} 分
                     <ArrowUpRight size={18} aria-hidden />
                   </div>
@@ -78,6 +85,7 @@ export function ReviewHistory() {
           </ol>
         </>
       )}
+      </>}
     </section>
   )
 }

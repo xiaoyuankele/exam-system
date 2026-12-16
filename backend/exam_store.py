@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections import Counter
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 from uuid import uuid4
@@ -31,6 +31,11 @@ class StoreError(Exception):
         self.status = status
         self.code = code
         self.message = message
+
+
+def utc_now():
+    now = datetime.now(timezone.utc)
+    return now.replace(microsecond=now.microsecond // 1000 * 1000)
 
 
 @contextmanager
@@ -111,6 +116,41 @@ def initialize(path, seed=True):
         _migrate(connection)
         if seed:
             _seed_today(connection)
+        _settle_due(connection, utc_now())
+
+
+def _settle_due(connection, now):
+    expired = connection.execute("""
+        SELECT t.id, t.deadline FROM tasks t LEFT JOIN attempts a ON a.task_id = t.id
+        WHERE t.kind = 'mock' AND a.id IS NULL AND julianday(t.deadline) <= julianday(?)
+        ORDER BY t.deadline, t.rowid
+    """, (now.isoformat(),)).fetchall()
+    for task in expired:
+        answers = dict(connection.execute("""
+            SELECT question_id, payload ->> 'selected' FROM task_decisions
+            WHERE task_id = ? AND payload ->> 'selected' IS NOT NULL
+        """, (task["id"],)))
+        _finalize(connection, task["id"], answers, task["deadline"])
+    return bool(expired)
+
+
+@contextmanager
+def exam_transaction(path):
+    """Read the clock after acquiring SQLite's writer lock, before accepting input."""
+    with _transaction(path, write=True) as connection:
+        now = utc_now()
+        migrated = connection.execute("SELECT 1 FROM schema_migrations WHERE version = 8").fetchone()
+        if migrated and _settle_due(connection, now):
+            # A rejected late edit must not roll back a completed auto-submission.
+            connection.execute("SAVEPOINT after_deadline")
+            try:
+                yield connection, now
+            except StoreError:
+                connection.execute("ROLLBACK TO after_deadline")
+                connection.commit()
+                raise
+        else:
+            yield connection, now
 
 
 def _task_questions(connection, task_id):
@@ -148,7 +188,7 @@ def question_with_image_urls(question, base_url):
     return result
 
 
-def _task_response(connection, task):
+def _task_response(connection, task, now=None):
     questions = {}
     rows = connection.execute("""
         SELECT q.id, q.stem, q.options_json, b.number, b.images_json, m.document_json
@@ -174,7 +214,10 @@ def _task_response(connection, task):
     """, (task["id"],))
     for image in images:
         questions[image["question_id"]]["images"].append({"id": image["id"], "alt": image["alt"]})
-    return {"task": {**dict(task), "questions": [
+    data = dict(task)
+    if data.get("started_at") and now is not None:
+        data["server_now"] = now.isoformat()
+    return {"task": {**data, "questions": [
         question_with_image_urls(question, f"/api/questions/{quote(qid, safe='')}/images")
         for qid, question in questions.items()
     ]}}
@@ -183,7 +226,7 @@ def _task_response(connection, task):
 def today(path):
     with _transaction(path) as connection:
         task = connection.execute("""
-            SELECT t.id, t.title, a.id AS attempt_id
+            SELECT t.*, a.id AS attempt_id
             FROM tasks t LEFT JOIN attempts a ON a.task_id = t.id
             WHERE t.scheduled_date = ?
         """, (date.today().isoformat(),)).fetchone()
@@ -191,14 +234,28 @@ def today(path):
 
 
 def task_by_id(path, task_id):
-    with _transaction(path) as connection:
+    with exam_transaction(path) as (connection, now):
         task = connection.execute("""
-            SELECT t.id, t.title, a.id AS attempt_id
+            SELECT t.*, a.id AS attempt_id
             FROM tasks t LEFT JOIN attempts a ON a.task_id = t.id WHERE t.id = ?
         """, (task_id,)).fetchone()
         if task is None:
             raise StoreError(404, "task_not_found", "找不到该任务。")
-        return _task_response(connection, task)
+        return _task_response(connection, task, now)
+
+
+def open_tasks(path):
+    with exam_transaction(path) as (connection, _):
+        rows = connection.execute("""
+            SELECT t.id, t.title, t.kind, t.started_at, t.deadline, count(*) AS total,
+                   count(d.payload ->> 'selected') AS answered
+            FROM tasks t JOIN task_questions tq ON tq.task_id = t.id
+            LEFT JOIN task_decisions d ON d.task_id = t.id AND d.question_id = tq.question_id
+            LEFT JOIN attempts a ON a.task_id = t.id
+            WHERE a.id IS NULL AND t.scheduled_date IS NULL
+            GROUP BY t.id ORDER BY t.started_at DESC, t.rowid DESC
+        """)
+        return {"tasks": [dict(row) for row in rows]}
 
 
 def image(path, question_id, image_id):
@@ -291,7 +348,7 @@ def _validate_anchor(source, start, end, quote):
 
 
 def put_annotation(path, task_id, annotation_id, body):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         _check_annotation_task(connection, task_id, editing=True)
         source = _annotation_source(connection, task_id, body)
         _validate_anchor(source, body["start"], body["end"], body["quote"])
@@ -311,7 +368,7 @@ def put_annotation(path, task_id, annotation_id, body):
 
 
 def delete_annotation(path, task_id, annotation_id):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         _check_annotation_task(connection, task_id, editing=True)
         connection.execute("DELETE FROM annotations WHERE task_id = ? AND id = ?", (task_id, annotation_id))
 
@@ -323,8 +380,8 @@ def _outcome(question, answers):
     return "correct" if choice == question["correct_option_id"] else "wrong"
 
 
-def submit(path, task_id, answers):
-    with _transaction(path, write=True) as connection:
+def submit(path, task_id, answers, decision_versions=None):
+    with exam_transaction(path) as (connection, now):
         if not connection.execute("SELECT 1 FROM tasks WHERE id = ?", (task_id,)).fetchone():
             raise StoreError(404, "task_not_found", "找不到该任务。")
         saved = connection.execute("""
@@ -336,18 +393,28 @@ def submit(path, task_id, answers):
             _validate_answers(json.loads(saved["grading_snapshot_json"])["questions"], answers)
             raise StoreError(409, "submission_conflict", "此任务已正式交卷，无法更改答案。")
 
-        questions = _task_questions(connection, task_id)
-        _validate_answers(questions, answers)
-        score = sum(q["points"] for q in questions if _outcome(q, answers) == "correct")
-        max_score = sum(q["points"] for q in questions)
-        grading_snapshot = {"rule": "single_choice_exact_match_v1", "questions": questions}
-        attempt_id = str(uuid4())
-        connection.execute("""
-            INSERT INTO attempts(id, task_id, answers_json, grading_snapshot_json, score, max_score)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (attempt_id, task_id, json.dumps(answers, sort_keys=True, ensure_ascii=False),
-              json.dumps(grading_snapshot, ensure_ascii=False), score, max_score))
-        return {"attempt_id": attempt_id}
+        if decision_versions is not None:
+            current = dict(connection.execute("""
+                SELECT question_id, version FROM task_decisions WHERE task_id = ?
+            """, (task_id,)))
+            if decision_versions != current:
+                raise StoreError(409, "stale_decision", "其他窗口已增改答题记录，请重新核对后交卷。")
+        return _finalize(connection, task_id, answers, now.isoformat())
+
+
+def _finalize(connection, task_id, answers, submitted_at):
+    questions = _task_questions(connection, task_id)
+    _validate_answers(questions, answers)
+    score = sum(q["points"] for q in questions if _outcome(q, answers) == "correct")
+    max_score = sum(q["points"] for q in questions)
+    grading_snapshot = {"rule": "single_choice_exact_match_v1", "questions": questions}
+    attempt_id = str(uuid4())
+    connection.execute("""
+        INSERT INTO attempts(id, task_id, answers_json, grading_snapshot_json, score, max_score, submitted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (attempt_id, task_id, json.dumps(answers, sort_keys=True, ensure_ascii=False),
+          json.dumps(grading_snapshot, ensure_ascii=False), score, max_score, submitted_at))
+    return {"attempt_id": attempt_id}
 
 
 def _attempt_results(connection, attempt_id, questions, answers):
@@ -379,13 +446,72 @@ def _attempt_results(connection, attempt_id, questions, answers):
     return results
 
 
+def _utc(value):
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _duration(row):
+    if "kind" not in row.keys() or row["kind"] != "mock" or not row["started_at"]:
+        return None
+    end = min(_utc(row["submitted_at"]), _utc(row["deadline"]))
+    return max(1, int((end - _utc(row["started_at"])).total_seconds()))
+
+
+def _registered_mock_overlap(connection, row):
+    # Half-open intervals allow adjacent exams. The original session times stay
+    # authoritative even if the user later corrects the credited seconds.
+    return connection.execute("""
+        SELECT 1 FROM mock_time_records r
+        JOIN attempts a ON a.id = r.attempt_id JOIN tasks t ON t.id = a.task_id
+        WHERE a.id <> :id AND julianday(t.started_at) < julianday(:end)
+          AND julianday(a.submitted_at) > julianday(:start) LIMIT 1
+    """, {"id": row["id"], "start": row["started_at"], "end": row["submitted_at"]}).fetchone() is not None
+
+
+def _mock_time_flags(connection, row):
+    if "kind" not in row.keys() or row["kind"] != "mock":
+        return {"study_time_recorded": False, "study_time_overlap": False}
+    recorded = connection.execute(
+        "SELECT 1 FROM mock_time_records WHERE attempt_id = ?", (row["id"],)
+    ).fetchone()
+    overlap = connection.execute("""
+        SELECT 1 FROM timer_intervals WHERE started_ns < ? AND (ended_ns IS NULL OR ended_ns > ?) LIMIT 1
+    """, (int(_utc(row["submitted_at"]).timestamp() * 10**9),
+          int(_utc(row["started_at"]).timestamp() * 10**9))).fetchone()
+    return {"study_time_recorded": bool(recorded),
+            "study_time_overlap": bool(overlap) or _registered_mock_overlap(connection, row)}
+
+
+def record_mock_time(path, attempt_id):
+    with exam_transaction(path) as (connection, _):
+        row = connection.execute("""
+            SELECT a.id, a.submitted_at, t.kind, t.started_at, t.deadline
+            FROM attempts a JOIN tasks t ON t.id = a.task_id WHERE a.id = ?
+        """, (attempt_id,)).fetchone()
+        if not row:
+            raise StoreError(404, "attempt_not_found", "找不到该作答记录。")
+        seconds = _duration(row)
+        if seconds is None:
+            raise StoreError(409, "not_mock", "只有限时模考可以登记模考用时。")
+        if connection.execute("SELECT 1 FROM mock_time_records WHERE attempt_id = ?", (attempt_id,)).fetchone():
+            return
+        if _registered_mock_overlap(connection, row):
+            raise StoreError(409, "mock_time_overlap", "该时段与已登记的模考用时重叠，请在备考时间中核对。")
+        entry_id = str(uuid4())
+        day = _utc(row["started_at"]).astimezone().date().isoformat()
+        connection.execute("""
+            INSERT INTO study_entries(id, day, activity, source, seconds) VALUES (?, ?, 'mock', 'timer', ?)
+        """, (entry_id, day, seconds))
+        connection.execute("INSERT INTO mock_time_records VALUES (?, ?)", (attempt_id, entry_id))
+
+
 def attempt(path, attempt_id):
     from .performance import evidence, result_fields
 
-    with _transaction(path) as connection:
+    with exam_transaction(path) as (connection, _):
         row = connection.execute("""
-            SELECT id, task_id, answers_json, grading_snapshot_json, score, max_score
-            FROM attempts WHERE id = ?
+            SELECT a.*, t.* FROM attempts a JOIN tasks t ON t.id = a.task_id WHERE a.id = ?
         """, (attempt_id,)).fetchone()
         if row is None:
             raise StoreError(404, "attempt_not_found", "找不到该作答记录。")
@@ -402,6 +528,9 @@ def attempt(path, attempt_id):
         return {
             "id": row["id"],
             "task_id": row["task_id"],
+            "kind": row["kind"] if "kind" in row.keys() else "practice",
+            "duration_seconds": _duration(row),
+            **_mock_time_flags(connection, row),
             "answers": answers,
             "results": results,
             "decisions": decisions,
@@ -414,9 +543,9 @@ def attempt(path, attempt_id):
 
 
 def list_attempts(path):
-    with _transaction(path) as connection:
+    with exam_transaction(path) as (connection, _):
         rows = connection.execute("""
-            SELECT a.id, a.task_id, t.title, a.score, a.max_score,
+            SELECT a.id, a.task_id, t.title, t.kind, t.started_at, t.deadline, a.score, a.max_score,
                    strftime('%Y-%m-%dT%H:%M:%fZ', a.submitted_at) AS submitted_at,
                    a.answers_json, a.grading_snapshot_json
             FROM attempts a JOIN tasks t ON t.id = a.task_id
@@ -425,6 +554,8 @@ def list_attempts(path):
         attempts = []
         for row in rows:
             summary = dict(row)
+            summary["duration_seconds"] = _duration(row)
+            del summary["started_at"], summary["deadline"]
             answers = json.loads(summary.pop("answers_json"))
             questions = json.loads(summary.pop("grading_snapshot_json"))["questions"]
             counts = Counter(_outcome(q, answers) for q in questions)

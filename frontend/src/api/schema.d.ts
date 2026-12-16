@@ -395,6 +395,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pages */
+        get: operations["getPaperPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/pages/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Image */
+        get: operations["getPaperImage"];
+        /** Save Page */
+        put: operations["savePaperPage"];
+        post?: never;
+        /** Delete Page */
+        delete: operations["deletePaperPage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/pages/{page_id}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Regions */
+        put: operations["savePaperRegions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Transfer */
+        post: operations["startPaperTransfer"];
+        /** Stop Transfer */
+        delete: operations["stopPaperTransfer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/pages/{page_id}/recognize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recognize */
+        post: operations["recognizePaperPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/study-time": {
         parameters: {
             query?: never;
@@ -472,6 +560,23 @@ export interface paths {
         };
         /** Get Today */
         get: operations["getTodayTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Open Tasks */
+        get: operations["getOpenTasks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -593,6 +698,23 @@ export interface paths {
         /** Get Attempt */
         get: operations["getAttempt"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{id}/study-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record Mock Time */
+        put: operations["recordMockTime"];
         post?: never;
         delete?: never;
         options?: never;
@@ -725,6 +847,24 @@ export interface components {
             decisions: components["schemas"]["Decision"][];
             /** Results */
             results: components["schemas"]["QuestionResult"][];
+            /**
+             * Kind
+             * @default practice
+             * @enum {string}
+             */
+            kind: "practice" | "mock" | "paper";
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /**
+             * Study Time Recorded
+             * @default false
+             */
+            study_time_recorded: boolean;
+            /**
+             * Study Time Overlap
+             * @default false
+             */
+            study_time_overlap: boolean;
         };
         /** AttemptList */
         AttemptList: {
@@ -754,6 +894,14 @@ export interface components {
             wrong_count: number;
             /** Unanswered Count */
             unanswered_count: number;
+            /**
+             * Kind
+             * @default practice
+             * @enum {string}
+             */
+            kind: "practice" | "mock" | "paper";
+            /** Duration Seconds */
+            duration_seconds?: number | null;
         };
         /** BankQuestion */
         BankQuestion: {
@@ -1162,6 +1310,31 @@ export interface components {
             /** Images */
             images: components["schemas"]["QuestionImage"][];
         };
+        /** OpenTask */
+        OpenTask: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "practice" | "mock" | "paper";
+            /** Started At */
+            started_at: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Total */
+            total: number;
+            /** Answered */
+            answered: number;
+        };
+        /** OpenTasks */
+        OpenTasks: {
+            /** Tasks */
+            tasks: components["schemas"]["OpenTask"][];
+        };
         /** Option */
         Option: {
             /** Id */
@@ -1184,6 +1357,67 @@ export interface components {
             category: string;
             /** Topics */
             topics: string[];
+        };
+        /** PageRegions */
+        PageRegions: {
+            /** Regions */
+            regions: components["schemas"]["PaperRegion"][];
+        };
+        /** PaperPage */
+        PaperPage: {
+            /** Regions */
+            regions: components["schemas"]["PaperRegion"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /** Filename */
+            filename: string;
+        };
+        /** PaperPages */
+        PaperPages: {
+            /** Pages */
+            pages: components["schemas"]["PaperPage"][];
+        };
+        /** PaperRecognition */
+        PaperRecognition: {
+            /** Text */
+            text: string;
+            /** Candidates */
+            candidates: components["schemas"]["RecognitionCandidate"][];
+        };
+        /** PaperRegion */
+        PaperRegion: {
+            /** Question Id */
+            question_id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** PaperTransfer */
+        PaperTransfer: {
+            /** Url */
+            url: string;
+            /** Qr Url */
+            qr_url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** Performance */
         Performance: {
@@ -1434,6 +1668,14 @@ export interface components {
         PracticeSelection: {
             /** Question Ids */
             question_ids: string[];
+            /**
+             * Kind
+             * @default practice
+             * @enum {string}
+             */
+            kind: "practice" | "mock" | "paper";
+            /** Duration Minutes */
+            duration_minutes?: number | null;
         };
         /** PreviewQuestion */
         PreviewQuestion: {
@@ -1515,6 +1757,18 @@ export interface components {
             explanation: string;
             /** Explanation Images */
             explanation_images: components["schemas"]["QuestionImage"][];
+        };
+        /** QuestionSelection */
+        QuestionSelection: {
+            /** Question Ids */
+            question_ids: string[];
+        };
+        /** RecognitionCandidate */
+        RecognitionCandidate: {
+            /** Question Id */
+            question_id: string;
+            /** Option Id */
+            option_id: string;
         };
         /** StudyEntry */
         StudyEntry: {
@@ -1615,6 +1869,13 @@ export interface components {
             answers: {
                 [key: string]: string;
             };
+            /**
+             * Decision Versions
+             * @description 已读取的全部决策版本。空对象表示该任务还没有草稿。
+             */
+            decision_versions?: {
+                [key: string]: number;
+            };
         };
         /** SubmissionResult */
         SubmissionResult: {
@@ -1631,6 +1892,18 @@ export interface components {
             questions: components["schemas"]["Question"][];
             /** Attempt Id */
             attempt_id?: string | null;
+            /**
+             * Kind
+             * @default practice
+             * @enum {string}
+             */
+            kind: "practice" | "mock" | "paper";
+            /** Started At */
+            started_at?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Server Now */
+            server_now?: string | null;
         };
         /** TaskResponse */
         TaskResponse: {
@@ -2560,7 +2833,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PracticeSelection"];
+                "application/json": components["schemas"]["QuestionSelection"];
             };
         };
         responses: {
@@ -2584,6 +2857,440 @@ export interface operations {
             };
             /** @description 请求格式、日期、选项或题目归属无效 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPaperPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperPages"];
+                };
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPaperImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    savePaperPage: {
+        parameters: {
+            query?: {
+                filename?: string | null;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperPage"];
+                };
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 超过图片限制 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deletePaperPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    savePaperRegions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageRegions"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperPage"];
+                };
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    startPaperTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperTransfer"];
+                };
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 本机暂无法使用该功能 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stopPaperTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recognizePaperPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperRecognition"];
+                };
+            };
+            /** @description 任务或答卷页不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 任务类型、交卷状态或图片内容冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、区域或题目归属无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 本机暂无法使用该功能 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2771,6 +3478,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayResponse"];
+                };
+            };
+        };
+    };
+    getOpenTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenTasks"];
                 };
             };
         };
@@ -3031,7 +3758,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 该任务已经使用其他答案交卷 */
+            /** @description 草稿版本已变化，或该任务已用其他答案交卷 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3093,6 +3820,53 @@ export interface operations {
             };
             /** @description 作答不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式错误 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recordMockTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 作答不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 作答非限时模考，或用时与已登记模考重叠 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCheck, FilePlus2, LibraryBig, Play, Search, X } from 'lucide-react'
 import { createPractice, listBankQuestions, type BankQuestion } from './api'
+import { ClassificationDialog, ClassificationFilters, emptyClassification, levels, matchesPath } from './Classification'
 import { BankImport } from './BankImport'
 import { errorMessage, useRead } from './useRead'
 
-function QuestionPicker({ questions }: { questions: BankQuestion[] }) {
+function QuestionPicker({ questions, reload }: { questions: BankQuestion[], reload: () => void }) {
   const [paper, setPaper] = useState('')
+  const [path, setPath] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return { module: params.get('module') || '', category: params.get('category') || '', topic: params.get('topic') || '' }
+  })
+  const [classifying, setClassifying] = useState(false)
+  const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -34,7 +41,8 @@ function QuestionPicker({ questions }: { questions: BankQuestion[] }) {
   const available = new Set(questions.map(question => question.id))
   const chosen = selected.filter(id => available.has(id))
   const words = query.toLowerCase().trim().split(/\s+/)
-  const visible = questions.filter(q => (!activePaper || q.paper === activePaper)
+  const fromPaper = questions.filter(q => !activePaper || q.paper === activePaper)
+  const visible = fromPaper.filter(q => matchesPath(q, path)
     && words.every(word => [q.paper, q.stem, q.qid, q.module, q.category, q.topic, String(q.number)]
       .some(value => value?.toLowerCase().includes(word))))
   const visibleIds = new Set(visible.map(question => question.id))
@@ -80,12 +88,17 @@ function QuestionPicker({ questions }: { questions: BankQuestion[] }) {
       </label>
       <label className="bank-filter">
         试卷来源
-        <select value={activePaper} disabled={busy} onChange={event => setPaper(event.target.value)}>
+        <select value={activePaper} disabled={busy} onChange={event => {
+          setPaper(event.target.value)
+          setPath(emptyClassification)
+        }}>
           <option value="">全部试卷</option>
           {Array.from(byPaper.keys(), name => <option key={name} value={name}>{name}</option>)}
         </select>
       </label>
       </div>
+      <ClassificationFilters questions={fromPaper} path={path} onChange={setPath} />
+      {notice && <p className="notice" role="status">{notice}</p>}
       <div className="bank-actions">
         <button className="batch-toggle" disabled={busy || !visible.length} onClick={toggleVisible}>
           <CheckCheck size={17} />{allSelected ? '取消全选' : '全选筛选结果'}</button>
@@ -94,14 +107,25 @@ function QuestionPicker({ questions }: { questions: BankQuestion[] }) {
           setSelected([])
           setError('')
         }}><X size={14} />清空选择</button>}
+        <button className="secondary" disabled={!chosen.length || busy} onClick={() => setClassifying(true)}>批量分类</button>
         <button className="primary" disabled={!chosen.length || busy} onClick={() => startPractice(chosen)}>
           {busy ? '正在创建…' : '开始练习'}
         </button>
       </div>
+      {classifying && <ClassificationDialog selected={questions.filter(q => chosen.includes(q.id))}
+        onClose={() => setClassifying(false)} onSaved={() => {
+          setNotice('已更新 ' + chosen.length + ' 道题的分类。')
+          setClassifying(false)
+          setSelected([])
+          setPath(emptyClassification)
+          setQuery('')
+          reload()
+        }} />}
       {error && <p className="submit-error" role="alert">创建练习失败。{error}</p>}
       {!visible.length && <p className="bank-empty">没有匹配的题目。<button className="learn-link" onClick={() => {
         setQuery('')
         setPaper('')
+        setPath(emptyClassification)
       }}>清除筛选</button></p>}
       {Array.from(byPaper, ([name, group]) => group.some(q => visibleIds.has(q.id)) && (
         <fieldset key={name} className="bank-paper" disabled={busy}>
@@ -116,6 +140,7 @@ function QuestionPicker({ questions }: { questions: BankQuestion[] }) {
               <span>
                 <span className="bank-question-meta">第 {question.number} 题 <small>qid {question.qid}</small></span>
                 <span className="bank-stem">{question.stem}</span>
+                <small className="bank-tags">{Array.from(new Set(levels.map(key => question[key] || '未分类'))).join(' / ')}</small>
               </span>
             </label>
           ))}
@@ -144,7 +169,7 @@ export function BankView() {
           <p className="submit-error" role="alert">读取题库失败。{errorMessage(state.error)}</p>
           <button className="secondary" onClick={retry}>重试读取题库</button>
         </>}
-        {state.status === 'ready' && <QuestionPicker questions={state.data.questions} />}
+        {state.status === 'ready' && <QuestionPicker questions={state.data.questions} reload={refresh} />}
       </section>
     </>
   )

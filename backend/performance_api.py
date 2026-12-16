@@ -5,7 +5,7 @@ from fastapi import APIRouter, Response
 from . import bank_store, performance
 from .models import (
     ClassificationInput, Decision, DecisionInput, DecisionList, ErrorResponse,
-    Outline, Performance, PracticeResult, PracticeSelection,
+    Outline, Performance, PracticeResult, QuestionSelection,
 )
 from .study_time_api import Day
 
@@ -41,7 +41,7 @@ def performance_router(path: Path) -> APIRouter:
 
     @router.post("/attempts/{id}/retry", response_model=PracticeResult,
                  responses=missing, operation_id="retryAttempt")
-    def retry(id: str, selection: PracticeSelection):
+    def retry(id: str, selection: QuestionSelection):
         return performance.retry(path, id, selection.question_ids)
 
     return router

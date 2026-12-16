@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, getAttempt, getTask, getToday, submitTask } from './api'
-import type { Answers, Task } from './api'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { ApiError, getAttempt, getDecisions, getTask, getToday, submitTask } from './api'
+import type { Answers, Decision, Task } from './api'
+import { createDecisions, decisionDraftKey } from './decisions'
 import { PracticeView, StatusView } from './PracticeView'
 import { Shell } from './Shell'
 import { Planner } from './plan/Planner'
 import { BankView } from './BankView'
 import { ReviewHistory } from './ReviewHistory'
+import { StatsView } from './StatsView'
 import { StudyTimeView } from './StudyTimeView'
 import { LearningCenter } from './learning/LearningCenter'
 import { conceptUrl } from './learning/summary'
@@ -20,6 +22,7 @@ function SavedAttempt({ task, id, notice }: { task: Task, id: string, notice?: s
   useEffect(() => {
     try {
       sessionStorage.removeItem(answerDraftKey(task.id))
+      sessionStorage.removeItem(decisionDraftKey(task.id))
     } catch {
       // Submitted records are read from the server even when storage is unavailable.
     }
@@ -58,11 +61,25 @@ function readDraft(task: Task): Answers {
   }
 }
 
-function TaskSession({ task, onConflict, onSubmitted }: {
+type SessionProps = {
   task: Task, onConflict: () => void, onSubmitted: (id: string) => void
+}
+
+function TaskSession(props: SessionProps) {
+  const load = useCallback((signal: AbortSignal) => getDecisions(props.task.id, signal), [props.task.id])
+  const annotations = useAnnotations(props.task.id, props.onConflict)
+  const { state, retry } = useRead(load)
+  if (state.status === 'loading') return <StatusView kind="loading" message="正在恢复作答记录…" />
+  if (state.status === 'error') return <StatusView kind="error" message={errorMessage(state.error)} onRetry={retry} />
+  return <EditableTask {...props} annotations={annotations} initial={state.data.decisions} />
+}
+
+function EditableTask({ task, initial, annotations, onConflict, onSubmitted }: SessionProps & {
+  initial: Decision[], annotations: ReturnType<typeof useAnnotations>
 }) {
-  const [answers, setAnswers] = useState<Answers>(() => readDraft(task))
-  const annotations = useAnnotations(task.id, onConflict)
+  const [, render] = useReducer(value => value + 1, 0)
+  const [decisions] = useState(() => createDecisions(task, initial, readDraft(task), render, onConflict))
+  const answers = decisions.answers
   const [submissionError, setSubmissionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
@@ -77,7 +94,7 @@ function TaskSession({ task, onConflict, onSubmitted }: {
 
   function select(questionId: string, optionId: string) {
     if (submitting.current) return
-    setAnswers(previous => ({ ...previous, [questionId]: optionId }))
+    decisions.select(questionId, optionId)
     setSubmissionError(null)
   }
 
@@ -88,21 +105,30 @@ function TaskSession({ task, onConflict, onSubmitted }: {
     setSubmissionError(null)
     try {
       if (!await annotations.flush()) return
-      const result = await submitTask(task.id, answers)
+      const versions = await decisions.submitReady()
+      if (!versions) return
+      const result = await submitTask(task.id, decisions.answers, versions)
       onSubmitted(result.attempt_id)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (error instanceof ApiError && error.code === 'stale_decision') {
+        try {
+          if (await decisions.checkVersions()) setSubmissionError(error.message)
+        } catch (cause) {
+          setSubmissionError('读取其他窗口的记录失败。' + errorMessage(cause))
+        }
+      } else if (error instanceof ApiError && error.status === 409) {
         onConflict()
       } else {
         setSubmissionError(errorMessage(error))
       }
     } finally {
       submitting.current = false
+      decisions.resume()
       setBusy(false)
     }
   }
 
-  return <PracticeView task={task} answers={answers} attempt={null} annotationControls={annotations}
+  return <PracticeView task={task} answers={answers} attempt={null} annotationControls={annotations} decisions={decisions}
     busy={busy} submissionError={submissionError} onSelect={select} onSubmit={submit} />
 }
 
@@ -152,6 +178,7 @@ export function App() {
   if (path === '/today') return <TaskPage />
   if (path === '/bank') return <Shell section="bank"><BankView /></Shell>
   if (path === '/review') return <Shell section="review"><ReviewHistory /></Shell>
+  if (path === '/stats') return <Shell section="stats"><StatsView /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>
   if (path === '/learning') return <Shell section="learning"><LearningCenter /></Shell>
   const match = path.match(/^\/practice\/([^/]+)$/)

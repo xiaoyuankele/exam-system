@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>上传纸卷照片</title>
+<style>
+  body { margin: 0; background: #f8f7f1; color: #193a30; font: 17px/1.6 system-ui, sans-serif; }
+  main { max-width: 28rem; margin: 12vh auto; padding: 1.5rem; }
+  h1 { font-size: 1.6rem; }
+  input, button { font: inherit; width: 100%; box-sizing: border-box; }
+  input { padding: 1rem 0; }
+  button { background: #175943; color: white; border: 0; border-radius: .75rem; padding: .8rem; }
+  button:disabled { opacity: .55; }
+</style>
+<main>
+  <h1>上传纸卷照片</h1>
+  <label for="photo">选择一张 JPEG、PNG 或 WebP 照片，最大 15 MiB。</label>
+  <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+  <button id="send" disabled>发送到电脑</button>
+  <p id="result" role="status"></p>
+</main>
+<script>
+  const photo = document.getElementById('photo')
+  const send = document.getElementById('send')
+  const result = document.getElementById('result')
+  photo.onchange = () => {
+    send.disabled = !photo.files.length
+    result.textContent = ''
+  }
+  send.onclick = async () => {
+    const file = photo.files[0]
+    if (!file) return
+    if (file.size > 15 * 1024 * 1024) {
+      result.textContent = '照片超过 15 MiB，请选择较小的图片。'
+      return
+    }
+    send.disabled = photo.disabled = true
+    result.textContent = '正在上传…'
+    try {
+      const response = await fetch(location.pathname, {method: 'POST', body: file})
+      result.textContent = response.status === 404 ? '本次传图已结束，请重新扫码。' : await response.text()
+      if (response.ok) photo.value = ''
+    } catch {
+      result.textContent = '连接已中断，请在电脑上检查照片是否已收到，或重新扫码。'
+    } finally {
+      photo.disabled = false
+      send.disabled = !photo.files.length
+    }
+  }
+</script>
+</html>

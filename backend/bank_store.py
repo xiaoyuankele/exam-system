@@ -2,11 +2,13 @@
 
 import hashlib
 import json
+from datetime import timedelta
 from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
 from .bank_parser import IMAGE_MARKER
+from . import exam_store
 from .exam_store import StoreError, _transaction, question_with_image_urls
 
 
@@ -275,24 +277,36 @@ def classify(path, question_ids, module, category, topic):
         """, [(row["question_key"], *labels) for row in keys])
 
 
-def create_practice(path, question_ids):
+def create_practice(path, question_ids, kind=None, duration_minutes=None):
     if not question_ids or len(question_ids) != len(set(question_ids)):
         raise StoreError(422, "invalid_selection", "请选择至少一道题，每道题只能出现一次。")
     with _transaction(path, write=True) as connection:
         rows = connection.execute("""
-            SELECT paper FROM bank_current WHERE question_id IN (SELECT value FROM json_each(?))
+            SELECT question_id, paper FROM bank_current
+            WHERE question_id IN (SELECT value FROM json_each(?)) ORDER BY number, qid
         """, (_json(question_ids),)).fetchall()
         if len(rows) != len(question_ids):
             raise StoreError(422, "invalid_selection", "题目不在当前题库，请刷新后重新选择。")
         papers = {row["paper"] for row in rows}
-        title = papers.pop() if len(papers) == 1 else "题库练习"
-        return {"task_id": insert_practice(connection, question_ids, title)}
+        title = next(iter(papers)) if len(papers) == 1 else "题库练习"
+        # Legacy callers explicitly arrange their selections. A newly requested
+        # whole paper uses its published order, even if selection order differs.
+        if kind and len(papers) == 1:
+            total = connection.execute("SELECT count(*) FROM bank_current WHERE paper = ?", (title,)).fetchone()[0]
+            if total == len(rows):
+                question_ids = [row["question_id"] for row in rows]
+        return {"task_id": insert_practice(connection, question_ids, title, kind=kind or "practice",
+                                            duration_minutes=duration_minutes)}
 
 
-def insert_practice(connection, question_ids, title, points=None):
+def insert_practice(connection, question_ids, title, points=None, *, kind="practice", duration_minutes=None):
     """Pin the selected versions in the caller's transaction."""
     task_id = str(uuid4())
-    connection.execute("INSERT INTO tasks(id, title) VALUES (?, ?)", (task_id, title))
+    started = exam_store.utc_now()
+    deadline = started + timedelta(minutes=duration_minutes or 120) if kind == "mock" else None
+    connection.execute("""
+        INSERT INTO tasks(id, title, kind, started_at, deadline) VALUES (?, ?, ?, ?, ?)
+    """, (task_id, title, kind, started.isoformat(), deadline.isoformat() if deadline else None))
     connection.executemany("""
         INSERT INTO task_questions(task_id, question_id, position, points) VALUES (?, ?, ?, ?)
     """, ((task_id, qid, pos, points[qid] if points else 1) for pos, qid in enumerate(question_ids)))

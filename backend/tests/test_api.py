@@ -93,6 +93,10 @@ class AttemptApiTests(unittest.TestCase):
             "review_status": "not_started",
             "annotations": [],
             "decisions": [],
+            "kind": "practice",
+            "duration_seconds": None,
+            "study_time_recorded": False,
+            "study_time_overlap": False,
         })
         first, second = saved["results"]
         self.assertEqual(

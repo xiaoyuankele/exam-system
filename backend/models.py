@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
 def _unicode_text(value: str) -> str:
@@ -14,6 +14,7 @@ def _unicode_text(value: str) -> str:
 
 
 Text = Annotated[str, AfterValidator(_unicode_text)]
+TaskKind = Literal["practice", "mock", "paper"]
 
 
 class QuestionImage(BaseModel):
@@ -48,6 +49,24 @@ class Task(BaseModel):
     title: str
     questions: list[Question]
     attempt_id: str | None = None
+    kind: TaskKind = "practice"
+    started_at: AwareDatetime | None = None
+    deadline: AwareDatetime | None = None
+    server_now: AwareDatetime | None = None
+
+
+class OpenTask(BaseModel):
+    id: str
+    title: str
+    kind: TaskKind
+    started_at: AwareDatetime | None
+    deadline: AwareDatetime | None
+    total: int
+    answered: int
+
+
+class OpenTasks(BaseModel):
+    tasks: list[OpenTask]
 
 
 class LearningHint(BaseModel):
@@ -106,12 +125,23 @@ class BankQuestionList(BaseModel):
     questions: list[BankQuestion]
 
 
-class PracticeSelection(BaseModel):
+class QuestionSelection(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     question_ids: list[Text] = Field(min_length=1)
 
 
-class ClassificationInput(PracticeSelection):
+class PracticeSelection(QuestionSelection):
+    kind: TaskKind = "practice"
+    duration_minutes: int | None = Field(default=None, ge=1, le=300)
+
+    @model_validator(mode="after")
+    def validate_duration(self):
+        if self.kind != "mock" and self.duration_minutes is not None:
+            raise ValueError("仅限时模考可设置时长。")
+        return self
+
+
+class ClassificationInput(QuestionSelection):
     module: Text
     category: Text
     topic: Text
@@ -134,6 +164,9 @@ class PracticeResult(BaseModel):
 class Submission(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     answers: dict[str, str]
+    decision_versions: dict[Text, Annotated[int, Field(gt=0)]] = Field(
+        default_factory=dict, description="已读取的全部决策版本。空对象表示该任务还没有草稿。"
+    )
 
 
 class SubmissionResult(BaseModel):
@@ -232,6 +265,8 @@ class AttemptSummary(BaseModel):
     correct_count: int
     wrong_count: int
     unanswered_count: int
+    kind: TaskKind = "practice"
+    duration_seconds: int | None = None
 
 
 class AttemptList(BaseModel):
@@ -249,6 +284,10 @@ class Attempt(BaseModel):
     annotations: list[Annotation]
     decisions: list[Decision]
     results: list[QuestionResult]
+    kind: TaskKind = "practice"
+    duration_seconds: int | None = None
+    study_time_recorded: bool = False
+    study_time_overlap: bool = False
 
 
 class ErrorResponse(BaseModel):

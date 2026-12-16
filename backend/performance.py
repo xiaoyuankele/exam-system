@@ -5,7 +5,7 @@ from datetime import date
 
 from .bank_parser import IMAGE_MARKER
 from .bank_store import UNCLASSIFIED, _json, insert_practice
-from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction
+from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction, exam_transaction
 
 
 def _decision(row):
@@ -37,7 +37,7 @@ def _validate_options(options, body):
 
 def save_decision(path, task_id, question_id, body):
     expected = body.pop("version", None)
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         row = connection.execute("""
             SELECT a.id AS attempt_id, q.options_json, d.payload, d.version
             FROM tasks t LEFT JOIN attempts a ON a.task_id = t.id
@@ -121,9 +121,9 @@ def result_fields(fact):
 def report(path, start, end):
     if start and end and start > end:
         raise StoreError(422, "invalid_date_range", "开始日期应早于或等于结束日期。")
-    with _transaction(path) as connection:
+    with exam_transaction(path) as (connection, _):
         attempts = connection.execute("""
-            SELECT a.id, a.task_id, t.title, date(a.submitted_at, 'localtime') AS day,
+            SELECT a.id, a.task_id, t.title, t.kind, date(a.submitted_at, 'localtime') AS day,
                    a.grading_snapshot_json, a.answers_json
             FROM attempts a JOIN tasks t ON t.id = a.task_id
             WHERE date(a.submitted_at, 'localtime') BETWEEN ? AND ?
@@ -152,7 +152,7 @@ def report(path, start, end):
                 **result_fields(fact), "outcome": outcome, "points": question["points"],
                 "earned": question["points"] if outcome == "correct" else 0,
                 "seconds": decision["seconds"] if decision else None, "changed": len(choices) > 1,
-                "kind": "practice",
+                "kind": attempt["kind"],
             })
     return {"today": date.today(), "rows": rows}
 

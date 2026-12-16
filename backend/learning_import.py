@@ -9,7 +9,7 @@ from datetime import date
 from uuid import uuid4
 
 from .bank_store import _fingerprint, _json
-from .exam_store import StoreError, _transaction
+from .exam_store import StoreError, _transaction, exam_transaction
 
 
 ARCHIVE_NAME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]{16}\.json")
@@ -232,7 +232,7 @@ def _mark_exposed_practices(connection, changes):
 
 
 def commit(path, import_id):
-    with _transaction(path, write=True) as connection:
+    with exam_transaction(path) as (connection, _):
         saved = connection.execute("SELECT * FROM learning_imports WHERE id = ?", (import_id,)).fetchone()
         if saved is None:
             raise StoreError(404, "import_not_found", "找不到这次学习归档预览。")

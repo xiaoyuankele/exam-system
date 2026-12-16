@@ -1,5 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test'
-import type { QuestionResult } from '../src/api'
+import type { Decision, QuestionResult } from '../src/api'
 
 const imagePath = '/api/questions/q1/images/diagram'
 const task = {
@@ -31,6 +31,7 @@ export async function mockApi(page: Page) {
     detailRequests: 0,
     todayRequests: 0,
     savedAnswers: null as Answers | null,
+    decisions: new Map<string, Decision>(),
     results: undefined as QuestionResult[] | undefined,
     submissions: [] as { answers: Answers }[],
     onSubmit: undefined as ((route: Route, answers: Answers) => Promise<void>) | undefined,
@@ -43,6 +44,20 @@ export async function mockApi(page: Page) {
     const request = route.request()
     const path = new URL(request.url()).pathname
     const key = request.method() + ' ' + path
+    const decisionPath = path.match(/^\/api\/tasks\/([^/]+)\/decisions(?:\/([^/]+))?$/)
+    if (decisionPath) {
+      const [, taskId, id] = decisionPath
+      if (request.method() === 'GET' && !id) {
+        const decisions = Array.from(state.decisions).filter(([key]) => key.startsWith(taskId + '/')).map(([, value]) => value)
+        return route.fulfill({ json: { decisions } })
+      }
+      if (request.method() === 'PUT' && id) {
+        const body = request.postDataJSON()
+        const decision = { ...body, question_id: decodeURIComponent(id), version: body.version + 1 }
+        state.decisions.set(taskId + '/' + id, decision)
+        return route.fulfill({ json: decision })
+      }
+    }
     switch (key) {
       case 'GET /api/learning':
         return route.fulfill({ json: { today: '2026-12-16', concepts: [] } })
@@ -67,7 +82,10 @@ export async function mockApi(page: Page) {
         })
       case 'PUT /api/tasks/practice/submission': {
         const payload = request.postDataJSON()
-        state.submissions.push(payload)
+        const decision_versions = Object.fromEntries(Array.from(state.decisions)
+          .filter(([key]) => key.startsWith('practice/')).map(([, row]) => [row.question_id, row.version]))
+        expect(payload).toEqual({ answers: payload.answers, decision_versions })
+        state.submissions.push({ answers: payload.answers })
         if (state.onSubmit) return state.onSubmit(route, payload.answers)
         state.savedAnswers = payload.answers
         return route.fulfill({ json: { attempt_id: 'result' } })
@@ -80,6 +98,7 @@ export async function mockApi(page: Page) {
         }
         return route.fulfill({ json: {
           id: 'result', task_id: task.id, answers: state.savedAnswers,
+          decisions: Array.from(state.decisions.values()),
           score: 3, max_score: 7, annotations: [], results: state.results, review: null, review_status: 'not_started',
         } })
       default:

@@ -3,6 +3,8 @@ import type { Answers, Attempt, Task } from './api'
 import { MaterialBlock, optionLabels } from './QuestionContent'
 import { AnnotationField, type AnnotationControls } from './AnnotationField'
 import { AnswerComparison, outcomeText } from './AnswerComparison'
+import { DecisionPanel, OptionMarks } from './DecisionPanel'
+import type { DecisionSession } from './decisions'
 import { ArrowLeft, ArrowRight, BookOpenText, Grid2X2, Maximize2, Minimize2, Type } from 'lucide-react'
 
 type PracticeProps = {
@@ -13,6 +15,7 @@ type PracticeProps = {
   submissionError: string | null
   notice?: string
   annotationControls?: AnnotationControls
+  decisions?: DecisionSession
   onSelect: (questionId: string, optionId: string) => void
   onSubmit: () => void
 }
@@ -46,10 +49,13 @@ function Arrow({ back = false }: { back?: boolean }) {
   return back ? <ArrowLeft size={16} aria-hidden /> : <ArrowRight size={16} aria-hidden />
 }
 
-export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, onSelect, onSubmit }: PracticeProps) {
+export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, decisions, onSelect, onSubmit }: PracticeProps) {
   const pageKey = 'exam.question:' + task.id
   const [page, setPage] = useState(() => {
-    if (attempt) return 0
+    if (attempt) {
+      const requested = new URLSearchParams(location.search).get('question')
+      return Math.max(0, task.questions.findIndex(question => question.id === requested))
+    }
     try {
       const saved = sessionStorage.getItem(pageKey)
       return Math.max(0, task.questions.findIndex(question => question.id === saved))
@@ -77,11 +83,39 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   const answered = task.questions.filter(q => Object.hasOwn(answers, q.id)).length
   const unanswered = total - answered
   const finished = attempt !== null
-  const readOnly = busy || finished
+  const issue = decisions?.error
+  const decision = question && (decisions?.get(question.id) ?? attempt?.decisions?.find(item => item.question_id === question.id))
+  const readOnly = busy || finished || Boolean(issue?.stale && issue.id === question?.id)
   const notes = attempt?.annotations ?? annotationControls?.items ?? []
   const editingQuestion = annotationControls?.editor?.question_id
   const notesReady = !annotationControls || annotationControls.ready
-  const canSubmit = !busy && notesReady && !annotationControls?.busy && !annotationControls?.error
+  const canSubmit = !busy && !issue && notesReady && !annotationControls?.busy && !annotationControls?.error
+
+  useEffect(() => {
+    if (decisions && question) return decisions.visit(question.id)
+  }, [decisions, question])
+
+  useEffect(() => {
+    if (!finished || !question) return
+    const url = new URL(location.href)
+    if (!url.searchParams.has('question')) return
+    url.searchParams.set('question', question.id)
+    history.replaceState(null, '', url)
+  }, [finished, question])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || busy || document.querySelector('dialog[open]')) return
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .annotation-editor')) return
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+      if (!step || position + step < 0 || position + step >= visible.length) return
+      event.preventDefault()
+      void goToPage(position + step)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   useEffect(() => {
     if (editingQuestion) {
@@ -121,6 +155,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
       return
     }
     if (annotationControls?.editor && !await annotationControls.flush()) return
+    if (decisions && !await decisions.leave()) return
     focusQuestion.current = true
     setPage(next)
   }
@@ -161,6 +196,13 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
               ? <span className={'question-state outcome-' + result.outcome}>{outcomeText[result.outcome]}</span>
               : <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>}
           </div>
+          {issue && decisions && <div role="alert" className="decision-error">
+            <p>第 {task.questions.findIndex(q => q.id === issue.id) + 1} 题 · {issue.message}</p>
+            {issue.stale && <p>载入后将采用最新作答，请先复制需要保留的本地文字。{decisions.get(issue.id).note}</p>}
+            <button type="button" className="secondary" disabled={decisions.saving} onClick={() =>
+              issue.stale ? decisions.reload(issue.id) : decisions.flush(issue.id)}>
+              {issue.stale ? '载入最新记录' : '重试保存思路'}</button>
+          </div>}
           {!finished && <p className="annotation-hint">单击选项作答，拖选题干或选项文字可标记、写括注。</p>}
           {questionNotes.length > 0 && <p className="annotation-count" role="status">本题已保存 {questionNotes.length} 处标注</p>}
           {annotationControls?.loading && <p className="annotation-count" role="status">正在读取标注…</p>}
@@ -180,6 +222,8 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
               const letter = labels.get(option.id)
               return (
                 <div key={option.id} className={'option' + (checked ? ' selected' : '') + (checked && result?.outcome === 'wrong' ? ' selected-wrong' : '')}
+                  data-excluded={decision?.excluded.includes(option.id) || undefined}
+                  data-uncertain={decision?.uncertain.includes(option.id) || undefined}
                   onClick={event => {
                     if (readOnly || !(event.target instanceof Element)) return
                     if (event.target.closest('button, label, input, textarea, .annotation-editor, [data-annotation-mark], [data-annotation-note]')) return
@@ -198,10 +242,13 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
                       controls={annotationControls} disabled={readOnly} />
                   </div>
                   {checked && result?.outcome !== 'wrong' && <span className="tick" aria-hidden="true" />}
+                  {decisions && decision && <OptionMarks session={decisions} decision={decision}
+                    id={option.id} label={letter ?? option.id} disabled={readOnly} />}
                 </div>
               )
             })}
           </fieldset>
+          <DecisionPanel key={question.id} session={decisions} decision={decision} result={result} labels={labels} disabled={readOnly} />
           {result && <AnswerComparison labels={labels} selected={selected} result={result} />}
           <nav className="pager" aria-label="翻题">
             <button className="secondary" disabled={busy || position === 0} onClick={() => void goToPage(position - 1)}><Arrow back />上一题</button>
@@ -215,7 +262,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
         <aside id="answer-card" className="panel answer-card" aria-labelledby="card-heading">
           {attempt && (
             <section className="score-block" aria-labelledby="score-heading">
-              <h2 id="score-heading">本次成绩</h2>
+              <h2 id="score-heading">本次成绩</h2><small>练习分</small>
               <p className="score"><strong>{attempt.score}</strong><span> / {attempt.max_score} 分</span></p>
               {resultById.size > 0 && <p className="review-counts">
                 <span>答对 {counts.correct}</span><span>答错 {counts.wrong}</span><span>未答 {counts.unanswered}</span>
