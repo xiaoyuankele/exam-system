@@ -1,18 +1,48 @@
-# 个人考公软件
+# 备考手记 · exam-system
 
-面向个人使用的考公备考系统，围绕计划、作答、AI 复盘和复测开发。
+给自己使用的国考和选调备考软件。课上记下卡点，课后用自己的话解释，再用一道没见过的题检验。学习进度、原题、思考过程和后续复测都留在本机。核心流程无需付费模型 API。
 
 ## 本地体验
 
-在两个终端按[后端说明](backend/README.md)和[前端说明](frontend/README.md)依次启动服务。打开[今日任务](http://127.0.0.1:5173/)即可练习两道原创题。也可以在[题库](http://127.0.0.1:5173/bank)导入仓库自带的[原创图文题包](frontend/tests/data/original-exercise.zip)，确认入库、选题并开始练习。
+电脑首次准备时，使用 Python 3.12 和 Node.js 22.12 或更高版本。在仓库根目录运行以下命令。
 
-拖选题干或选项里的文字可以写下判断理由。交卷后对照自己的括注、参考答案和题源解析，按答错或未答筛选。从[复盘](http://127.0.0.1:5173/review)重新打开历次交卷记录。
+```sh
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
 
-打开[备考时间](http://127.0.0.1:5173/time)设置本周目标。选好学习活动后开始计时，切到题库、今日任务或复盘页时可以继续计时。返回备考时间结束计时后，时长计入开始日所在周。纸卷或听课时间也可以直接补记并更正。
+日常只需启动一次本机服务，再打开[今日任务](http://127.0.0.1:5173/)。即使今天没有安排也能开始学习。按 Ctrl+C 停止服务。
+
+```sh
+backend/.venv/bin/python -m backend.study
+```
+
+前端变更后重新构建。开发时也可用两个终端按[后端说明](backend/README.md)和[前端说明](frontend/README.md)分别启动服务。开发模式自带的演示题在[今日练习](http://127.0.0.1:5173/today)，日常启动默认不新增演示任务。
+
+## 今天先做什么
+
+| 你现在想做的事 | 从这里开始 |
+| --- | --- |
+| 给今天留 25 分钟 | 在[备考计划](http://127.0.0.1:5173/plan)先建一项任务，写下完成标准。有长期安排时再关联阶段和周重点。点任务旁的播放按钮开始计时，在[备考时间](http://127.0.0.1:5173/time)核对本周投入、补记线下学习。 |
+| 正在听课 | 在[课程与讲义](http://127.0.0.1:5173/materials)导入自己的 PDF、文稿、视频或录音。翻到关键一页或暂停到关键一句，点「课段速记」。重开后可从概念回到原件。 |
+| 想检验原理 | 打开[知识地图](http://127.0.0.1:5173/knowledge)，搜索「增长率的比较基准」。先写答案，展开参考后自评。用同考点的新题再做一次，区分借助提示、猜答、重做和独立首答。 |
+| 要做一次练习 | 在[题库](http://127.0.0.1:5173/bank)按考点选题，或按原卷顺序开始整卷。拖选文字写括注，给选项做排除或待定标记。限时模考以服务器已保存的答案收卷，独立确认后才记入备考时间。 |
+| 已经手写在纸上 | 选题后用「纸卷」快速填涂，拍照上传、框选笔迹并关联题号。手动打开短时传图才会启动手机上传入口。请在可信网络使用，结束后关闭。识别候选由本人逐项确认。 |
+| 想决定明天补哪一项 | 从[学习统计](http://127.0.0.1:5173/stats)逐层查看模块、分类、考点和题量，回到[复盘](http://127.0.0.1:5173/review)查看原选择、括注和解析。对照当时的判断写下订正，采纳需要的复习安排。 |
+
+知识地图以[参考目录](content/outline.json)为分母，包含 7 个模块、23 个分类和 120 道[原创自检题](content/recall.json)。自检用于安排复习，不计入独立新题的正确率。题库的练习分按题源答案和项目计分规则计算，不代表官方成绩。
+
+### 从一道新题开始
+
+还没有题库时，可以预览并导入[资料分析基础专项](content/analysis-starter.md)。24 题共用 6 份原创材料，覆盖 8 个考点。每个考点有 3 个不同情境，适合分几次练习。题目文件包含答案，想保留陌生题就从软件里的题库入口开始。带图题可使用[原创图文题包](frontend/tests/data/original-exercise.zip)。
+
+将自己整理的题目保存为 UTF-8 Markdown 文件，同一卷的题目使用稳定且唯一的 qid。带图时用相对路径引用图片，和 Markdown 一起打包为 ZIP。题库先预览再确认。修订题目时保留卷名和 qid，历史作答仍使用当时版本。第三方真题和讲义请在本机自行导入，仓库只附原创样例。
 
 ## 把一次学习留到明天
 
-1. 在项目内的考公学习对话里说「整理本次考公学习，生成学习中心归档」。[学习归档技能](skills/exam-learning-archive/SKILL.md)生成可导入的 JSON 和可读的 Markdown。个人文件存放在本机 `.local-data/learning/`，软件运行无需高级模型 API。
+1. 在项目内的考公学习对话里说「整理本次考公学习，生成学习中心归档」。[学习归档技能](skills/exam-learning-archive/SKILL.md)生成可导入的 JSON 和可读的 Markdown。也可指定多份学习材料，按学习日汇总。个人文件存放在本机 `.local-data/learning/`。
 2. 打开[学习中心](http://127.0.0.1:5173/learning)，点「导入归档 → 读取本地归档」，选中一份记录。核对日期、来源和修订提醒后确认。也可以选择 JSON 文件、粘贴内容，或在听课时直接速记。
 3. 从概念回看疑问和讲解，写下自己的复述，关联题库里的练习。交卷后回到概念确认作答方式，下一次从今日任务接续。学习时长按实际计时和补记统计。
 
@@ -20,6 +50,68 @@
 
 ```sh
 backend/.venv/bin/python skills/exam-learning-archive/scripts/archive.py skills/exam-learning-archive/assets/example.json
+```
+
+## 按需启用本机模型
+
+两项功能独立可选。即使不安装，也可以导入字幕、对照题源、汇总作答证据、补充自己的判断并安排复测。
+
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 与[多语种 small 模型](https://huggingface.co/Systran/faster-whisper-small)在本机转写音视频。资料分析课会提示常见术语。机器转写仍可能误听，尤其是数字、同音词和多人讲话，保存校正前请对照原声。
+- 在 Apple 芯片的 Mac 上，[MLX LM](https://github.com/ml-explore/mlx-lm) 与 [Qwen3 1.7B 量化模型](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit)为每次复盘中最多三道代表题挑选追问。输入来自本题文字、题源解释与本人记录，不包含答卷原图。模型不能改分或替你认定错因。深入讨论可将导出的 Markdown 带回自己的学习对话。
+
+<details>
+<summary>在新电脑上准备独立运行环境</summary>
+
+以下在仓库根目录执行。首次下载依赖和模型需要联网，后续推理使用本地文件。两个模型权重合计约 1.45 GB，存放在被 Git 忽略的个人目录中。按需要使用相应几行。主服务的媒体校验和转写器需要不同版本的 PyAV，请分别安装。
+
+```sh
+backend/.venv/bin/python -m venv .local-data/ai-runtime
+
+# 中文转写
+.local-data/ai-runtime/bin/python -m pip install faster-whisper==1.2.1 av==16.1.0
+.local-data/ai-runtime/bin/hf download Systran/faster-whisper-small \
+  config.json model.bin tokenizer.json vocabulary.txt \
+  --revision 536b0662742c02347bc0e980a01041f333bce120 \
+  --local-dir .local-data/models/whisper-small
+
+# 本机追问，Apple 芯片
+.local-data/ai-runtime/bin/python -m pip install mlx-lm==0.32.2
+.local-data/ai-runtime/bin/hf download mlx-community/Qwen3-1.7B-4bit \
+  config.json model.safetensors model.safetensors.index.json tokenizer_config.json \
+  tokenizer.json vocab.json merges.txt added_tokens.json special_tokens_map.json \
+  --revision 3b1b1768f8f8cf8351c712464f906e86c2b8269e \
+  --local-dir .local-data/models/qwen3-1.7b
+```
+
+其他安装位置可用 `EXAM_AI_PYTHON`、`EXAM_WHISPER_MODEL` 和 `EXAM_REVIEW_MODEL` 分别指定。请使用可信的本地模型文件。模型、课程、个人笔记和第三方真题无需提交。
+
+</details>
+
+## 个人数据和备份
+
+题库、图片、纸卷、作答、计划和学习记录保存在 `backend/data/exam.sqlite3`，课程原件在旁边的 `exam.sqlite3.materials/`。请定期备份。本地模型可重新下载，原始题包和用户自己另行保存的文件请单独留存。上述个人目录都不进入 Git。
+
+在仓库根目录运行下列命令。第一次生成备份并输出新目录，第二条中的路径替换为上一步的结果。备份默认放在 `.local-data/backups/`。本机副本和原库共用磁盘，需要防范磁盘损坏时请另存到可信介质。
+
+```sh
+backend/.venv/bin/python scripts/study_backup.py
+backend/.venv/bin/python scripts/study_backup.py --verify .local-data/backups/你的备份目录
+```
+
+恢复演练时先复制已校验的备份到新目录。将 `EXAM_DB_PATH` 指向副本里的 `exam.sqlite3`，保留旁边的 `exam.sqlite3.materials/`。如有学习归档，可将 `EXAM_LEARNING_INBOX` 指向副本中的 `learning/inbox/`。启动独立服务核对原题、课程文件和笔记。不要直接在唯一备份上运行升级。
+
+## 验证一次真实学习流程
+
+在仓库根目录执行。浏览器测试使用已安装的 Chrome。已安装 Playwright Chromium 时也可将 `PW_CHANNEL` 设为 `chromium`。综合检查从新的临时库启动单端口服务，验证课程速记、考点自检、计划和新题练习，不向个人库写入测试记录。
+
+```sh
+backend/.venv/bin/python -m pip install -r backend/requirements-test.txt
+backend/.venv/bin/python -m unittest discover -s backend/tests
+backend/.venv/bin/python -m unittest discover -s scripts
+npm --prefix frontend run generate:api -- --check
+npm --prefix frontend run build
+PW_CHANNEL=chrome npm --prefix frontend run test:e2e
+backend/.venv/bin/python scripts/verify_workspace.py
 ```
 
 ## 项目技能架构

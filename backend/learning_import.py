@@ -197,6 +197,7 @@ def _inspect(connection, archive):
             target = previous[entry_id]["concept_id"]
         if target in labels:
             item["matched_concept"] = labels[target]
+            item["matched_concept_id"] = target
             base[entry_id].update(concept_id=target, concept=labels[target])
         if item["issues"]:
             base[entry_id]["warnings"] = item["issues"].copy()
@@ -248,7 +249,15 @@ def commit(path, import_id):
         if saved is None:
             raise StoreError(404, "import_not_found", "找不到这次学习归档预览。")
         if saved["result_json"]:
-            return json.loads(saved["result_json"])
+            result = json.loads(saved["result_json"])
+            if "concept_ids" not in result:
+                # Earlier confirmations stored counts only. Recover links without replaying revisions.
+                archive = json.loads(saved["archive_json"])
+                result["concept_ids"] = dict(connection.execute("""
+                    SELECT entry_id, concept_id FROM learning_current
+                    WHERE day = ? AND source_id = ? AND entry_id IN (SELECT value FROM json_each(?))
+                """, (archive["day"], archive["source_id"], _json([e["id"] for e in archive["entries"]]))))
+            return result
         if json.loads(saved["issues_json"]):
             raise StoreError(422, "import_issues", "请修正归档中的冲突后重新预览。")
         archive = json.loads(saved["archive_json"])
@@ -257,7 +266,8 @@ def commit(path, import_id):
         if issues or any(base[e["id"]] != previous[e["id"]] for e, _, _ in changes):
             raise StoreError(409, "stale_preview", "预览后学习记录或概念已有变化，请重新预览。")
 
-        result = {"added": 0, "skipped": len(items) - len(changes), "revised": 0}
+        concept_ids = {item["id"]: matches.get(item["id"]) or item["matched_concept_id"] for item in items}
+        result = {"added": 0, "skipped": len(items) - len(changes), "revised": 0, "concept_ids": concept_ids}
         for entry, fingerprint, prior in changes:
             concept_id = matches[entry["id"]]
             connection.execute("""

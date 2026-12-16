@@ -12,7 +12,10 @@ from html.parser import HTMLParser
 from io import BytesIO
 from urllib.parse import unquote
 
+from PIL import Image
+
 from .exam_store import StoreError
+from . import objective
 
 
 MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
@@ -24,10 +27,13 @@ MAX_FIGURES = 4096
 MAX_PREVIEW_BYTES = 8 * 1024 * 1024
 
 SECTION = re.compile(r"^(?:##[ \t]+材料[ \t]*(?P<material>\d+)|#{2,3}[ \t]+第\s*(?P<number>\d+)\s*题(?P<label>[^\n]*))[ \t]*$", re.M)
+TYPE_LINE = re.compile(r"^\*\*题型\*\*[ \t]*[：:][ \t]*([^\n]*)$", re.M)
 OPTION = re.compile(r"^[-*][ \t]+\*\*([A-Z])\*\*[.．、][ \t]*(.*)$", re.M)
-ANSWER = re.compile(r"^\*\*答案\*\*[ \t]*[：:][ \t]*(.*)$", re.M)
+ANSWER = re.compile(r"^[ \t]*\*\*答案\*\*[ \t]*[：:][ \t]*(.*)$", re.M)
+ANSWER_MARK = re.compile(r"✅[\ufe0e\ufe0f]?")
 EXPLANATION = re.compile(r"^\*\*(?:官方)?解析\*\*[ \t]*[：:]?[ \t]*", re.M)
-MARKDOWN_IMAGE = re.compile(r"!\[([^\]\n]*)\]\(([^()\n]+)\)")
+MARKDOWN_IMAGE = re.compile(r"!\[([^\]\n]*)\](?:\(([^()\n]+)\)|\[([^\]\n]*)\])")
+IMAGE_DEFINITION = re.compile(r'^[ \t]{0,3}\[([^\]\n]+)\]:[ \t]*(<[^>\n]+>|\S+)(?:[ \t]+[^\n]*)?$', re.M)
 IMAGE_MARKER = re.compile(r"\[\[image:\d+\]\]")
 
 
@@ -60,15 +66,18 @@ def _files(archive):
 
 
 def _media_type(data):
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+    formats = ("PNG", "JPEG", "GIF", "WEBP")
+    try:
+        with Image.open(BytesIO(data), formats=formats) as image:
+            media = Image.MIME[image.format]
+            if image.width * image.height > 50_000_000:
+                return None
+            image.verify()
+        with Image.open(BytesIO(data), formats=formats) as image:
+            image.load()
+        return media
+    except (Image.DecompressionBombError, OSError, ValueError, SyntaxError, OverflowError):
+        return None
 
 
 class _Figures:
@@ -79,6 +88,7 @@ class _Figures:
         self.assets = {}
         self.identifiers = {}
         self.issues = []
+        self.references = {}
         self.figure_count = 0
 
     def read(self, ref, alt):
@@ -97,7 +107,7 @@ class _Figures:
             data = self.archive.read(self.files[name])
             media = _media_type(data)
             if not media:
-                self.issues.append(f"图片格式不支持：{ref[:200]}")
+                self.issues.append(f"图片损坏、格式不支持或像素过多：{ref[:200]}")
                 self.identifiers[name] = None
             else:
                 identifier = hashlib.sha256(data).hexdigest()
@@ -148,7 +158,14 @@ class _PlainText(HTMLParser):
         pos = 0
         for match in MARKDOWN_IMAGE.finditer(data):
             self.fragments.append(data[pos:match.start()])
-            self.append_image(match[2].strip("<>"), match[1])
+            if match[2] is not None:
+                self.append_image(match[2].strip("<>"), match[1])
+            else:
+                key = (match[3] or match[1]).strip().casefold()
+                if key not in self.figures.references:
+                    self.figures.issues.append(f"缺少配图引用定义：{key[:200]}")
+                else:
+                    self.append_image(self.figures.references[key], match[1])
             pos = match.end()
         self.fragments.append(data[pos:])
 
@@ -161,6 +178,8 @@ def _content(raw, figures, fallback, *, keep_markers=False):
     except (ValueError, AssertionError) as exc:
         raise invalid("Markdown 内的 HTML 标记无效。") from exc
     text = "\n".join(line.strip() for line in "".join(parser.fragments).splitlines() if line.strip())
+    if re.search(r"!\[[^\]\n]*\](?:\(|\[)", text):
+        figures.issues.append("无法解析配图，请核对 Markdown 图片引用与相对路径。")
     if parser.images and not keep_markers and not IMAGE_MARKER.sub("", text).strip():
         text = ""
     return text, parser.images
@@ -168,6 +187,16 @@ def _content(raw, figures, fallback, *, keep_markers=False):
 
 def _question(block, qid, number, figures):
     prefix = f"第 {number} 题"
+    kind = "single"
+    type_line = TYPE_LINE.match(block)
+    if type_line:
+        label = type_line[1].strip()
+        if label not in objective.TYPES:
+            figures.issues.append(f"{prefix}的题型「{label[:40]}」无效。")
+        kind = objective.TYPES.get(label, "single")
+        block = block[type_line.end():].strip()
+    if re.search(r"^\*\*题型\*\*", block, re.M):
+        figures.issues.append(prefix + "的题型格式或位置无效，请在题号后的独立行声明一次。")
     explanation_heading = EXPLANATION.search(block)
     body = block[:explanation_heading.start()] if explanation_heading else block
     explanation, explanation_images = _content(
@@ -175,34 +204,58 @@ def _question(block, qid, number, figures):
         prefix + "解析图", keep_markers=True,
     )
     answer_line = ANSWER.search(body)
+    if answer_line and ANSWER.search(body, answer_line.end()):
+        figures.issues.append(prefix + "重复声明了参考答案，请只保留一行。")
     answer = answer_line[1].strip() if answer_line else ""
     body = body[:answer_line.start()] if answer_line else body
     rows = list(OPTION.finditer(body))
+    if len(rows) != len(re.findall(r"^[-*][ \t]+\*\*[^*\n]+\*\*[.．、]", body, re.M)):
+        figures.issues.append(prefix + "的选项编号必须为单个大写字母。")
     stem, images = _content(body[:rows[0].start()] if rows else body, figures, prefix + "题图")
     options = []
     marks = []
     for i, row in enumerate(rows):
         key = row[1]
         raw = body[row.start(2):rows[i + 1].start() if i + 1 < len(rows) else len(body)].strip()
-        if raw.endswith("✅"):
+        fallback = prefix + f"选项 {key} 配图"
+        text, option_images = _content(raw, figures, fallback)
+        # Recognize source marks only after HTML and character references have been decoded.
+        if ANSWER_MARK.search(text) or any(ANSWER_MARK.search(img["alt"]) for img in option_images):
             marks.append(key)
-            raw = raw[:-1]
-        text, option_images = _content(raw, figures, prefix + f"选项 {key} 配图")
+            text = ANSWER_MARK.sub("", text).strip()
+            if option_images and not IMAGE_MARKER.sub("", text).strip():
+                text = ""
+            for img in option_images:
+                img["alt"] = ANSWER_MARK.sub("", img["alt"]).strip() or fallback
         option = {"id": key, "text": text}
         if option_images:
             option["images"] = option_images
         if not text and not option_images:
             figures.issues.append(prefix + f"选项 {key} 缺少内容。")
         options.append(option)
+    if kind == "judgment":
+        expected = [{"id": "A", "text": "正确"}, {"id": "B", "text": "错误"}]
+        if not options:
+            options = expected
+        elif options != expected:
+            figures.issues.append(prefix + "的判断选项应为 A 正确、B 错误。")
     keys = [option["id"] for option in options]
     if not stem and not images:
         figures.issues.append(prefix + "缺少题干。")
     if len(keys) < 2 or len(set(keys)) != len(keys):
         figures.issues.append(prefix + "选项缺失或编号重复。")
-    if answer not in keys or (marks and marks != [answer]):
-        figures.issues.append(prefix + "正确答案缺失、无效或与选项勾选不一致。")
-    return {"qid": qid, "number": number, "stem": stem, "images": images, "options": options,
-            "answer": answer, "explanation": explanation, "explanation_images": explanation_images}
+    try:
+        answer = objective.reference(kind, answer, set(keys))
+        if marks and "".join(sorted(marks)) != answer:
+            figures.issues.append(prefix + "参考答案与选项勾选不一致。")
+    except ValueError as exc:
+        figures.issues.append(f"{prefix}参考答案无效，{exc}。")
+    question = {"qid": qid, "number": number, "stem": stem, "images": images, "options": options,
+                "answer": answer, "explanation": explanation, "explanation_images": explanation_images}
+    # Omission and explicit single choice hash exactly like pre-J1 question packages.
+    if kind != "single":
+        question["question_type"] = kind
+    return question
 
 
 def _parse_document(source, figures):
@@ -238,10 +291,12 @@ def _parse_document(source, figures):
         if len(section["number"]) > 9:
             raise invalid("题目编号超过 9 位。")
         number = int(section["number"])
-        match = re.search(r"\bqid\s+([\w-]+)", section["label"], re.I)
-        qid = match[1] if match else ""
+        match = re.search(r"\bqid\s+(.*?)(?=·|</sub\s*>|$)", section["label"], re.I)
+        qid = match[1].strip() if match else ""
         if not qid:
             figures.issues.append(f"第 {number} 题缺少 qid。")
+        elif not re.fullmatch(r"[\w-]+(?:\.[\w-]+)*", qid):
+            figures.issues.append(f"第 {number} 题 qid 格式无效，请检查完整编号。")
         question = _question(block, qid, number, figures)
         tag = re.search(r"·\s*([^<·]+)", section["label"])
         question["source_tag"] = tag[1].strip() if tag else ""
@@ -271,9 +326,19 @@ def _read_document(raw, figures):
         raise invalid("Markdown 文件须使用 UTF-8 编码。") from exc
     if "\x00" in source:
         raise invalid("请使用 UTF-8 Markdown 文本。")
+    referenced = {(m[3] or m[1]).strip().casefold() for m in MARKDOWN_IMAGE.finditer(source) if m[3] is not None}
+    if referenced:
+        def collect(match):
+            key = match[1].strip().casefold()
+            if key not in referenced:
+                return match[0]
+            if key in figures.references:
+                figures.issues.append(f"配图引用定义重复：{key[:200]}")
+            figures.references[key] = match[2].strip("<>")
+            return ""
+
+        source = IMAGE_DEFINITION.sub(collect, source)
     paper, questions = _parse_document(source, figures)
-    if figures.archive is None and not figures.figure_count and re.search(r"!\[[^\]\n]*\][(\[]", source):
-        figures.issues.append("发现未能读取的 Markdown 配图，请将试卷与图片按相对目录打包为 ZIP。")
     return paper, questions, list(dict.fromkeys(figures.issues)), figures.assets
 
 

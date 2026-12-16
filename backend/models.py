@@ -15,6 +15,7 @@ def _unicode_text(value: str) -> str:
 
 Text = Annotated[str, AfterValidator(_unicode_text)]
 TaskKind = Literal["practice", "mock", "paper"]
+QuestionType = Literal["single", "multiple", "variable", "judgment"]
 
 
 class QuestionImage(BaseModel):
@@ -37,6 +38,7 @@ class Material(BaseModel):
 
 class Question(BaseModel):
     id: str
+    question_type: QuestionType = "single"
     stem: str
     options: list[Option]
     images: list[QuestionImage]
@@ -86,6 +88,7 @@ class TaskResponse(BaseModel):
 
 class PreviewQuestion(BaseModel):
     qid: str
+    question_type: QuestionType = "single"
     number: int
     stem: str
     module: str = "未分类"
@@ -115,6 +118,7 @@ class ImportResult(BaseModel):
 
 class BankQuestion(BaseModel):
     id: str
+    question_type: QuestionType = "single"
     qid: str
     number: int
     paper: str
@@ -223,6 +227,7 @@ class DecisionList(BaseModel):
 
 
 class ClassifiedResult(BaseModel):
+    question_type: QuestionType = "single"
     module: str
     category: str
     topic: str
@@ -287,6 +292,8 @@ class ReviewItem(BaseModel):
     reflection: str
     version: int
     plan_item_id: str | None
+    plan_day: date | None
+    plan_status: Literal["todo", "done", "cancelled"] | None
     concept_id: str | None
 
 

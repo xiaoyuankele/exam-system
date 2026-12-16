@@ -94,27 +94,29 @@ export function useQuickLink({ material, bookmarks }: MaterialDetail, addMark: (
     setPending(undefined)
   }
 
-  async function attach(source: PendingLink) {
+  async function attach(source: PendingLink, linked?: { concept_id: string, note: string }) {
     setSavedConcept('')
     setLinking(true)
     remember(key, source)
     setPending(source)
     try {
-      const { concepts } = await getLearning()
-      for (const topic of concepts) {
-        const entry = topic.records.find(record => record.id === source.id && record.day === source.day
-          && record.source_id === 'material-' + material.id)
-        if (!entry) continue
-        const mark = {
-          id: source.id, position: source.position, concept_id: topic.id,
-          note: entry.unresolved || entry.self_explanation || entry.question || entry.concept,
+      if (!linked) {
+        const { concepts } = await getLearning()
+        for (const topic of concepts) {
+          const entry = topic.records.find(record => record.id === source.id && record.day === source.day
+            && record.source_id === 'material-' + material.id)
+          if (entry) {
+            linked = { concept_id: topic.id, note: entry.unresolved || entry.self_explanation || entry.question || entry.concept }
+            break
+          }
         }
-        await saveBookmark(material.id, mark)
-        addMark(mark)
-        setSavedConcept(topic.id)
-        clear()
-        return
       }
+      if (!linked) return
+      const mark = { id: source.id, position: source.position, ...linked }
+      await saveBookmark(material.id, mark)
+      addMark(mark)
+      setSavedConcept(linked.concept_id)
+      clear()
     } catch {
       // The learning record has already been committed. Retry the link only.
     } finally {

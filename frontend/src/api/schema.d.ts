@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule */
+        post: operations["scheduleKnowledgeReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/learning/imports/preview": {
         parameters: {
             query?: never;
@@ -1182,6 +1199,12 @@ export interface components {
         BankQuestion: {
             /** Id */
             id: string;
+            /**
+             * Question Type
+             * @default single
+             * @enum {string}
+             */
+            question_type: "single" | "multiple" | "variable" | "judgment";
             /** Qid */
             qid: string;
             /** Number */
@@ -1369,6 +1392,23 @@ export interface components {
             /** Concept Id */
             concept_id: string;
         };
+        /** KnowledgeScheduleInput */
+        KnowledgeScheduleInput: {
+            /** Module */
+            module: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
+        /** KnowledgeScheduleResult */
+        KnowledgeScheduleResult: {
+            /** Id */
+            id: string;
+        };
         /** KnowledgeTopic */
         KnowledgeTopic: {
             /** Module */
@@ -1534,6 +1574,22 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** LearningImportResult */
+        LearningImportResult: {
+            /** Added */
+            added: number;
+            /** Skipped */
+            skipped: number;
+            /** Revised */
+            revised: number;
+            /**
+             * Concept Ids
+             * @description 归档条目 ID 对应的实际概念 ID。
+             */
+            concept_ids?: {
+                [key: string]: string;
+            };
+        };
         /** LearningInbox */
         LearningInbox: {
             /** Files */
@@ -1604,6 +1660,8 @@ export interface components {
             status: "new" | "duplicate" | "revised";
             /** Matched Concept */
             matched_concept?: string | null;
+            /** Matched Concept Id */
+            matched_concept_id?: string | null;
             /** Issues */
             issues: string[];
         };
@@ -1936,6 +1994,12 @@ export interface components {
         };
         /** PerformanceRow */
         PerformanceRow: {
+            /**
+             * Question Type
+             * @default single
+             * @enum {string}
+             */
+            question_type: "single" | "multiple" | "variable" | "judgment";
             /** Module */
             module: string;
             /** Category */
@@ -2069,6 +2133,10 @@ export interface components {
             source_task_id?: string | null;
             /** Source Question Id */
             source_question_id?: string | null;
+            /** Review Module */
+            review_module?: string | null;
+            /** Review Topic */
+            review_topic?: string | null;
         };
         /** PlanItemInput */
         PlanItemInput: {
@@ -2192,6 +2260,12 @@ export interface components {
         PreviewQuestion: {
             /** Qid */
             qid: string;
+            /**
+             * Question Type
+             * @default single
+             * @enum {string}
+             */
+            question_type: "single" | "multiple" | "variable" | "judgment";
             /** Number */
             number: number;
             /** Stem */
@@ -2235,6 +2309,12 @@ export interface components {
         Question: {
             /** Id */
             id: string;
+            /**
+             * Question Type
+             * @default single
+             * @enum {string}
+             */
+            question_type: "single" | "multiple" | "variable" | "judgment";
             /** Stem */
             stem: string;
             /** Options */
@@ -2256,6 +2336,12 @@ export interface components {
         };
         /** QuestionResult */
         QuestionResult: {
+            /**
+             * Question Type
+             * @default single
+             * @enum {string}
+             */
+            question_type: "single" | "multiple" | "variable" | "judgment";
             /** Module */
             module: string;
             /** Category */
@@ -2339,6 +2425,10 @@ export interface components {
             version: number;
             /** Plan Item Id */
             plan_item_id: string | null;
+            /** Plan Day */
+            plan_day: string | null;
+            /** Plan Status */
+            plan_status: ("todo" | "done" | "cancelled") | null;
             /** Concept Id */
             concept_id: string | null;
         };
@@ -2951,6 +3041,57 @@ export interface operations {
             };
         };
     };
+    scheduleKnowledgeReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeScheduleResult"];
+                };
+            };
+            /** @description 找不到该模块下的考点 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 自检编号冲突或暂无可用新题 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 考点、作答或评级无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     previewLearningImport: {
         parameters: {
             query?: never;
@@ -3001,7 +3142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportResult"];
+                    "application/json": components["schemas"]["LearningImportResult"];
                 };
             };
             /** @description 指定记录不存在 */

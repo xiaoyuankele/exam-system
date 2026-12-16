@@ -49,7 +49,3 @@ export function matches(item: KnowledgeTopic, filter: Progress | '') {
     default: return true
   }
 }
-
-export function reviewTitle(item: Identity) {
-  return '考点复习 · ' + item.module + ' · ' + item.topic
-}

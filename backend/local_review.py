@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
-from . import bank_store, exam_store, knowledge, review
+from . import bank_store, exam_store, knowledge, objective, review
 from .bank_parser import IMAGE_MARKER
 from .exam_store import StoreError, _transaction, exam_transaction
 
@@ -42,11 +42,14 @@ def _excerpt(text, limit):
     return clean
 
 
-def _choices(stem, selected, correct, options, notes, recall):
+def _choices(stem, selected, correct, options, notes, recall, kind):
     """Only factual quotations and neutral questions can reach the UI."""
     anchor = _excerpt(stem, 36).strip("，。！？：、")
     questions = [recall] if recall else []
-    if selected and selected != correct:
+    if kind in objective.COMBINATIONS:
+        focus = sorted(set(selected or "") ^ set(correct)) or sorted(correct)
+        questions.append(f"逐项核对选项 {'、'.join(focus)}，分别能从材料中找到什么依据？")
+    elif selected and selected != correct:
         questions.append(f"把选项 {selected} 和 {correct} 分别代回题干，哪一处能区分它们？")
     if notes:
         questions.append(f"对照你写的「{notes[0][:28]}」，原题中哪一句能验证这个判断？")
@@ -83,18 +86,20 @@ def _requests(db, attempt_id):
         options = {o["id"]: _excerpt(o["text"], 100) for o in question["options"][:8]}
         stem = _excerpt(question["stem"], 400)
         correct = question["correct_option_id"]
+        kind = question.get("question_type", "single")
         if not (stem or written or any(options.values())):
             continue
         recall = None
         if any(g["module"] == item["module"] and item["topic"] in g["topics"] for g in bank_store.outline()):
             recall = knowledge._prompts().get(item["topic"], {}).get("question")
-        choices = _choices(stem, answers.get(qid), correct, options, written, recall)
+        choices = _choices(stem, answers.get(qid), correct, options, written, recall, kind)
         if len(choices) < 2:
             continue
         items.append({
             "question_id": qid, "candidates": choices,
             "context": {
-                "stem": stem, "options": options, "selected": answers.get(qid), "correct": correct,
+                "stem": stem, "options": options, "question_type": kind,
+                "selected": answers.get(qid), "correct": correct,
                 "material": _excerpt(json.loads(item["document_json"] or "{}").get("text", ""), 450),
                 "explanation": _excerpt(item["explanation"] or question.get("explanation", ""), 350),
                 "notes": written, "signals": json.loads(item["signals_json"]),

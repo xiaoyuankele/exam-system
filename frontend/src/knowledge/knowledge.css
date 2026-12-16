@@ -30,7 +30,7 @@
 .km-filters select { min-width: 0; min-height: 39px; padding: 7px 8px; border: 1px solid #ccd7cc; border-radius: 8px; color: var(--ink); background: var(--paper); font: inherit; font-size: 14px; }
 .km-filters small { text-align: right; }
 .knowledge small { display: block; color: var(--muted); font-size: 13px; }
-.km-list { position: relative; overflow-y: auto; max-height: max(240px, min(100dvh - 246px, 638px)); padding: 0 12px 12px; }
+.km-list { position: relative; overflow-y: auto; max-height: min(var(--catalog-height, 52dvh), 638px); padding: 0 12px 12px; }
 .km-list h3 { font: 700 20px/1.5 var(--serif); margin: 19px 9px 2px; }
 .km-list h4 { margin: 11px 9px 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .km-list button { width: 100%; justify-content: space-between; border-radius: 8px; text-align: left; padding: 10px 12px; font-size: 15px; line-height: 1.5; color: var(--ink); gap: 4px; }

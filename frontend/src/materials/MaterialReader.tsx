@@ -341,9 +341,12 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     {bookmark && <BookmarkDialog detail={detail} initial={bookmark} onSaved={addMark} onClose={() => setBookmark(undefined)} />}
     {quick !== undefined && <RecordDialog quick day={localDay(new Date().toISOString())} onClose={() => setQuick(undefined)}
       origin={{ title: material.title, materialId: material.id, module: material.module, location: locationText(material.kind, quick) }}
-      onSaved={(day, _message, archive) => {
+      onSaved={(day, _message, archive, ids) => {
         setQuick(undefined)
-        void attach({ id: archive.entries[0].id, day, position: quick })
+        const entry = archive.entries[0]
+        const concept_id = ids?.[entry.id]
+        const note = entry.unresolved || entry.self_explanation || entry.question || entry.concept
+        void attach({ id: entry.id, day, position: quick }, concept_id ? { concept_id, note } : undefined)
       }} />}
     {correcting && <TranscriptDialog detail={detail} onClose={() => setCorrecting(false)} onSaved={() => {
       setCorrecting(false)

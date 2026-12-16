@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 from PIL import Image
 
+from . import objective
 from .exam_store import StoreError, _transaction, record_contact
 
 
@@ -178,8 +179,16 @@ def _candidates(rows, text):
         row = questions[number][0]
         if row["selected"] is not None:
             continue
-        answer = re.fullmatch(r"(?:第\s*)?[0-9]+(?:\s*题\s*[:.、]?|\s*[:.、]|\s+)\s*([\w-]+)", matches[0])
+        answer = re.fullmatch(r"(?:第\s*)?[0-9]+(?:\s*题\s*[:.、]?|\s*[:.、]|\s+)\s*([\w-]+(?:[,、]\s*[A-Z])*)", matches[0])
         if answer:
+            if row["question_type"] in objective.COMBINATIONS:
+                ids = {o["id"] for o in json.loads(row["options_json"])}
+                try:
+                    combination = objective.reference(row["question_type"], answer[1], ids)
+                except ValueError:
+                    continue
+                candidates.append({"question_id": row["id"], "option_id": combination})
+                continue
             options = [o["id"] for o in json.loads(row["options_json"]) if o["id"].casefold() == answer[1].casefold()]
             if len(options) == 1:
                 candidates.append({"question_id": row["id"], "option_id": options[0]})
@@ -202,7 +211,7 @@ def recognize(path, task_id, page_id):
         """, (task_id, page_id, raw)).fetchone():
             raise StoreError(409, "page_changed", "识别期间答卷页已变更，请重新核对。")
         rows = connection.execute("""
-            SELECT q.id, b.number, q.options_json, d.payload ->> 'selected' AS selected
+            SELECT q.id, b.number, q.options_json, q.question_type, d.payload ->> 'selected' AS selected
             FROM task_questions tq JOIN question_versions q ON q.id = tq.question_id
             JOIN bank_versions b ON b.question_id = q.id
             LEFT JOIN task_decisions d ON d.task_id = tq.task_id AND d.question_id = tq.question_id

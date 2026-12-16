@@ -67,6 +67,7 @@ class LearningPreviewItem(BaseModel):
     id: str
     status: Literal["new", "duplicate", "revised"]
     matched_concept: str | None = None
+    matched_concept_id: str | None = None
     issues: list[str]
 
 
@@ -75,6 +76,10 @@ class LearningPreview(BaseModel):
     archive: LearningArchive
     items: list[LearningPreviewItem]
     issues: list[str]
+
+
+class LearningImportResult(ImportResult):
+    concept_ids: dict[str, str] = Field(default_factory=dict, description="归档条目 ID 对应的实际概念 ID。")
 
 
 class LearningInboxFile(BaseModel):
@@ -171,7 +176,7 @@ def learning_router(path: Path, inbox: Path | None) -> APIRouter:
     def preview(archive: LearningArchive):
         return learning_import.preview(path, archive.model_dump(mode="json"))
 
-    @router.post("/imports/{id}/commit", response_model=ImportResult, responses=conflict,
+    @router.post("/imports/{id}/commit", response_model=LearningImportResult, responses=conflict,
                  operation_id="commitLearningImport")
     def commit(id: str):
         return learning_import.commit(path, id)

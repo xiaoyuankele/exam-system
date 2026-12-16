@@ -83,6 +83,7 @@
 .empty-checklist p, .planner p.plan-muted, .goals article p, .current-stage p { font-size: 14px; line-height: 1.7; color: var(--muted); margin-top: 5px; }
 .plan-items { padding: 0; margin: 0; list-style: none; }
 .plan-item { display: flex; gap: 13px; align-items: flex-start; padding: 17px 0; }
+.plan-item.highlighted { background: #edf3e8; border-radius: 8px; box-shadow: 0 0 0 7px #edf3e8; scroll-margin-block: 100px; }
 .plan-item + .plan-item { border-top: 1px solid #e7eae3; }
 .plan-item:last-child { padding-bottom: 5px; }
 .plan-item input[type="checkbox"] { width: 19px; height: 19px; flex: 0 0 19px; margin: 4px 0 0; cursor: pointer; }

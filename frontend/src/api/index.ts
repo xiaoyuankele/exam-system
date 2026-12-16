@@ -14,6 +14,10 @@ export type PaperTransfer = Schemas['PaperTransfer']
 export type PaperRecognition = Schemas['PaperRecognition']
 export type Annotation = Schemas['Annotation']
 export type Attempt = Schemas['Attempt']
+export type ReviewItem = Schemas['ReviewItem']
+export type ReviewCorrection = Schemas['ReviewCorrection']
+export type ReviewAdoption = Schemas['ReviewAdoption']
+export type ReviewMode = Schemas['ReviewRequest']['mode']
 export type QuestionResult = Schemas['QuestionResult']
 export type Decision = Schemas['Decision']
 export type PerformanceRow = Schemas['PerformanceRow']
@@ -104,6 +108,26 @@ export function submitTask(taskId: string, answers: Answers, decision_versions: 
 export async function getAttempt(id: string, signal?: AbortSignal): Promise<Attempt> {
   const attempt = await request<Attempt>(`/api/attempts/${encodeURIComponent(id)}`, { signal })
   return { ...attempt, annotations: attempt.annotations ?? [], results: attempt.results ?? [], decisions: attempt.decisions ?? [] }
+}
+
+function reviewPath(id: string, question?: string) {
+  return '/api/attempts/' + encodeURIComponent(id) + '/review' + (question ? '/' + encodeURIComponent(question) : '')
+}
+
+function reviewRequest<T>(url: string, method: 'PUT' | 'POST', body: object) {
+  return request<T>(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+}
+
+export function generateReview(id: string, mode: ReviewMode) {
+  return reviewRequest<Attempt>(reviewPath(id), 'POST', { mode })
+}
+
+export function correctReview(id: string, question: string, body: ReviewCorrection) {
+  return reviewRequest<ReviewItem>(reviewPath(id, question), 'PUT', body)
+}
+
+export function adoptReview(id: string, question: string, body: ReviewAdoption) {
+  return reviewRequest<ReviewItem>(reviewPath(id, question) + '/adopt', 'POST', body)
 }
 
 function decisionsPath(taskId: string) {
@@ -298,6 +322,12 @@ export function getKnowledge(signal?: AbortSignal) {
   return request<KnowledgeMap>('/api/knowledge', { signal })
 }
 
+export function scheduleKnowledge(body: Schemas['KnowledgeScheduleInput']) {
+  return request<Schemas['KnowledgeScheduleResult']>('/api/knowledge/schedule', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+}
+
 export function saveCheck(id: string, check: Schemas['KnowledgeCheckInput']) {
   return sendUpdate('/api/knowledge/checks/' + encodeURIComponent(id), 'PUT', check)
 }
@@ -367,7 +397,7 @@ export function previewLearning(archive: unknown) {
 }
 
 export function commitLearning(id: string) {
-  return request<Schemas['ImportResult']>(`/api/learning/imports/${encodeURIComponent(id)}/commit`, { method: 'POST' })
+  return request<Schemas['LearningImportResult']>(`/api/learning/imports/${encodeURIComponent(id)}/commit`, { method: 'POST' })
 }
 
 function conceptPath(id: string) {

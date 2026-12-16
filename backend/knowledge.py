@@ -1,6 +1,7 @@
 """Topic evidence, recall checks and new-question practice."""
 
 import json
+import json
 from collections import Counter, defaultdict
 from datetime import timedelta
 from functools import cache
@@ -17,6 +18,16 @@ INTERVALS = (0, 1, 3, 7, 14, 30)
 
 def _identity(module, topic):
     return _key(module), _key(topic)
+
+
+@cache
+def _builtin_names():
+    return {_identity(g["module"], topic): (g["module"], topic)
+            for g in bank_store.outline() for topic in g["topics"]}
+
+
+def _canonical(names):
+    return next((key for key in names if key in _builtin_names()), names[0])
 
 
 @cache
@@ -71,7 +82,7 @@ def _catalog(connection):
     for concept_id, concept in concepts.items():
         names = [_identity(concept["module"], name) for name in [concept["concept"], *concept["aliases"]]]
         # The canonical name takes precedence. One set of aliases must not inflate coverage.
-        key = next((name for name in names if name in topics and topics[name]["builtin"]), names[0])
+        key = _canonical(names)
         if key not in topics:
             topics[key] = _topic(concept["module"], "自定义", concept["concept"])
         _attach_concept(topics[key], concept)
@@ -249,9 +260,72 @@ def practice(path, module, topic):
         if not candidates[key]:
             raise StoreError(409, "no_new_question", "该考点还缺未见过的新题，请先关联或导入题目。")
         concept_id = _ensure_concept(connection, item)
-        question = candidates[key][0]
-        connection.execute("""
-            INSERT INTO learning_links(concept_id, paper, qid) VALUES (?, ?, ?) ON CONFLICT DO NOTHING
-        """, (concept_id, question["paper"], question["qid"]))
-        task_id = learning.insert_learning_practice(connection, concept_id, question["question_id"], item["topic"])
+        available = {row["question_id"] for row in candidates[key]}
+        links = concepts[concept_id]["links"] if concept_id in concepts else []
+        question_id = next((link["question_id"] for link in links if link["question_id"] in available),
+                           candidates[key][0]["question_id"])
+        task_id = learning.insert_learning_practice(connection, concept_id, question_id, item["topic"])
         return {"task_id": task_id, "concept_id": concept_id}
+
+
+def review_targets(connection, concept_ids):
+    """Resolve the same names as the map, without loading practice history for the calendar."""
+    if not concept_ids:
+        return {}
+    labels, names = {}, defaultdict(list)
+    for row in connection.execute("""
+        SELECT c.id, c.module, c.concept, n.name FROM learning_concepts c
+        LEFT JOIN learning_names n ON n.concept_id = c.id
+        WHERE c.id IN (SELECT value FROM json_each(?)) ORDER BY n.rowid
+    """, (json.dumps(list(concept_ids)),)):
+        cid = row["id"]
+        if cid not in labels:
+            labels[cid] = (row["module"], row["concept"])
+            names[cid].append(_identity(*labels[cid]))
+        if row["name"]:
+            names[cid].append(_identity(row["module"], row["name"]))
+    return {cid: _builtin_names().get(_canonical(keys), labels[cid]) for cid, keys in names.items()}
+
+
+def scheduled_review(connection, day, module, topic, concept_id, *, exclude=None):
+    # Both adoption and plan edits perform this check under SQLite's writer lock.
+    rows = connection.execute("""
+        SELECT id, review_module, review_topic, review_concept_id FROM plan_items
+        WHERE day = ? AND status <> 'cancelled' AND review_topic IS NOT NULL AND id IS NOT ?
+        ORDER BY rowid
+    """, (day, exclude)).fetchall()
+    if not rows:
+        return None
+    targets = review_targets(connection, {concept_id, *(row["review_concept_id"] for row in rows)} - {None})
+    current = targets.get(concept_id, (module, topic))
+    for row in rows:
+        source = row["review_concept_id"]
+        other = targets.get(source, (row["review_module"], row["review_topic"]))
+        if (concept_id and source == concept_id) or _identity(*other) == _identity(*current):
+            return row["id"]
+    return None
+
+
+def schedule(path, module, topic, day):
+    with exam_transaction(path) as (connection, _):
+        topics, concepts, by_concept, aliases = _catalog(connection)
+        key = _identity(module, topic)
+        key = aliases.get(key, key)
+        if key not in topics:
+            _question_evidence(connection, topics, concepts, by_concept, aliases)
+        item = topics.get(key)
+        if not item:
+            raise StoreError(404, "topic_not_found", "找不到该模块下的考点。")
+        module, topic = item["module"], item["topic"]
+        date_text = day.isoformat()
+        concept_id = next(iter(item["concept_ids"]), None)
+        prior = scheduled_review(connection, date_text, module, topic, concept_id)
+        if prior:
+            return {"id": prior}
+        item_id = str(uuid4())
+        connection.execute("""
+            INSERT INTO plan_items(id, day, original_day, title, activity, minutes, criterion,
+                                   concept_id, status, review_module, review_topic, review_concept_id)
+            VALUES (?, ?, ?, ?, 'review', 10, '独立回答一道辨析题，对照参考要点完成自评。', ?, 'todo', ?, ?, ?)
+        """, (item_id, date_text, date_text, f"考点复习 · {module} · {topic}", concept_id, module, topic, concept_id))
+        return {"id": item_id}

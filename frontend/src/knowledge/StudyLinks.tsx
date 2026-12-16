@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarPlus, CirclePlay, NotebookPen, RotateCcw } from 'lucide-react'
 import {
-  ApiError, confirmPracticeMode, getLearning, getPlan, practiceKnowledge, saveItem,
-  type KnowledgeTopic, type PlanItemInput, type PracticeMode,
+  ApiError, confirmPracticeMode, getLearning, getPlan, practiceKnowledge, scheduleKnowledge,
+  type KnowledgeTopic, type PracticeMode,
 } from '../api'
 import { PracticeModes } from '../learning/ConceptDetail'
 import { conceptUrl, localDay, practiceUrl } from '../learning/summary'
@@ -10,7 +10,6 @@ import { outcomeText } from '../AnswerComparison'
 import { locationText, materialUrl } from '../materials/format'
 import { errorMessage, useRead } from '../useRead'
 import { shiftDay } from '../studyTime'
-import { reviewTitle } from './topics'
 
 function taskLink(item: KnowledgeTopic, taskId: string, concept: string) {
   return practiceUrl(taskId, concept) + '&' + new URLSearchParams({ module: item.module, topic: item.topic })
@@ -111,30 +110,21 @@ export function Tomorrow({ item, today }: { item: KnowledgeTopic, today: string 
   const { state, refresh } = useRead(load)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [pending] = useState(() => new Map<string, string>())
-  const title = reviewTitle(item)
-  const matches = (plan: PlanItemInput) => plan.day === day && plan.status !== 'cancelled'
-    && plan.activity === 'review' && plan.title === title
-  const added = state.status === 'ready' && state.data.items.some(matches)
+  const added = state.status === 'ready' && state.data.items.some(plan => plan.day === day && plan.status !== 'cancelled'
+    && plan.review_module === item.module && plan.review_topic === item.topic)
+  useEffect(() => {
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [refresh])
   async function adopt() {
     setBusy(true)
     setError('')
     try {
-      const week = await getPlan(day)
-      if (!week.items.some(matches)) {
-        const id = pending.get(title) ?? crypto.randomUUID()
-        pending.set(title, id)
-        await saveItem(id, {
-          day, activity: 'review', title, concept_id: item.concept_ids[0] ?? null, focus_id: null,
-          minutes: 10, status: 'todo', criterion: '独立写下回答，对照参考要点，记录一次自评。',
-        })
-      }
-      pending.delete(title)
-      refresh()
+      await scheduleKnowledge({ day, module: item.module, topic: item.topic })
     } catch (cause) {
       setError(errorMessage(cause))
-      refresh()
     } finally {
+      refresh()
       setBusy(false)
     }
   }

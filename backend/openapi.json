@@ -508,6 +508,67 @@
         }
       }
     },
+    "/api/knowledge/schedule": {
+      "post": {
+        "tags": [
+          "知识地图"
+        ],
+        "summary": "Schedule",
+        "operationId": "scheduleKnowledgeReview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeScheduleResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到该模块下的考点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "自检编号冲突或暂无可用新题",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "考点、作答或评级无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/learning/imports/preview": {
       "post": {
         "tags": [
@@ -573,7 +634,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportResult"
+                  "$ref": "#/components/schemas/LearningImportResult"
                 }
               }
             }
@@ -4131,6 +4192,17 @@
             "type": "string",
             "title": "Id"
           },
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multiple",
+              "variable",
+              "judgment"
+            ],
+            "title": "Question Type",
+            "default": "single"
+          },
           "qid": {
             "type": "string",
             "title": "Qid"
@@ -4653,6 +4725,46 @@
         ],
         "title": "KnowledgePracticeResult"
       },
+      "KnowledgeScheduleInput": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Module"
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module",
+          "topic",
+          "day"
+        ],
+        "title": "KnowledgeScheduleInput"
+      },
+      "KnowledgeScheduleResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "KnowledgeScheduleResult"
+      },
       "KnowledgeTopic": {
         "properties": {
           "module": {
@@ -5100,6 +5212,37 @@
         ],
         "title": "LearningHint"
       },
+      "LearningImportResult": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "revised": {
+            "type": "integer",
+            "title": "Revised"
+          },
+          "concept_ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Concept Ids",
+            "description": "归档条目 ID 对应的实际概念 ID。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "skipped",
+          "revised"
+        ],
+        "title": "LearningImportResult"
+      },
       "LearningInbox": {
         "properties": {
           "files": {
@@ -5337,6 +5480,17 @@
               }
             ],
             "title": "Matched Concept"
+          },
+          "matched_concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Concept Id"
           },
           "issues": {
             "items": {
@@ -6222,6 +6376,17 @@
       },
       "PerformanceRow": {
         "properties": {
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multiple",
+              "variable",
+              "judgment"
+            ],
+            "title": "Question Type",
+            "default": "single"
+          },
           "module": {
             "type": "string",
             "title": "Module"
@@ -6538,6 +6703,28 @@
               }
             ],
             "title": "Source Question Id"
+          },
+          "review_module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Module"
+          },
+          "review_topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Topic"
           }
         },
         "additionalProperties": false,
@@ -6848,6 +7035,17 @@
             "type": "string",
             "title": "Qid"
           },
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multiple",
+              "variable",
+              "judgment"
+            ],
+            "title": "Question Type",
+            "default": "single"
+          },
           "number": {
             "type": "integer",
             "title": "Number"
@@ -6942,6 +7140,17 @@
             "type": "string",
             "title": "Id"
           },
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multiple",
+              "variable",
+              "judgment"
+            ],
+            "title": "Question Type",
+            "default": "single"
+          },
           "stem": {
             "type": "string",
             "title": "Stem"
@@ -7016,6 +7225,17 @@
       },
       "QuestionResult": {
         "properties": {
+          "question_type": {
+            "type": "string",
+            "enum": [
+              "single",
+              "multiple",
+              "variable",
+              "judgment"
+            ],
+            "title": "Question Type",
+            "default": "single"
+          },
           "module": {
             "type": "string",
             "title": "Module"
@@ -7234,6 +7454,34 @@
             ],
             "title": "Plan Item Id"
           },
+          "plan_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Day"
+          },
+          "plan_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "todo",
+                  "done",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Status"
+          },
           "concept_id": {
             "anyOf": [
               {
@@ -7258,6 +7506,8 @@
           "reflection",
           "version",
           "plan_item_id",
+          "plan_day",
+          "plan_status",
           "concept_id"
         ],
         "title": "ReviewItem"

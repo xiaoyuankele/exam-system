@@ -8,7 +8,7 @@ import { Catalog, emptyFilters, filterTopics } from './Catalog'
 import { useKnowledge } from './DueSummary'
 import { CheckHistory, readDraft, SelfCheck } from './SelfCheck'
 import { PracticeEvidence, PracticeLink, Sources, Tomorrow } from './StudyLinks'
-import { due, groups, inGroup, mapUrl, reviewTitle, topicKey, type Group } from './topics'
+import { due, groups, inGroup, mapUrl, topicKey, type Group } from './topics'
 import './knowledge.css'
 
 export function KnowledgeView() {
@@ -24,7 +24,6 @@ export function KnowledgeView() {
 function initialItem({ topics, today }: KnowledgeMap, params: URLSearchParams) {
   const target = topics.find(t => t.concept_ids.includes(params.get('concept') || ''))
     ?? topics.find(t => t.module === params.get('module') && t.topic === params.get('topic'))
-    ?? topics.find(t => reviewTitle(t) === params.get('review'))
   const view = params.get('view')
   if (!target && view && Object.hasOwn(groups, view)) return topics.find(t => inGroup(t, view as Group, today))
   return target ?? topics.find(t => due(t, today)) ?? topics.find(t => t.open_task_id)
@@ -62,22 +61,24 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
   const task = params.get('task')
   const count = (name: Group) => topics.filter(t => inGroup(t, name, today)).length
 
-  async function locateEntry(pointer: EntryPointer) {
+  async function locateEntry(pointer: EntryPointer, mappedId?: string) {
     setCustom(false)
     setLocating(true)
     setPending(undefined)
     setNotice('速记已保存，正在定位考点…')
     try {
-      const { concepts } = await getLearning()
-      const concept = concepts.find(c => c.records.some(r =>
-        r.day === pointer.day && r.source_id === pointer.sourceId && r.id === pointer.id))
-      if (!concept) throw new Error('未找到已保存的速记')
+      let id = mappedId
+      if (!id) {
+        const { concepts } = await getLearning()
+        id = concepts.find(c => c.records.some(r =>
+          r.day === pointer.day && r.source_id === pointer.sourceId && r.id === pointer.id))?.id
+      }
+      if (!id) throw new Error('未找到已保存的速记')
       setGroup('all')
       setFilters(emptyFilters)
       setVisible(false)
-      setKey(topicKey({ module: concept.module, topic: concept.concept }))
-      history.replaceState(null, '', '/knowledge?concept=' + encodeURIComponent(concept.id))
-      setNotice('已保存到「' + concept.concept + '」的学习记录。')
+      history.replaceState(null, '', '/knowledge?concept=' + encodeURIComponent(id))
+      setNotice('已保存学习记录并定位到对应考点。')
       refresh()
     } catch {
       setNotice('速记已保存，暂时无法定位对应考点。')
@@ -175,7 +176,7 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
           <p>你可以从参考目录选一道题试试，或把学习中遇到的疑问记成自定义考点。</p>
           {topics.length > 0 && <button className="secondary" onClick={() => selectGroup('all')}>浏览全部考点</button>}
         </section>}
-    {custom && <RecordDialog quick custom day={today} onClose={() => setCustom(false)} onSaved={(day, _message, archive) =>
-      void locateEntry({ day, sourceId: archive.source_id, id: archive.entries[0].id })} />}
+    {custom && <RecordDialog quick custom day={today} onClose={() => setCustom(false)} onSaved={(day, _message, archive, ids) =>
+      void locateEntry({ day, sourceId: archive.source_id, id: archive.entries[0].id }, ids?.[archive.entries[0].id])} />}
   </div>
 }

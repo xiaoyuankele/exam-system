@@ -254,3 +254,20 @@ test('跨周重新聚焦，计划保留所选周日，首页回到新的今天',
   await expect(page.getByRole('button', { name: /12月21日/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { name: /今日清单/ })).toBeVisible()
 })
+
+test('手建同名任务不认领复习来源，改过标题的计划仍能回到真实考点和当时的题', async ({ page }) => {
+  const { plan } = await setup(page)
+  const base: PlanItem = { day: today, original_day: today, id: '1', title: '考点复习 · 资料分析 · 增长量',
+    status: 'todo', activity: 'review', criterion: '', actual_seconds: 0, minutes: 10, focus_id: null, concept_id: null }
+  plan.items.push(base, { ...base, id: '2', title: '修改过标题', review_module: '资料分析', review_topic: '增长量' },
+    { ...base, id: '3', title: '来源题', source_attempt_id: 'old', source_task_id: 'task 1', source_question_id: 'q-3' })
+  await page.goto('/plan')
+  await expect(page.locator('li.plan-item').filter({ hasText: '修改过标题' }).getByRole('link', { name: '回到考点' }))
+    .toHaveAttribute('href', '/knowledge?' + new URLSearchParams({ module: '资料分析', topic: '增长量' }), { timeout: 1800 })
+  await expect(page.getByRole('link', { name: '回到考点' })).toHaveCount(1)
+  const link = await page.getByRole('link', { name: '回看原题与思路' }).getAttribute('href')
+  const source = new URL(link!, page.url())
+  expect(source.pathname).toBe('/practice/task%201')
+  expect(source.searchParams.get('question')).toBe('q-3')
+  expect(source.searchParams.get('attempt')).toBe('old')
+})

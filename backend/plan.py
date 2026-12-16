@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from . import knowledge
 from .exam_store import StoreError, _transaction
 from .study_time import _monday, week_bounds
 
@@ -20,6 +21,7 @@ def read_week(path, day):
         rows = connection.execute("""
             SELECT p.id, p.day, p.title, p.activity, p.minutes, p.criterion, p.focus_id,
                    p.concept_id, p.status, p.original_day, p.original_focus_id,
+                   p.review_module, p.review_topic, p.review_concept_id,
                    r.attempt_id AS source_attempt_id, a.task_id AS source_task_id, r.question_id AS source_question_id,
                    COALESCE(SUM(e.seconds), 0) AS actual_seconds
             FROM plan_items p
@@ -28,11 +30,16 @@ def read_week(path, day):
             LEFT JOIN study_entries e ON e.plan_item_id = p.id AND e.seconds IS NOT NULL
             WHERE p.day BETWEEN ? AND ? OR (p.day < ? AND p.status = 'todo')
             GROUP BY p.id ORDER BY p.day, p.rowid
-        """, (first, last, today.isoformat()))
+        """, (first, last, today.isoformat())).fetchall()
+        targets = knowledge.review_targets(connection, {r["review_concept_id"] for r in rows if r["review_concept_id"]})
         items, carryover = [], []
         for row in rows:
             target = items if first <= row["day"] <= last else carryover
-            target.append(dict(row))
+            item = dict(row)
+            origin = item.pop("review_concept_id")
+            if origin in targets:
+                item["review_module"], item["review_topic"] = targets[origin]
+            target.append(item)
     return {
         "today": today, "week_start": start, "stages": stages,
         "focuses": [dict(row) for row in focuses], "items": items, "carryover": carryover,
@@ -126,6 +133,11 @@ def _validate_focus(connection, item, old):
 def save_item(path, item_id, item):
     with _transaction(path, write=True) as connection:
         old = connection.execute("SELECT * FROM plan_items WHERE id = ?", (item_id,)).fetchone()
+        if old and old["review_topic"] is not None and item["status"] != "cancelled":
+            duplicate = knowledge.scheduled_review(connection, item["day"], old["review_module"],
+                                                  old["review_topic"], old["review_concept_id"], exclude=item_id)
+            if duplicate:
+                raise StoreError(409, "review_already_scheduled", "这一天已安排该考点的复习，请先核对计划。")
         if old and old["status"] == "todo" and item["status"] != "todo":
             running = connection.execute("""
                 SELECT 1 FROM study_entries

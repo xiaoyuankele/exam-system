@@ -107,14 +107,14 @@ test('到期入口、当前待巩固和历史累计分开，保留课段和原�
       { id: 'b', material_id: 'movie', title: '方法课', kind: 'video' as const, position: 55.5, note: '基准' },
     ] }
   const { api } = await setup(page, [reviewed, due, { ...personal, reasons: ['借助提示 1 次'], assisted: 1 }])
-  const items: object[] = []
+  const items: object[] = [{ id: 'manual', title: '考点复习 · 资料分析 · 混合增长率', activity: 'review', status: 'todo', day: '2026-12-17' }]
   await page.route('**/api/plan?day=2026-12-17', route => route.fulfill({ json: { today, items } }))
-  await page.route('**/api/plan/items/*', route => {
-    const item = route.request().postDataJSON()
-    items.push(item)
-    expect(item).toMatchObject({ day: '2026-12-17', activity: 'review', status: 'todo', concept_id: 'c1' })
-    expect(item.title).toContain('混合增长率')
-    return route.fulfill({ status: 204 })
+  await page.route('**/api/knowledge/schedule', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ day: '2026-12-17', module: '资料分析', topic: '混合增长率' })
+    items.push({ id: 'auto', title: '已修改标题', activity: 'review', status: 'todo', day: '2026-12-17',
+      review_module: '资料分析', review_topic: '混合增长率', concept_id: 'c1' })
+    return route.fulfill({ json: { id: 'auto' } })
   })
   await page.goto('/')
   await page.getByRole('link', { name: /到期复习.*1/ }).click({ timeout: 2200 })
@@ -130,7 +130,7 @@ test('到期入口、当前待巩固和历史累计分开，保留课段和原�
   await expect(page.getByRole('link', { name: /查看明日计划/ })).toHaveAttribute('href', '/plan?day=2026-12-17')
   await page.reload()
   await expect(page.getByRole('link', { name: /查看明日计划/ })).toBeVisible()
-  expect(items).toHaveLength(1)
+  expect(items).toHaveLength(2)
   await page.getByRole('button', { name: /全部考点/ }).click()
   await choose(page, first.topic)
   await expect(page.getByText(/答错 3 次/)).toBeVisible()
@@ -220,7 +220,7 @@ test('新建本人考点沿用学习速记，名称和复述归入自定义且�
   })
   await page.route('**/api/learning/imports/notes/commit', route => {
     data.topics.push({ ...personal, module: '笔记', topic: '分母口诀', retold: true, concept_ids: ['a'] })
-    return route.fulfill({ json: { added: 1, revised: 0, skipped: 0 } })
+    return route.fulfill({ json: { added: 1, revised: 0, skipped: 0, concept_ids: { [record.id]: 'a' } } })
   })
   await page.goto('/knowledge')
   await button(page, '自定义考点').click()
@@ -282,4 +282,16 @@ test('手机零到期隐藏空目录开关，切回全部后仍能展开并选�
   await button(page, '搜索和选择考点').click()
   await choose(page, next.topic)
   await expect(page.getByRole('heading', { name: next.topic })).toBeVisible()
+})
+
+test('手机选申论目录最后一项转桌面后整行不被视口底边裁掉', async ({ page }) => {
+  const groups = JSON.parse(readFileSync('../content/outline.json', 'utf8')) as { module: string, category: string, topics: string[] }[]
+  await setup(page, groups.flatMap(g => g.topics.map(topic => ({ ...first, module: g.module, category: g.category, topic }))))
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/knowledge?' + new URLSearchParams({ module: '申论', topic: '开头与结尾' }))
+  await expect(page.getByRole('heading', { name: '开头与结尾', exact: true })).toBeVisible()
+  for (const [width, height] of [[1280, 720], [1366, 768], [1024, 680], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await expect(catalog(page).getByRole('button', { name: '开头与结尾' })).toBeInViewport({ ratio: 1, timeout: 1400 })
+  }
 })

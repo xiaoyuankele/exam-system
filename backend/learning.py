@@ -88,6 +88,9 @@ def _concepts(connection):
 
     refs = defaultdict(dict)
     first_seen_day = {}
+    # Explicit selections first, then source references, then exact topic matches.
+    for row in connection.execute("SELECT * FROM learning_links ORDER BY rowid"):
+        refs[row["concept_id"]][(row["paper"], row["qid"])] = None
     rows = connection.execute("SELECT * FROM learning_current ORDER BY day DESC, sequence DESC")
     for row in rows:
         entry = json.loads(row["entry_json"])
@@ -101,29 +104,22 @@ def _concepts(connection):
             if ref["seen"]:
                 # Records arrive newest first. The last occurrence is the earliest learning day.
                 first_seen_day[key] = row["day"]
-    for row in connection.execute("SELECT * FROM learning_links ORDER BY rowid"):
-        refs[row["concept_id"]][(row["paper"], row["qid"])] = None
-
-    # Review plans may precede a first course record. Resolve fresh examples by
-    # current classification so later imports and reclassification are reflected.
     adopted = {row[0] for row in connection.execute("""
         SELECT DISTINCT concept_id FROM review_items WHERE plan_item_id IS NOT NULL AND concept_id IS NOT NULL
     """)}
-    if adopted:
-        names = defaultdict(set)
-        for concept_id in adopted:
-            concept = concepts[concept_id]
-            for name in [concept["concept"], *concept["aliases"]]:
-                names[_key(concept["module"]), _key(name)].add(concept_id)
-        rows = connection.execute("""
-            SELECT b.paper, b.qid, c.module, c.topic FROM bank_current b
-            JOIN question_versions q ON b.question_id = q.id
-            JOIN question_classifications c ON c.question_key = q.question_key
-            WHERE c.topic <> '未分类' ORDER BY b.paper, b.number
-        """)
-        for row in rows:
-            for concept_id in names.get((_key(row["module"]), _key(row["topic"])), ()):
-                refs[concept_id][(row["paper"], row["qid"])] = None
+    names = defaultdict(set)
+    for concept_id, concept in concepts.items():
+        for name in [concept["concept"], *concept["aliases"]]:
+            names[_key(concept["module"]), _key(name)].add(concept_id)
+    rows = connection.execute("""
+        SELECT b.paper, b.qid, c.module, c.topic FROM bank_current b
+        JOIN question_versions q ON b.question_id = q.id
+        JOIN question_classifications c ON c.question_key = q.question_key
+        WHERE c.topic <> '未分类' AND c.module <> '未分类' ORDER BY b.paper, b.number
+    """)
+    for row in rows:
+        for concept_id in names.get((_key(row["module"]), _key(row["topic"])), ()):
+            refs[concept_id][(row["paper"], row["qid"])] = None
 
     contacts = {row["question_key"]: row for row in connection.execute("SELECT * FROM question_contacts")}
     pending = _practices(connection, concepts, first_seen_day, contacts)
@@ -230,6 +226,12 @@ def practice(path, concept_id):
 
 
 def insert_learning_practice(connection, concept_id, question_id, title):
+    # Keep a durable source link only once the user actually starts this question.
+    connection.execute("""
+        INSERT INTO learning_links(concept_id, paper, qid)
+        SELECT ?, paper, qid FROM bank_versions WHERE question_id = ?
+        ON CONFLICT DO NOTHING
+    """, (concept_id, question_id))
     task_id = insert_practice(connection, [question_id], title + "专项练习")
     connection.execute("""
         INSERT INTO learning_practices(task_id, question_id, concept_id) VALUES (?, ?, ?)

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import knowledge
 from .learning_api import MaterialReference
 from .models import ErrorResponse, Text
+from .study_time_api import Day
 
 
 Rating = Literal["again", "hard", "good", "easy"]
@@ -74,6 +75,14 @@ class KnowledgePracticeResult(BaseModel):
     concept_id: str
 
 
+class KnowledgeScheduleInput(KnowledgePracticeInput):
+    day: Day
+
+
+class KnowledgeScheduleResult(BaseModel):
+    id: str
+
+
 def knowledge_router(path: Path) -> APIRouter:
     router = APIRouter(prefix="/api/knowledge", tags=["知识地图"])
     errors = {
@@ -95,5 +104,10 @@ def knowledge_router(path: Path) -> APIRouter:
                  responses=errors, operation_id="startKnowledgePractice")
     def practice(body: KnowledgePracticeInput):
         return knowledge.practice(path, body.module, body.topic)
+
+    @router.post("/schedule", response_model=KnowledgeScheduleResult, responses=errors,
+                 operation_id="scheduleKnowledgeReview")
+    def schedule(body: KnowledgeScheduleInput):
+        return knowledge.schedule(path, body.module, body.topic, body.day)
 
     return router

@@ -115,16 +115,21 @@ def preview(path, paper, questions, issues, assets):
             })
 
         import_id = _fingerprint([paper, staged, issues])
+        staged_json, issues_json = _json(staged), _json(issues)
         # A→B→A can have identical content, version IDs and previous labels.
         # Keep the old commit replayable, but give a new correction its own confirmation.
         if any(item["classification"] for item in staged) and connection.execute(
             "SELECT 1 FROM bank_imports WHERE id = ? AND result_json IS NOT NULL", (import_id,)
         ).fetchone():
-            import_id = uuid4().hex
+            pending = connection.execute("""
+                SELECT id FROM bank_imports WHERE paper = ? AND result_json IS NULL
+                  AND staged_json = ? AND issues_json = ? ORDER BY rowid DESC LIMIT 1
+            """, (paper, staged_json, issues_json)).fetchone()
+            import_id = pending["id"] if pending else uuid4().hex
         inserted = connection.execute("""
             INSERT INTO bank_imports(id, paper, staged_json, issues_json) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO NOTHING
-        """, (import_id, paper, _json(staged), _json(issues)))
+        """, (import_id, paper, staged_json, issues_json))
         if inserted.rowcount:
             connection.executemany("""
                 INSERT INTO bank_assets(id, media_type, image_bytes) VALUES (?, ?, ?)
@@ -166,10 +171,10 @@ def _save_version(connection, paper, question, fingerprint, version):
     source = f"ERRRC/xingcezhenti · {paper}" if "网友回忆版" in paper else paper
     connection.execute("""
         INSERT INTO question_versions
-            (id, question_key, version, source, stem, options_json, correct_option_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+            (id, question_key, version, source, stem, options_json, correct_option_id, question_type)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, (question_id, key, version, source,
-          question["stem"], _json(question["options"]), question["answer"]))
+          question["stem"], _json(question["options"]), question["answer"], question.get("question_type", "single")))
 
     material = question["material"]
     material_version_id = None
@@ -251,7 +256,7 @@ def commit(path, import_id):
 def list_questions(path):
     with _transaction(path) as connection:
         rows = connection.execute("""
-            SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem,
+            SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem, q.question_type,
                    COALESCE(c.module, '未分类') AS module, COALESCE(c.category, '未分类') AS category,
                    COALESCE(c.topic, '未分类') AS topic
             FROM bank_current b JOIN question_versions q ON q.id = b.question_id

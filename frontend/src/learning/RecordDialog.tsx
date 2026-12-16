@@ -56,7 +56,8 @@ function ArchivePreview({ preview }: { preview: LearningPreview }) {
 
 export function RecordDialog({ quick, day, onClose, onSaved, origin, custom }: {
   custom?: boolean
-  quick: boolean, day: string, onClose: () => void, onSaved: (day: string, message: string, archive: LearningPreview['archive']) => void
+  quick: boolean, day: string, onClose: () => void
+  onSaved: (day: string, message: string, archive: LearningPreview['archive'], ids?: Record<string, string>) => void
   origin?: { materialId: string, title: string, module: string, location: string }
 }) {
   const [id] = useState(() => crypto.randomUUID())
@@ -104,7 +105,7 @@ export function RecordDialog({ quick, day, onClose, onSaved, origin, custom }: {
         if (!quick || batch.issues.length || batch.items.some(item => item.issues.length)) return
       }
       const result = await commitLearning(batch.id)
-      onSaved(batch.archive.day, `新增 ${result.added} 条，跳过 ${result.skipped} 条，修订 ${result.revised} 条。`, batch.archive)
+      onSaved(batch.archive.day, `新增 ${result.added} 条，跳过 ${result.skipped} 条，修订 ${result.revised} 条。`, batch.archive, result.concept_ids)
     } catch (cause) {
       if (batch && cause instanceof ApiError && [404, 409].includes(cause.status)) setExpired(true)
       setError(errorMessage(cause))

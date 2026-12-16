@@ -10,6 +10,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from .demo import demo_explanation, demo_task
+from . import objective
 
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -155,8 +156,7 @@ def exam_transaction(path):
 
 def _task_questions(connection, task_id):
     rows = connection.execute("""
-        SELECT q.id, q.question_key, q.version, q.source, q.stem, q.options_json,
-               q.correct_option_id, tq.points
+        SELECT q.*, tq.points
         FROM task_questions AS tq
         JOIN question_versions AS q ON q.id = tq.question_id
         WHERE tq.task_id = ? ORDER BY tq.position
@@ -164,6 +164,7 @@ def _task_questions(connection, task_id):
     questions = []
     for row in rows:
         question = dict(row)
+        question.setdefault("question_type", "single")
         question["options"] = json.loads(question.pop("options_json"))
         if explanation := demo_explanation(question):
             question["explanation"] = explanation
@@ -191,7 +192,7 @@ def question_with_image_urls(question, base_url):
 def _task_response(connection, task, now=None):
     questions = {}
     rows = connection.execute("""
-        SELECT q.id, q.stem, q.options_json, b.number, b.images_json, m.document_json
+        SELECT q.*, b.number, b.images_json, m.document_json
         FROM task_questions tq JOIN question_versions q ON q.id = tq.question_id
         LEFT JOIN bank_versions b ON b.question_id = q.id
         LEFT JOIN bank_materials m ON m.version_id = b.material_version_id
@@ -200,6 +201,7 @@ def _task_response(connection, task, now=None):
     for row in rows:
         question = {
             "id": row["id"], "stem": row["stem"], "options": json.loads(row["options_json"]),
+            "question_type": row["question_type"] if "question_type" in row.keys() else "single",
             "images": json.loads(row["images_json"]) if row["images_json"] else [],
         }
         if row["number"] is not None:
@@ -272,13 +274,21 @@ def image(path, question_id, image_id):
         return row["image_bytes"], row["media_type"]
 
 
-def _validate_answers(questions, answers):
-    options_by_question = {q["id"]: {item["id"] for item in q["options"]} for q in questions}
+def _normalize_answers(questions, answers):
+    by_id = {q["id"]: q for q in questions}
+    normalized = {}
     for question_id, choice in answers.items():
-        if question_id not in options_by_question:
+        question = by_id.get(question_id)
+        if question is None:
             raise StoreError(422, "invalid_question", "提交中包含不属于此任务的题目。")
-        if choice not in options_by_question[question_id]:
-            raise StoreError(422, "invalid_option", "提交的选项不属于对应题目。")
+        kind = question.get("question_type", "single")
+        if not choice and kind in objective.COMBINATIONS:
+            continue
+        try:
+            normalized[question_id] = objective.normalize(kind, choice, {o["id"] for o in question["options"]})
+        except ValueError as exc:
+            raise StoreError(422, "invalid_option", str(exc)) from exc
+    return normalized
 
 
 def _check_annotation_task(connection, task_id, *, editing=False):
@@ -404,9 +414,9 @@ def submit(path, task_id, answers, decision_versions=None):
             SELECT id, answers_json, grading_snapshot_json FROM attempts WHERE task_id = ?
         """, (task_id,)).fetchone()
         if saved:
+            answers = _normalize_answers(json.loads(saved["grading_snapshot_json"])["questions"], answers)
             if answers == json.loads(saved["answers_json"]):
                 return {"attempt_id": saved["id"]}
-            _validate_answers(json.loads(saved["grading_snapshot_json"])["questions"], answers)
             raise StoreError(409, "submission_conflict", "此任务已正式交卷，无法更改答案。")
 
         if decision_versions is not None:
@@ -420,10 +430,11 @@ def submit(path, task_id, answers, decision_versions=None):
 
 def _finalize(connection, task_id, answers, submitted_at):
     questions = _task_questions(connection, task_id)
-    _validate_answers(questions, answers)
+    answers = _normalize_answers(questions, answers)
     score = sum(q["points"] for q in questions if _outcome(q, answers) == "correct")
     max_score = sum(q["points"] for q in questions)
-    grading_snapshot = {"rule": "single_choice_exact_match_v1", "questions": questions}
+    rule = "objective_exact_match_v1" if any(q["question_type"] != "single" for q in questions) else "single_choice_exact_match_v1"
+    grading_snapshot = {"rule": rule, "questions": questions}
     attempt_id = str(uuid4())
     connection.execute("""
         INSERT INTO attempts(id, task_id, answers_json, grading_snapshot_json, score, max_score, submitted_at)
@@ -454,6 +465,7 @@ def _attempt_results(connection, attempt_id, questions, answers):
         base_url = f"/api/attempts/{quote(attempt_id, safe='')}/questions/{quote(qid, safe='')}/images"
         results.append({
             "question_id": qid,
+            "question_type": question.get("question_type", "single"),
             "correct_option_id": question["correct_option_id"],
             "outcome": _outcome(question, answers),
             "explanation": text,

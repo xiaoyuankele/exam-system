@@ -9,6 +9,10 @@ import { MockCountdown, MockCredit } from './MockExam'
 import { PaperSheet } from './paper/PaperSheet'
 import { PaperPhotos } from './paper/PaperPhotos'
 import { kinds } from './performance'
+import { ReviewBar } from './review/ReviewBar'
+import { ReviewDetail } from './review/ReviewDetail'
+import { questionLabel } from './review/markdown'
+import { useReview } from './review/useReview'
 import './exam.css'
 import { ArrowLeft, ArrowRight, BookOpenText, Grid2X2, Maximize2, Minimize2, Type } from 'lucide-react'
 
@@ -61,8 +65,10 @@ const tabs: { id: PaperTab, label: string }[] = [
   { id: 'sheet', label: '快速填涂' }, { id: 'questions', label: '逐题作答' }, { id: 'photos', label: '答卷照片' },
 ]
 
-export function PracticeView({ task, answers, attempt, busy, submissionError, notice, annotationControls, decisions,
+export function PracticeView({ task, answers, attempt: initial, busy, submissionError, notice, annotationControls, decisions,
   expiresAt, onLocked, onSelect, onSubmit }: PracticeProps) {
+  const review = useReview(initial)
+  const { attempt } = review
   const kind = attempt?.kind ?? task.kind ?? 'practice'
   const [tab, setTab] = useState<PaperTab>(kind === 'paper' && !attempt ? 'sheet' : 'questions')
   const [blocked, setBlocked] = useState(false)
@@ -94,6 +100,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   const index = visible[position]
   const question = task.questions[index]
   const result = question && resultById.get(question.id)
+  const item = question && attempt?.review?.items.find(entry => entry.question_id === question.id)
   const counts = { correct: 0, wrong: 0, unanswered: 0 }
   for (const item of resultById.values()) counts[item.outcome] += 1
   const answered = task.questions.filter(q => Object.hasOwn(answers, q.id)).length
@@ -114,7 +121,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
   useEffect(() => {
     if (!finished || !question) return
     const url = new URL(location.href)
-    if (!url.searchParams.has('question')) return
+    if (url.searchParams.get('question') === question.id) return
     url.searchParams.set('question', question.id)
     history.replaceState(null, '', url)
   }, [finished, question])
@@ -185,6 +192,18 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
     setTab('questions')
   }
 
+  function jumpReview(index: number) {
+    if (blocked || busy) return
+    setFilter('all')
+    setPage(index)
+    setTab('questions')
+    requestAnimationFrame(() => {
+      const panel = document.getElementById('review-evidence')
+      panel?.focus({ preventScroll: true })
+      panel?.scrollIntoView({ block: 'start' })
+    })
+  }
+
   async function goToPage(next: number) {
     if (tab !== 'questions') {
       jump(visible[next])
@@ -233,6 +252,7 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
           disabled={busy || blocked} onClick={() => switchTab(id)}>{label}</button>)}
       </div>}
       {notice && <p className="notice" role="status">{notice}</p>}
+      {finished && <ReviewBar session={review} task={task} jump={jumpReview} />}
       {issue && decisions && <div role="alert" className="decision-error">
         <p>第 {task.questions.findIndex(q => q.id === issue.id) + 1} 题 · {issue.message}</p>
         {issue.stale && <p>载入后将采用最新作答，请先复制需要保留的本地文字。{decisions.get(issue.id).note}</p>}
@@ -301,6 +321,8 @@ export function PracticeView({ task, answers, attempt, busy, submissionError, no
           </fieldset>
           <DecisionPanel key={question.id} session={decisions} decision={decision} result={result} labels={labels} disabled={readOnly} />
           {result && <AnswerComparison labels={labels} selected={selected} result={result} />}
+          {item && attempt && <ReviewDetail key={'review:' + item.question_id} attemptId={attempt.id} item={item} result={result}
+            label={questionLabel(question, index)} update={review.update} reload={review.reload} />}
           <nav className="pager" aria-label="翻题">
             <button className="secondary" disabled={busy || position === 0} onClick={() => void goToPage(position - 1)}><Arrow back />上一题</button>
             <a className="mobile-card-link" href="#answer-card" onClick={() => setReading(false)}>答题卡</a>

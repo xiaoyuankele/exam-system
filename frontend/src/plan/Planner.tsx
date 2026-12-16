@@ -12,6 +12,7 @@ import { TimerClock, useTimerCommands } from '../StudyTimer'
 import { OpenPractices } from '../OpenPractices'
 import { RecentCourse } from '../materials/Library'
 import { DueSummary } from '../knowledge/DueSummary'
+import { mapUrl } from '../knowledge/topics'
 import { activityLabels, ActivitySelect } from '../TimeForms'
 import { shiftDay, duration } from '../studyTime'
 import { errorMessage, useRead } from '../useRead'
@@ -135,8 +136,10 @@ export function Planner({ home = false }: { home?: boolean }) {
   } : null)
 
   useEffect(() => {
-    if (week && location.hash.startsWith('#focus-')) {
-      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'center' })
+    if (week && /^#(focus|item)-/.test(location.hash)) {
+      const target = document.getElementById(location.hash.slice(1))
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center' })
     }
   }, [week])
 
@@ -244,7 +247,8 @@ export function Planner({ home = false }: { home?: boolean }) {
     const focus = week?.focuses.find(focus => focus.id === item.focus_id)
     const concept = concepts.find(c => c.id === item.concept_id)
     const running = linkedRunning && linkedRunning.id === item.id
-    return <li key={item.id} className={'plan-item ' + item.status}>
+    const targeted = location.hash === '#item-' + item.id
+    return <li key={item.id} id={'item-' + item.id} tabIndex={-1} className={'plan-item ' + item.status + (targeted ? ' highlighted' : '')}>
       {!cancelled && <input type="checkbox" aria-label={item.title} checked={done} disabled={busy || changing || Boolean(running)}
         onChange={() => changeItem(item, done ? 'todo' : 'done')} />}
       <div className="item-body">
@@ -258,8 +262,12 @@ export function Planner({ home = false }: { home?: boolean }) {
             原定 {item.original_day}{item.original_focus_id && ' · 原周重点'}</a>}
           {focus && <a href={'/plan?day=' + focus.week_start + '#focus-' + focus.id}>{focus.title}</a>}
           {concept && <a href={conceptUrl(concept.id)}>{concept.concept}</a>}
-          {item.activity === 'review' && item.title.startsWith('考点复习 · ') &&
-            <a href={'/knowledge?' + new URLSearchParams({ review: item.title, concept: item.concept_id ?? '' })}>回到考点</a>}
+          {item.review_module && item.review_topic &&
+            <a href={mapUrl({ module: item.review_module, topic: item.review_topic })}>回到考点</a>}
+          {item.source_task_id && item.source_attempt_id && item.source_question_id &&
+            <a href={'/practice/' + encodeURIComponent(item.source_task_id) + '?' + new URLSearchParams({
+              question: item.source_question_id, attempt: item.source_attempt_id,
+            })}>回看原题与思路</a>}
         </div>
         {item.criterion && <p>{item.criterion}</p>}
         {running && <small>计时中，请先暂停或结束再完成任务。</small>}
@@ -304,7 +312,7 @@ export function Planner({ home = false }: { home?: boolean }) {
             <h2>{dayLabel}清单 <small>{completed.length} / {open.length + completed.length}</small></h2>
             <button className="text-action" onClick={() => setEditor({ kind: 'item' })}><Plus />添加任务</button>
           </div>
-          {!open.length && !completed.length && <div className="empty-checklist"><ListChecks size={28} />
+          {!scheduled.length && <div className="empty-checklist"><ListChecks size={28} />
             <strong>{dayLabel}暂无任务</strong><p>添加一项安排，或从学习中心挑一个概念继续。</p></div>}
           <ul className="plan-items">{open.map(row)}{completed.map(row)}{scheduled.filter(i => i.status === 'cancelled').map(row)}</ul>
         </section>

@@ -6,8 +6,15 @@ from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
-from . import bank_store, exam_store, knowledge, performance
+from . import bank_store, exam_store, knowledge, objective, performance
 from .exam_store import StoreError, exam_transaction
+
+
+REVIEW_ITEMS = """
+    SELECT i.*, p.day AS plan_day, p.status AS plan_status
+    FROM review_items i LEFT JOIN plan_items p ON p.id = i.plan_item_id
+    WHERE i.attempt_id = ?
+"""
 
 
 @cache
@@ -25,11 +32,12 @@ def _public_item(row):
         "suggestion": row["suggestion"], "ai_prompt": row["ai_prompt"],
         "cause": row["cause"], "reflection": row["reflection"], "version": row["version"],
         "plan_item_id": row["plan_item_id"], "concept_id": row["concept_id"],
+        "plan_day": row["plan_day"], "plan_status": row["plan_status"],
     }
 
 
 def _item(db, attempt_id, question_id):
-    row = db.execute("SELECT * FROM review_items WHERE attempt_id = ? AND question_id = ?",
+    row = db.execute(REVIEW_ITEMS + " AND i.question_id = ?",
                      (attempt_id, question_id)).fetchone()
     if not row:
         raise StoreError(404, "review_item_not_found", "找不到该次作答的复盘项，请先生成复盘。")
@@ -45,7 +53,7 @@ def state(db, attempt_id, facts):
         return result
     row = db.execute("SELECT * FROM attempt_reviews WHERE attempt_id = ?", (attempt_id,)).fetchone()
     if row:
-        query = "SELECT * FROM review_items WHERE attempt_id = ? ORDER BY priority"
+        query = REVIEW_ITEMS + " ORDER BY i.priority"
         items = db.execute(query, (attempt_id,)).fetchall()
         # Also refresh reviews from an earlier release or an earlier exposure record.
         if any(i["rule_mode"] != facts[attempt_id, i["question_id"]]["mode"] for i in items):
@@ -95,14 +103,27 @@ def _linked_concepts(db, task_id):
 def _rule(question, selected, fact, notes):
     decision = fact.get("decision") or {}
     correct = question["correct_option_id"]
+    kind = question.get("question_type", "single")
+    combination = kind in objective.COMBINATIONS
+    expected = objective.display(kind, correct)
+    choice = objective.display(kind, selected) if selected else None
     signals = []
     if selected is None:
         signals.append("unanswered")
-        facts = [f"未作答，参考选项 {correct}。"]
+        facts = [f"未作答，参考选项 {expected}。"]
     else:
         if selected != correct:
             signals.append("wrong")
-        facts = [f"你选了 {selected}，参考选项 {correct}。"]
+        facts = [f"你选了 {choice}，参考选项 {expected}。"]
+    if combination:
+        facts.append("按全部选项完全一致计分，少选或错选不得分。")
+        if selected:
+            missing = sorted(set(correct) - set(selected))
+            extra = sorted(set(selected) - set(correct))
+            if missing:
+                facts.append("漏选了 " + "、".join(missing) + "。")
+            if extra:
+                facts.append("多选了 " + "、".join(extra) + "。")
     mode = fact["mode"]
     if mode in ("guess", "assisted", "repeat"):
         signals.append(mode)
@@ -110,14 +131,10 @@ def _rule(question, selected, fact, notes):
     if "assisted" not in signals and fact.get("hint_used"):
         signals.append("assisted")
         facts.append("作答时标记了使用提示。")
-    choices = list(decision.get("choices", []))
-    if decision.get("selected") and (not choices or choices[-1] != decision["selected"]):
-        choices.append(decision["selected"])
-    if selected and (not choices or choices[-1] != selected):
-        choices.append(selected)
-    if len(set(choices)) > 1:
+    choices = objective.history(kind, decision, selected)
+    if objective.changed(kind, choices):
         signals.append("changed")
-        facts.append("选择经过 " + " → ".join(choices) + "。")
+        facts.append("选择经过 " + " → ".join(objective.display(kind, c) for c in choices) + "。")
     for field, label in (("excluded", "排除"), ("uncertain", "待定")):
         if decision.get(field):
             signals.append(field)
@@ -129,13 +146,15 @@ def _rule(question, selected, fact, notes):
         facts.append(f"当时的思路「{note}」")
     facts.extend(label for label, _ in notes)
     if not note and not any(text.strip() for _, text in notes):
-        prompt = "当时没有留下判断理由，你卡在哪一步？" if selected is None else f"当时没有留下判断理由，你依据什么选了 {selected}？"
+        prompt = "当时没有留下判断理由，你卡在哪一步？" if selected is None else f"当时没有留下判断理由，你依据什么选了 {choice}？"
     elif "unanswered" in signals:
         prompt = "对照当时的记录，哪一步让你暂时跳过了这道题？"
+    elif combination:
+        prompt = f"逐项核对 {expected}，每一项分别能从原文哪句话推出？"
     elif "changed" in signals and choices[0] != selected:
-        prompt = f"从 {choices[0]} 改选后，哪条条件支持最终选择 {selected}？"
+        prompt = f"从 {objective.display(kind, choices[0])} 改选后，哪条条件支持最终选择 {choice}？"
     elif "wrong" in signals:
-        prompt = f"对照原判断，哪条条件能区分 {selected} 和参考选项 {correct}？"
+        prompt = f"对照原判断，哪条条件能区分 {choice} 和参考选项 {expected}？"
     else:
         prompt = "合上解析，你还能说出判断依据和适用条件吗？"
     if "wrong" in signals or "unanswered" in signals:

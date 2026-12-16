@@ -3,6 +3,7 @@
 import json
 from datetime import date
 
+from . import objective
 from .bank_parser import IMAGE_MARKER
 from .bank_store import UNCLASSIFIED, _json, insert_practice
 from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction, exam_transaction, record_contact
@@ -23,14 +24,25 @@ def decisions(path, task_id):
         return {"decisions": [_decision(row) for row in rows]}
 
 
-def _validate_options(options, body):
+def _validate_options(options, kind, body):
     valid = {option["id"] for option in options}
     excluded = set(body["excluded"])
     uncertain = set(body["uncertain"])
-    selected = body["selected"]
-    if not (excluded | uncertain | set(body["choices"])) <= valid or (selected is not None and selected not in valid):
+    if not (excluded | uncertain) <= valid:
         raise StoreError(422, "invalid_option", "决策中包含不属于这道题的选项。")
-    if (excluded & uncertain or selected in excluded or len(excluded) != len(body["excluded"])
+    if body["selected"] == "" and kind in objective.COMBINATIONS:
+        body["selected"] = None
+    try:
+        if body["selected"] is not None:
+            body["selected"] = objective.normalize(kind, body["selected"], valid)
+        body["choices"] = [
+            "" if value == "" and kind in objective.COMBINATIONS else objective.normalize(kind, value, valid)
+            for value in body["choices"]
+        ]
+    except ValueError as exc:
+        raise StoreError(422, "invalid_option", str(exc)) from exc
+    selected = set(body["selected"] or "") if kind in objective.COMBINATIONS else {body["selected"]}
+    if (excluded & uncertain or selected & excluded or len(excluded) != len(body["excluded"])
             or len(uncertain) != len(body["uncertain"])):
         raise StoreError(422, "invalid_marks", "选项标记有重复或冲突，请检查排除、待定和当前选择。")
 
@@ -39,7 +51,7 @@ def save_decision(path, task_id, question_id, body):
     expected = body.pop("version", None)
     with exam_transaction(path) as (connection, _):
         row = connection.execute("""
-            SELECT a.id AS attempt_id, q.options_json, d.payload, d.version
+            SELECT a.id AS attempt_id, q.options_json, q.question_type, d.payload, d.version
             FROM tasks t LEFT JOIN attempts a ON a.task_id = t.id
             LEFT JOIN task_questions tq ON tq.task_id = t.id AND tq.question_id = ?
             LEFT JOIN question_versions q ON q.id = tq.question_id
@@ -52,7 +64,7 @@ def save_decision(path, task_id, question_id, body):
             raise StoreError(409, "decisions_locked", "任务已交卷，作答思路已定稿。")
         if row["options_json"] is None:
             raise StoreError(422, "invalid_question", "这道题不属于该任务。")
-        _validate_options(json.loads(row["options_json"]), body)
+        _validate_options(json.loads(row["options_json"]), row["question_type"], body)
         version = row["version"] or 0
         payload = _json(body)
         if row["payload"] == payload:
@@ -160,11 +172,8 @@ def report_rows(connection, start=None, end=None):
             qid = question["id"]
             fact = facts[attempt["id"], qid]
             decision = fact["decision"]
-            choices = set(decision["choices"]) if decision else set()
-            if decision and decision["selected"] is not None:
-                choices.add(decision["selected"])
-            if qid in answers:
-                choices.add(answers[qid])
+            kind = question.get("question_type", "single")
+            choices = objective.history(kind, decision or {}, answers.get(qid))
             outcome = _outcome(question, answers)
             stem = IMAGE_MARKER.sub("〔题图〕", question["stem"]) or "〔题图〕"
             rows.append({
@@ -173,7 +182,8 @@ def report_rows(connection, start=None, end=None):
                 "number": fact["number"], "position": position, "stem": " ".join(stem.split())[:120],
                 **result_fields(fact), "outcome": outcome, "points": question["points"],
                 "earned": question["points"] if outcome == "correct" else 0,
-                "seconds": decision["seconds"] if decision else None, "changed": len(choices) > 1,
+                "seconds": decision["seconds"] if decision else None, "changed": objective.changed(kind, choices),
+                "question_type": kind,
                 "hint_used": fact["hint_used"],
                 "kind": attempt["kind"],
             })

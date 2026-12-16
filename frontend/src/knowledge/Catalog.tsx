@@ -27,13 +27,16 @@ export function Catalog({ items, results, filters, onFilter, current, today, gro
     function reveal() {
       const entry = box.querySelector<HTMLElement>('[aria-current]')
       if (!entry || !box.clientHeight) return
+      const room = window.innerHeight - box.getBoundingClientRect().top - 18
+      box.style.setProperty('--catalog-height', Math.max(158, Math.floor(room)) + 'px')
       if (entry.offsetTop < box.scrollTop || entry.offsetTop + entry.offsetHeight > box.scrollTop + box.clientHeight)
         box.scrollTop = Math.max(0, entry.offsetTop - box.clientHeight / 3)
     }
     const observer = new ResizeObserver(reveal)
     observer.observe(box)
+    window.addEventListener('resize', reveal)
     reveal()
-    return () => observer.disconnect()
+    return () => { observer.disconnect(); window.removeEventListener('resize', reveal) }
   }, [key, visible])
   return <section aria-labelledby="km-catalog-title" className={'panel km-catalog' + (visible ? ' expanded' : '')}>
     <h2 id="km-catalog-title">考点目录</h2>
