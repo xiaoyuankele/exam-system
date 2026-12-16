@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Answers, Attempt, Task } from './api'
 import { MaterialBlock, optionLabels } from './QuestionContent'
+import { answerText, isChosen, isCombination, typeNames } from './objective'
 import { AnnotationField, type AnnotationControls } from './AnnotationField'
 import { AnswerComparison, outcomeText } from './AnswerComparison'
 import { DecisionPanel, OptionMarks } from './DecisionPanel'
@@ -27,7 +28,7 @@ type PracticeProps = {
   decisions?: DecisionSession
   expiresAt?: number
   onLocked?: () => void
-  onSelect: (questionId: string, optionId: string) => void
+  onSelect: (questionId: string, optionId: string | null) => void
   onSubmit: () => void
 }
 
@@ -65,7 +66,7 @@ const tabs: { id: PaperTab, label: string }[] = [
   { id: 'sheet', label: '快速填涂' }, { id: 'questions', label: '逐题作答' }, { id: 'photos', label: '答卷照片' },
 ]
 
-export function PracticeView({ task, answers, attempt: initial, busy, submissionError, notice, annotationControls, decisions,
+export function PracticeView({ task, answers, attempt: initial, busy: submitting, submissionError, notice, annotationControls, decisions,
   expiresAt, onLocked, onSelect, onSubmit }: PracticeProps) {
   const review = useReview(initial)
   const { attempt } = review
@@ -91,6 +92,9 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
   const heading = useRef<HTMLHeadingElement>(null)
   const numbers = useRef<HTMLElement>(null)
   const focusQuestion = useRef(false)
+  const navigating = useRef(false)
+  const [leaving, setLeaving] = useState(false)
+  const busy = submitting || leaving
   const confirmDialog = useRef<HTMLDialogElement>(null)
   const total = task.questions.length
   const resultById = new Map(attempt?.results?.map(result => [result.question_id, result]))
@@ -99,6 +103,9 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
   const position = Math.min(page, visible.length - 1)
   const index = visible[position]
   const question = task.questions[index]
+  const type = question?.question_type ?? 'single'
+  const multi = isCombination(type)
+  const labels = optionLabels(question?.options ?? [])
   const result = question && resultById.get(question.id)
   const item = question && attempt?.review?.items.find(entry => entry.question_id === question.id)
   const counts = { correct: 0, wrong: 0, unanswered: 0 }
@@ -128,13 +135,26 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (tab !== 'questions' || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat ||
+      if (tab !== 'questions' || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || busy || document.querySelector('dialog[open]')) return
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .annotation-editor')) return
+      if (event.target instanceof Element && event.target.closest(
+        'input:not(.option-control input), textarea, select, [contenteditable], .annotation-editor, [role="textbox"]')) return
       const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-      if (!step || position + step < 0 || position + step >= visible.length) return
-      event.preventDefault()
-      void goToPage(position + step)
+      // Consume horizontal keys even at an edge. A focused radio otherwise
+      // interprets them as a new choice before we can turn the page.
+      if (step) event.preventDefault()
+      if (event.repeat || navigating.current) return
+      if (step) {
+        if (position + step >= 0 && position + step < visible.length) void goToPage(position + step)
+        return
+      }
+      if (!readOnly && !blocked && !issue && !annotationControls?.error && !editingQuestion && question && /^[a-z]$/i.test(event.key)) {
+        const option = question.options.find(o => labels.get(o.id) === event.key.toUpperCase())
+        if (option) {
+          event.preventDefault()
+          onSelect(question.id, option.id)
+        }
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -175,13 +195,24 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
     }
   }, [index, tab])
 
-  async function switchTab(next: PaperTab) {
-    if (busy || blocked || next === tab) return
-    if (tab === 'questions') {
+  async function leaveQuestion(proceed: () => void) {
+    if (navigating.current || busy || blocked) return
+    navigating.current = true
+    setLeaving(true)
+    try {
       if (annotationControls?.editor && !await annotationControls.flush()) return
       if (decisions && !await decisions.leave()) return
+      proceed()
+    } finally {
+      navigating.current = false
+      setLeaving(false)
     }
-    setTab(next)
+  }
+
+  function switchTab(next: PaperTab) {
+    if (busy || blocked || next === tab) return
+    if (tab === 'questions') void leaveQuestion(() => setTab(next))
+    else setTab(next)
   }
 
   function jump(index: number) {
@@ -213,10 +244,10 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
       heading.current?.focus()
       return
     }
-    if (annotationControls?.editor && !await annotationControls.flush()) return
-    if (decisions && !await decisions.leave()) return
-    focusQuestion.current = true
-    setPage(next)
+    await leaveQuestion(() => {
+      focusQuestion.current = true
+      setPage(next)
+    })
   }
 
   if (!total) return <StatusView kind="empty" message="这次练习还没有题目。" />
@@ -224,7 +255,6 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
   const selected = question && Object.hasOwn(answers, question.id) ? answers[question.id] : undefined
   const questionState = selected === undefined ? '未答' : '已答'
   const questionNotes = notes.filter(note => note.question_id === question?.id)
-  const labels = optionLabels(question?.options ?? [])
 
   return (
     <>
@@ -233,7 +263,7 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
           <h1>{task.title}</h1>
           <div className="task-meta">
             <span className={'task-state' + (finished ? ' done' : '')}>{finished ? '已交卷' : '作答中'}</span>
-            <span>{attempt ? kinds[kind] : '单项选择'}</span><span>共 {total} 题</span>
+            <span>{kinds[kind]}</span><span>共 {total} 题</span>
           </div>
         </div>
         {tab === 'questions' && <div className="reading-tools">
@@ -262,19 +292,29 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
       </div>}
       <div className={'practice-grid' + (large ? ' large-text' : '') + (reading ? ' reading' : '')}>
         {tab === 'sheet' ? <PaperSheet task={task} answers={answers} readOnly={busy || finished || Boolean(issue?.stale)}
-          onSelect={onSelect} onClear={id => decisions?.change(id, { selected: null })} onJump={jump} />
+          onSelect={onSelect} onClear={id => onSelect(id, null)} onJump={jump} />
           : tab === 'photos' ? <PaperPhotos task={task} answers={answers} currentId={question?.id}
             readOnly={finished || busy} onSelect={onSelect} onJump={jump} onLocked={onLocked} onBlocked={setBlocked} />
           : question ? <section className="panel question-panel" aria-labelledby="question-number">
           <div className="question-meta">
             <h2 id="question-number" tabIndex={-1} ref={heading}>
               <span className="question-bookmark" aria-hidden="true" />第 <b>{String(index + 1).padStart(2, '0')}</b> 题
+              <span className="question-type">{typeNames[type]}</span>
             </h2>
             {result
               ? <span className={'question-state outcome-' + result.outcome}>{outcomeText[result.outcome]}</span>
               : <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>}
           </div>
-          {!finished && <p className="annotation-hint">单击选项作答，拖选题干或选项文字可标记、写括注。</p>}
+          {!finished && <>
+            {leaving ? <p className="annotation-hint" role="status">正在保存当前题，请等题目切换后再作答。</p>
+              : <p className="annotation-hint">按选项字母作答，← → 翻题。拖选题干或选项文字可标记、写括注。</p>}
+            {type === 'judgment' && <p className="answer-rule">A 表示正确，B 表示错误。</p>}
+            {multi && <div className="combination">
+              <p>{type === 'multiple' ? '可选多项' : '可选一项或多项'}，与参考选项完全一致得 1 分，少选或错选不得分。</p>
+              <strong aria-live="polite">{selected ? '已选 ' + answerText(type, selected, labels) : '尚未选择'}</strong>
+              <button className="learn-link" disabled={readOnly || !selected} onClick={() => onSelect(question.id, null)}>清空本题</button>
+            </div>}
+          </>}
           {questionNotes.length > 0 && <p className="annotation-count" role="status">本题已保存 {questionNotes.length} 处标注</p>}
           {annotationControls?.loading && <p className="annotation-count" role="status">正在读取标注…</p>}
           {annotationControls?.error && !notesReady && (
@@ -289,10 +329,11 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
             annotations={questionNotes} controls={annotationControls} disabled={readOnly} />
           <fieldset className="option-list" aria-labelledby="question-stem" disabled={readOnly}>
             {question.options.map(option => {
-              const checked = selected === option.id
+              const checked = isChosen(type, selected, option.id)
+              const reference = result && isChosen(type, result.correct_option_id, option.id)
               const letter = labels.get(option.id)
               return (
-                <div key={option.id} className={'option' + (checked ? ' selected' : '') + (checked && result?.outcome === 'wrong' ? ' selected-wrong' : '')}
+                <div key={option.id} className={'option' + (checked ? ' selected' : '') + (checked && result && !reference ? ' selected-wrong' : '')}
                   data-excluded={decision?.excluded.includes(option.id) || undefined}
                   data-uncertain={decision?.uncertain.includes(option.id) || undefined}
                   onClick={event => {
@@ -302,7 +343,7 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
                     onSelect(question.id, option.id)
                   }}>
                   <label className="option-control">
-                    <input type="radio" name={question.id} value={option.id} checked={checked}
+                    <input type={multi ? 'checkbox' : 'radio'} name={question.id} value={option.id} checked={checked}
                       aria-label={option.text.replace(/\[\[image:\d+\]\]/g, '〔图〕').trim() || '选项 ' + letter}
                       onChange={() => onSelect(question.id, option.id)} />
                     <span aria-hidden="true" className="option-letter">{letter}</span>
@@ -312,15 +353,18 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
                       text={option.text} images={option.images} annotations={questionNotes}
                       controls={annotationControls} disabled={readOnly} />
                   </div>
-                  {checked && result?.outcome !== 'wrong' && <span className="tick" aria-hidden="true" />}
-                  {decisions && decision && <OptionMarks session={decisions} decision={decision}
+                  {multi && result && (checked || reference)
+                    ? <small className={'combination-result' + (reference && checked ? '' : ' mismatch')}>
+                        {checked ? reference ? '选对' : '错选' : '漏选'}</small>
+                    : checked && result?.outcome !== 'wrong' && <span className="tick" aria-hidden="true" />}
+                  {decisions && decision && <OptionMarks session={decisions} decision={decision} checked={checked}
                     id={option.id} label={letter ?? option.id} disabled={readOnly} />}
                 </div>
               )
             })}
           </fieldset>
-          <DecisionPanel key={question.id} session={decisions} decision={decision} result={result} labels={labels} disabled={readOnly} />
-          {result && <AnswerComparison labels={labels} selected={selected} result={result} />}
+          <DecisionPanel key={question.id} session={decisions} decision={decision} type={type} result={result} labels={labels} disabled={readOnly} />
+          {result && <AnswerComparison labels={labels} selected={selected} result={result} type={type} />}
           {item && attempt && <ReviewDetail key={'review:' + item.question_id} attemptId={attempt.id} item={item} result={result}
             label={questionLabel(question, index)} update={review.update} reload={review.reload} />}
           <nav className="pager" aria-label="翻题">
@@ -384,7 +428,7 @@ export function PracticeView({ task, answers, attempt: initial, busy, submission
               <div className="submit-area">
                 {submissionError && <p role="alert" className="submit-error">{submissionError}</p>}
                 <button className="primary" disabled={!canSubmit} onClick={() => submissionError ? onSubmit() : confirmDialog.current?.showModal()}>
-                  {busy ? '正在交卷…' : submissionError ? '重试交卷' : '正式交卷'}{!busy && <Arrow />}
+                  {submitting ? '正在交卷…' : submissionError ? '重试交卷' : '正式交卷'}{!busy && <Arrow />}
                 </button>
               </div>
             )}

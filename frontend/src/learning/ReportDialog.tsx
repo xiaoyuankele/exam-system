@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { getAttempt, getStudyTime, getTask, type LearningConcept } from '../api'
 import { outcomeText } from '../AnswerComparison'
 import { optionLabels } from '../QuestionContent'
+import { answerText, isCombination } from '../objective'
 import { duration, shiftDay } from '../studyTime'
 import { LearningDialog } from './RecordDialog'
 import { entryFields, localDay, modeNames, practiceUrl, sourceText, statistics, weekOf } from './summary'
@@ -36,8 +37,12 @@ async function answerNotes(practice: LearningConcept['practices'][number]) {
     ? task.value.task.questions.find(q => q.id === practice.question_id) : undefined
   const labels = optionLabels(question?.options ?? [])
   function option(id: string) {
-    const item = question?.options.find(choice => choice.id === id)
-    return item ? labels.get(id) + ' · ' + (plainText(item.text) || '图片选项') : '选项 ID ' + id
+    if (!question) return '选项 ID ' + id
+    const kind = question.question_type
+    const items = isCombination(kind) ? [...id] : [id]
+    const text = items.map(value => question.options.find(choice => choice.id === value))
+      .map(item => item ? plainText(item.text) || '图片选项' : '未记录')
+    return answerText(kind, id, labels) + ' · ' + text.join('；')
   }
   const selected = attempt.answers[practice.question_id]
   const result = attempt.results.find(item => item.question_id === practice.question_id)

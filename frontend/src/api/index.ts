@@ -197,9 +197,13 @@ export async function deleteAnnotation(taskId: string, id: string) {
 export function previewImport(file: File) {
   return request<ImportPreview>('/api/bank/imports/preview', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/zip' },
+    headers: { 'Content-Type': /\.(md|markdown)$/i.test(file.name) ? 'text/markdown' : 'application/zip' },
     body: file,
   })
+}
+
+export function previewStarter() {
+  return request<ImportPreview>('/api/bank/imports/starter', { method: 'POST' })
 }
 
 export function commitImport(id: string) {

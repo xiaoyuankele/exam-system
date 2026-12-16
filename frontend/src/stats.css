@@ -1,6 +1,6 @@
 .stats-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; color: var(--ink); }
 .stats-page h1 { font: 700 clamp(30px, 3.2vw, 44px)/1.35 var(--serif); }
-.report-filters, .classification-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
+.report-filters, .classification-fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
 .classification-fields { grid-template-columns: repeat(3, minmax(0,1fr)); margin-bottom: 16px; }
 .report-filters label, .classification-fields label { display: grid; min-width: 0; gap: 6px; color: var(--muted); font-size: 13px; }
 .report-filters input, .report-filters select, .classification-fields select {
@@ -50,8 +50,7 @@
 .retry-row input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
 .retry-actions { justify-content: flex-end; }
 @media (max-width: 1100px) {
-  .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
-  .report-filters label:nth-child(3) { grid-column: 1; }
+  .report-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 780px) {
   .report-grid { grid-template-columns: minmax(0,1fr); }
@@ -60,7 +59,6 @@
 }
 @media (max-width: 600px) {
   .report-filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .report-filters button { grid-column: 1 / -1; }
   .result-table > div { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px 10px; }
   .result-table button { grid-column: 1 / -1; font-size: 16px; }
   .result-table .result-head { display: none; }

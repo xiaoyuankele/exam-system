@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ApiError, getAttempt, getDecisions, getTask, getToday, submitTask } from './api'
 import type { Answers, Decision, Task } from './api'
 import { createDecisions, decisionDraftKey } from './decisions'
+import { normalizeAnswer } from './objective'
 import { PracticeView, StatusView } from './PracticeView'
 import { Shell } from './Shell'
 import { Planner } from './plan/Planner'
@@ -56,8 +57,8 @@ function readDraft(task: Task): Answers {
   try {
     const saved = JSON.parse(sessionStorage.getItem(answerDraftKey(task.id)) ?? '{}')
     const entries = task.questions.flatMap(question => {
-      const option = question.options.find(item => item.id === saved?.[question.id])
-      return option ? [[question.id, option.id]] : []
+      const choice = normalizeAnswer(question, saved?.[question.id])
+      return choice ? [[question.id, choice]] : []
     })
     return Object.fromEntries(entries)
   } catch {
@@ -106,7 +107,7 @@ function EditableTask({ task, initial, annotations, onConflict, onSubmitted, exp
     }
   }, [answers, task.id])
 
-  function select(questionId: string, optionId: string) {
+  function select(questionId: string, optionId: string | null) {
     if (submitting.current) return
     decisions.select(questionId, optionId)
     setSubmissionError(null)

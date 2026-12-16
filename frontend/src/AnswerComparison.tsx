@@ -1,13 +1,15 @@
 import type { QuestionResult } from './api'
 import { IllustratedText } from './QuestionContent'
+import { answerText, type QuestionType } from './objective'
 
 export const outcomeText = { correct: '答对', wrong: '答错', unanswered: '未答' }
 
-export function AnswerComparison({ labels, result, selected }: {
+export function AnswerComparison({ labels, result, selected, type }: {
+  type?: QuestionType
   labels: ReadonlyMap<string, string>, result: QuestionResult, selected?: string
 }) {
   function letterFor(id: string) {
-    return labels.get(id) ?? '选项未记录'
+    return answerText(result.question_type ?? type, id, labels)
   }
   const hasExplanation = result.explanation.trim() || result.explanation_images.length > 0
   return (

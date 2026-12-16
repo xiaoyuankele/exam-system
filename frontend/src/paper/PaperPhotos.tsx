@@ -5,6 +5,7 @@ import {
   type Answers, type PaperPage, type PaperRecognition, type Task,
 } from '../api'
 import { optionLabels } from '../QuestionContent'
+import { answerText, normalizeAnswer } from '../objective'
 import { errorMessage } from '../useRead'
 import { PaperImage } from './PaperImage'
 import { paperLabel } from './paperLabel'
@@ -30,12 +31,13 @@ function Candidates({ result, task, answers, onSelect }: Pick<PhotosProps,'task'
       const index = task.questions.findIndex(q => q.id === question_id)
       const question = task.questions[index]
       if (!question || result.candidates.filter(c => c.question_id === question_id).length !== 1) return null
-      const letter = optionLabels(question.options).get(option_id)
-      if (!letter) return null
+      const choice = normalizeAnswer(question, option_id)
+      if (!choice || (question.question_type === 'multiple' && choice.length < 2)) return null
+      const letter = answerText(question.question_type, choice, optionLabels(question.options))
       const label = paperLabel(task, index) + ' ' + letter
       return Object.hasOwn(answers, question_id)
         ? <p key={question_id}>{label} · 已填涂，保留现有选择</p>
-        : <button key={question_id} className="secondary" onClick={() => onSelect(question_id, option_id)}>确认填入{label}</button>
+        : <button key={question_id} className="secondary" onClick={() => onSelect(question_id, choice)}>确认填入{label}</button>
     })}
   </section>
 }

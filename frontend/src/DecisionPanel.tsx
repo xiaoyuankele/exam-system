@@ -4,14 +4,15 @@ import type { Decision, QuestionResult } from './api'
 import type { DecisionSession } from './decisions'
 import { duration } from './studyTime'
 import { modeNames } from './learning/summary'
+import { answerText, type QuestionType } from './objective'
 import './decisions.css'
 
-export function OptionMarks({ decision, session, id, label, disabled }: {
-  decision: Decision, session: DecisionSession, id: string, label: string, disabled: boolean
+export function OptionMarks({ decision, session, id, label, disabled, checked }: {
+  decision: Decision, session: DecisionSession, id: string, label: string, disabled: boolean, checked: boolean
 }) {
   return <div className="option-marks">
     <button type="button" aria-label={'排除 ' + label} title="排除此项" aria-pressed={decision.excluded.includes(id)}
-      disabled={disabled || decision.selected === id} onClick={() => session.mark(decision.question_id, id, 'excluded')}>
+      disabled={disabled || checked} onClick={() => session.mark(decision.question_id, id, 'excluded')}>
       <X size={15} /><span>排除</span></button>
     <button type="button" aria-label={'待定 ' + label} title="标为待定" aria-pressed={decision.uncertain.includes(id)}
       disabled={disabled} onClick={() => session.mark(decision.question_id, id, 'uncertain')}>
@@ -21,12 +22,13 @@ export function OptionMarks({ decision, session, id, label, disabled }: {
 
 const confidenceOptions = ['independent', 'assisted', 'guess'] as const
 
-export function DecisionPanel({ decision, session, labels, result, disabled }: {
+export function DecisionPanel({ decision, session, labels, result, disabled, type }: {
+  type: QuestionType
   decision?: Decision, session?: DecisionSession, labels: ReadonlyMap<string, string>, result?: QuestionResult, disabled: boolean
 }) {
   const [open, setOpen] = useState(Boolean(decision?.note))
   const labelFor = (id: string) => labels.get(id) ?? '未知'
-  const trail = decision?.choices.map(labelFor).join(' → ')
+  const trail = decision?.choices.map(value => answerText(type, value, labels)).join(' → ')
   const seconds = decision?.seconds
   const time = seconds == null ? session ? '0 秒' : '未知' : duration(seconds)
   const mode = result?.mode ?? decision?.confidence ?? 'unknown'

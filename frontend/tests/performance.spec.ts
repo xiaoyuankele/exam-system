@@ -12,6 +12,7 @@ const rows = [
     outcome: 'correct', mode: 'repeat', earned: 2, seconds: null },
   sample,
   ...['unknown', 'assisted', 'guess'].map((mode, index) => ({
+    question_type: ['multiple', 'judgment', 'variable'][index],
     ...sample, question_id: mode, question_key: mode, day: '2026-12-14', module: '数量关系', category: '计算',
     topic: '合计', mode, outcome: index ? 'correct' : 'unanswered', earned: index ? 1 : 0, points: 1,
     seconds: null, kind: index ? 'mock' : 'paper', position: index + 3,
@@ -39,6 +40,11 @@ test('统计按题计分、模式与卷型筛选、三级下钻和跨日原题�
   await expect(summary).toContainText(/3\s*\/\s*5/)
   await expect(summary).toContainText('24 秒')
   await expect(summary).toContainText(/4 题未知/)
+  await page.getByLabel('筛选题型').selectOption('multiple', { timeout: 1300 })
+  await expect(summary).toContainText(/0\s*\/\s*1/)
+  await page.getByLabel('筛选题型').selectOption('single')
+  await expect(summary).toContainText(/2\s*\/\s*4/)
+  await page.getByLabel('筛选题型').selectOption('')
   await page.getByLabel('卷型').selectOption('mock')
   await expect(summary).toContainText(/2\s*\/\s*2/)
   await expect(summary).toContainText('未知')
@@ -81,7 +87,11 @@ test('错题本按错题、未答、猜答回查原版本并按原作答重练',
   const link = page.getByRole('link', { name: /比较基准/ })
   await expect(link).toHaveAttribute('href', '/practice/old?question=old-q')
   await page.getByRole('button', { name: '未答', exact: true }).click()
+  await page.getByLabel('筛选题型').selectOption('single')
+  await expect(link).toHaveCount(0)
+  await page.getByLabel('筛选题型').selectOption('multiple')
   await expect(link).toHaveAttribute('href', '/practice/old?question=unknown')
+  await page.getByLabel('筛选题型').selectOption('')
   await page.getByRole('button', { name: '猜答', exact: true }).click()
   await expect(link).toHaveAttribute('href', '/practice/old?question=guess')
   await page.getByRole('button', { name: '错题', exact: true }).click()

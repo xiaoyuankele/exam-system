@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronRight, ChartNoAxesCombined, Layers3, ListFilter } from 'lucide-react'
 import { getPerformance, retryAttempt, type PerformanceRow } from './api'
 import { outcomeText } from './AnswerComparison'
+import { typeNames } from './objective'
 import { levels, levelNames } from './Classification'
 import { groupBy, kinds, modes, originalUrl, summarize } from './performance'
 import { duration } from './studyTime'
@@ -14,9 +15,11 @@ function PerformanceData({ children }: { children: (rows: PerformanceRow[]) => R
   const { state, retry } = useRead(load)
   const [kind, setKind] = useState('')
   const [mode, setMode] = useState('')
+  const [type, setType] = useState('')
   const [error, setError] = useState('')
   const rows = state.status === 'ready' ? state.data.rows.filter(row =>
-    (!kind || row.kind === kind) && (!mode || row.mode === mode)) : []
+    (!kind || row.kind === kind) && (!mode || row.mode === mode)
+    && (!type || (row.question_type ?? 'single') === type)) : []
   return <>
     <form className="report-filters" onSubmit={event => {
       event.preventDefault()
@@ -41,6 +44,10 @@ function PerformanceData({ children }: { children: (rows: PerformanceRow[]) => R
         <option value="">全部方式</option>
         {Object.entries(modes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
+      <label>题型<select aria-label="筛选题型" value={type} onChange={event => setType(event.target.value)}>
+        <option value="">全部题型</option>
+        {Object.entries(typeNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
       <button className="primary"><ListFilter size={16} />查询</button>
     </form>
     {error && <p role="alert" className="submit-error">{error}</p>}
@@ -56,7 +63,7 @@ function EvidenceLink({ row }: { row: PerformanceRow }) {
   return <a className="evidence-link" href={originalUrl(row)}>
     <span>{row.stem} <ArrowUpRight size={15} /></span>
     <small>{row.day} · {row.title} · 第 {row.position} 题{row.number !== null && '（原卷 ' + row.number + '）'}</small>
-    <small>{[row.module, row.category, row.topic].join(' / ')} · {outcomeText[row.outcome]} · {modes[row.mode]}
+    <small>{typeNames[row.question_type ?? 'single']} · {[row.module, row.category, row.topic].join(' / ')} · {outcomeText[row.outcome]} · {modes[row.mode]}
       {row.changed && ' · 有改选'} · 用时{row.seconds === null ? '未知' : duration(row.seconds)}</small>
   </a>
 }

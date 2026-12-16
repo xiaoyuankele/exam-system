@@ -132,6 +132,9 @@ test('ZIP 原始字节预览、阻塞问题、首次入库与再次跳过', asyn
   await expect(preview.getByRole('list', { name: '选项' }).getByRole('listitem')).toHaveCount(4)
   await expect(preview).not.toContainText('[[image:1]]')
   await expectInPlace(preview, material.text, materialImage.alt)
+  await expect(preview).not.toContainText(explanation)
+  await expect(preview.getByRole('img', { name: formulaImage.alt })).toHaveCount(0)
+  await preview.getByRole('button', { name: '查看答案与解析' }).click()
   await expect(preview).toContainText(explanation)
   await expect(preview).toContainText(/答案\s*B/i)
   for (const image of [materialImage, formulaImage, ...options.map(option => option.images[0])]) {
@@ -146,6 +149,7 @@ test('ZIP 原始字节预览、阻塞问题、首次入库与再次跳过', asyn
   await expect(page.getByText(/新增\s*1/)).toBeVisible()
   await upload.setInputFiles(zipPath)
   await expect(preview.getByText('重复', { exact: true })).toBeVisible()
+  await expect(preview).not.toContainText(explanation)
   await commitButton.click()
   await expect(page.getByText(/跳过\s*1/)).toBeVisible()
   expect(commits).toBe(2)
@@ -251,4 +255,113 @@ test('来源筛选跨卷组练、独立地址刷新与 409 恢复', async ({ pag
   expect(api.todayRequests).toBe(todayReads)
   expect(api.unexpected).toEqual([])
   expect(api.pageErrors).toEqual([])
+})
+
+test('空题库从原创专项预览，切题和更换 MD 重新收起解析，按题型筛选入库题目', async ({ page }) => {
+  const api = await setup(page)
+  let started = 0
+  let committed = false
+  const questions = ['multiple', 'variable', 'judgment', 'single'].map((question_type, index) => ({
+    id: 'mix' + index, qid: 'mixed-' + index, paper: '原创阅读', number: index + 1, question_type,
+    module: '资料分析', category: '增长', topic: '年均增长率', status: index ? 'new' : 'duplicate',
+    options: ['A','B','C','D'].slice(0, index === 2 ? 2 : 4).map(id => ({ id, text: '普通选项 ' + id, images: [] })),
+    stem: '题型混排第 ' + (index + 1) + ' 题', answer: index ? 'B' : 'AC', explanation: '专属解析 ' + index,
+    images: [], explanation_images: [], material: null,
+  }))
+  const preview = { id: 'common', paper: '原创阅读', issues: [], questions }
+  await page.route('**/api/bank/questions', route => route.fulfill({ json: { questions: committed ? questions : [] } }))
+  await page.route('**/api/bank/imports/starter', route => {
+    started++
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postData()).toBeFalsy()
+    return route.fulfill({ json: preview })
+  })
+  const bytes = Buffer.from('# 测试讲义\n**题型**：多选\n')
+  await page.route('**/api/bank/imports/preview', route => {
+    expect(route.request().headers()['content-type']).toBe('text/markdown')
+    expect(route.request().postDataBuffer()).toEqual(bytes)
+    return route.fulfill({ json: { ...preview, paper: '本人新卷' } })
+  })
+  await page.route('**/api/bank/imports/common/commit', route => {
+    committed = true
+    return route.fulfill({ json: { added: 3, skipped: 1, revised: 0 } })
+  })
+  await page.goto('/bank')
+  const starter = page.getByRole('button', { name: /原创专项/ })
+  await expect(starter).toBeVisible({ timeout: 2000 })
+  expect(started).toBe(0)
+  await expect(page.getByText(/6 份材料.*24.*8 个考点/)).toBeVisible()
+  await starter.click()
+  const area = page.getByRole('region', { name: '导入预览' })
+  await expect(area).toContainText('年均增长率')
+  await expect(area).toContainText('资料分析')
+  await expect(area).toContainText('重复 1 题')
+  await expect(area).not.toContainText('专属解析')
+  await expect(area).not.toContainText('A、C')
+  const reveal = area.getByRole('button', { name: '查看答案与解析' })
+  await reveal.click()
+  await expect(area).toContainText('A、C')
+  await expect(area).toContainText('专属解析 0')
+  await page.getByRole('button', { name: '下一道预览题' }).click()
+  await expect(area).not.toContainText('专属解析')
+  await expect(area).toContainText('不定项')
+  await reveal.click()
+  await page.locator('input[type=file]').setInputFiles({ name: '本人试卷.MD', mimeType: 'text/plain', buffer: bytes })
+  await expect(area).toContainText('本人新卷')
+  await expect(area).not.toContainText('专属解析')
+  await expect(page.getByRole('link', { name: /下载.*模板/ })).toHaveAttribute('href', '/api/bank/starter.md')
+  await page.getByRole('button', { name: '确认入库' }).click()
+  await page.getByLabel('筛选题型').selectOption('judgment')
+  await expect(page.getByRole('checkbox')).toHaveCount(1)
+  await expect(page.getByRole('checkbox', { name: /mixed-2/ })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('专属解析')
+  expect(started).toBe(1)
+  expect(api.unexpected).toEqual([])
+})
+
+test('六千题按页阅读，选题、全选和整卷开练跨页保留范围，精确 ID 直达', async ({ page }) => {
+  const api = await setup(page)
+  const questions = Array.from({ length: 6000 }, (_, index) => ({
+    id: 'item ' + (index + 1), qid: 'large-' + (index + 1), paper: '题组 ' + Math.floor(index / 500),
+    stem: index % 2 ? '比较两个方案' : '估算结果', number: index % 500 + 1, question_type: index % 2 ? 'multiple' : 'single',
+  }))
+  const starts: string[][] = []
+  await page.route('**/api/bank/questions', route => route.fulfill({ json: { questions } }))
+  await page.route('**/api/bank/practices', route => {
+    starts.push(route.request().postDataJSON().question_ids)
+    return route.fulfill({ status: 503, json: { message: '稍后重试' } })
+  })
+  await page.goto('/bank')
+  const rows = page.locator('.bank-row')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeLessThanOrEqual(200)
+  await rows.first().getByRole('checkbox').check()
+  await page.getByRole('button', { name: '下一页', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: /large-1\D/ })).toHaveCount(0)
+  await rows.first().getByRole('checkbox').check()
+  await expect(page.locator('.bank-actions')).toContainText(/已选\s*2 题/)
+  await page.getByRole('button', { name: '开始练习', exact: true }).click()
+  await expect.poll(() => starts[0]).toEqual(['item 1', 'item 151'])
+  await page.getByRole('button', { name: '整卷开练' }).first().click()
+  await expect.poll(() => starts[1]).toEqual(questions.slice(0, 500).map(q => q.id))
+  await page.getByRole('button', { name: '清空选择' }).click()
+  await page.getByLabel('搜索题库').fill('比较两个方案')
+  await expect(rows.first()).toContainText('large-2')
+  await page.getByRole('button', { name: '全选筛选结果' }).click()
+  await expect(page.locator('.bank-actions')).toContainText(/已选\s*3000 题/)
+  await page.getByRole('button', { name: '开始练习', exact: true }).click()
+  await expect.poll(() => starts[2]?.length).toBe(3000)
+  expect(starts[2].at(-1)).toBe('item 6000')
+  await page.getByLabel('搜索题库').fill('')
+  await page.getByLabel('题库页码').selectOption('40')
+  await expect(rows.last()).toContainText('large-6000')
+  await expect(rows.last().getByRole('checkbox')).toBeChecked()
+  await page.getByLabel('筛选题型').selectOption('single')
+  await expect(page.getByLabel('题库页码')).toHaveValue('1')
+  await page.goto('/bank?question=item%205995')
+  await expect(page.getByRole('checkbox', { name: /large-5995/ })).toBeInViewport()
+  expect(await rows.count()).toBeLessThanOrEqual(200)
+  await page.setViewportSize({ width: 320, height: 680 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(api.unexpected).toEqual([])
 })

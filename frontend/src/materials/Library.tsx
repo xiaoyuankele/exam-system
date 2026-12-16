@@ -134,7 +134,7 @@ export function Library() {
       setModule('')
       setKind('')
       setImporting(false)
-      retry()
+      refresh()
     }} />}
   </section>
 }

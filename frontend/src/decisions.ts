@@ -1,5 +1,6 @@
 import { ApiError, getDecisions, saveDecision, type Answers, type Decision, type Task } from './api'
 import { errorMessage } from './useRead'
+import { isChosen, isCombination, normalizeAnswer } from './objective'
 
 function blank(id: string, selected?: string): Decision {
   return { question_id: id, version: 0, note: '', excluded: [], uncertain: [], confidence: 'unknown',
@@ -20,10 +21,17 @@ function readPending(task: Task): Pending[] {
     const records: (Pending | Decision)[] = JSON.parse(sessionStorage.getItem(decisionDraftKey(task.id)) ?? '[]')
     const valid = (record: Decision) => {
       const question = task.questions.find(q => q.id === record.question_id)
-      const ids = new Set(question?.options.map(o => o.id))
-      return question && typeof record.note === 'string' && Number.isInteger(record.version) &&
-        (record.selected === null || ids.has(record.selected)) &&
-        [record.choices, record.excluded, record.uncertain].every(list => Array.isArray(list) && list.every(id => ids.has(id)))
+      if (!question || typeof record.note !== 'string' || !Number.isInteger(record.version) || !Array.isArray(record.choices)) return false
+      const ids = new Set(question.options.map(o => o.id))
+      const selected = record.selected === null ? null : normalizeAnswer(question, record.selected)
+      if (selected === undefined || ![record.excluded, record.uncertain].every(list =>
+        Array.isArray(list) && list.every(id => ids.has(id)))) return false
+      record.selected = selected
+      const choices = record.choices.map(value => value === '' && isCombination(question.question_type)
+        ? '' : normalizeAnswer(question, value))
+      if (choices.some(value => value === undefined)) return false
+      record.choices = choices as string[]
+      return true
     }
     return records.map(item => 'draft' in item ? item : { draft: item }).filter(({ draft, sent }: Pending) =>
       valid(draft) && (!sent || (sent.question_id === draft.question_id && valid(sent))))
@@ -103,16 +111,27 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
     }
   }
 
-  function select(id: string, optionId: string) {
+  function select(id: string, optionId: string | null) {
+    const question = task.questions.find(q => q.id === id)
+    if (!question) return
     const record = get(id)
-    if (record.selected === optionId) return
-    change(id, { selected: optionId, choices: [...record.choices, optionId],
-      excluded: record.excluded.filter(value => value !== optionId) })
+    const multi = isCombination(question.question_type)
+    let selected = optionId === null ? null : normalizeAnswer(question, optionId)
+    if (selected === undefined) return
+    // A bubble toggles one letter. A confirmed OCR combination replaces the whole set.
+    if (multi && selected?.length === 1) {
+      const before = record.selected || ''
+      selected = before.includes(selected) ? before.replace(selected, '') || null : [...before, selected].sort().join('')
+    }
+    if (record.selected === selected) return
+    const choices = selected || multi ? [...record.choices, selected ?? ''] : record.choices
+    change(id, { selected, choices, excluded: record.excluded.filter(value => !isChosen(question.question_type, selected, value)) })
   }
 
   function mark(id: string, optionId: string, field: 'excluded' | 'uncertain') {
     const record = get(id)
-    if (field === 'excluded' && record.selected === optionId) return
+    const question = task.questions.find(q => q.id === id)
+    if (!question || (field === 'excluded' && isChosen(question.question_type, record.selected, optionId))) return
     const excluded = record.excluded.filter(value => value !== optionId)
     const uncertain = record.uncertain.filter(value => value !== optionId)
     if (!record[field].includes(optionId)) {

@@ -1,6 +1,7 @@
 import type { Attempt, Question, Task } from '../api'
 import { outcomeText } from '../AnswerComparison'
 import { optionLabels } from '../QuestionContent'
+import { answerText, typeNames } from '../objective'
 import { modeNames } from '../learning/summary'
 import { duration } from '../studyTime'
 
@@ -35,16 +36,17 @@ export function exportReview(task: Task, attempt: Attempt) {
     const saved = decisions.get(id)
     const item = reports.get(id)
     const labels = optionLabels(question.options)
-    const label = (value: string) => labels.get(value) ?? value
+    const kind = question.question_type ?? result?.question_type ?? 'single'
+    const label = (value: string) => answerText(kind, value, labels)
     const url = location.origin + '/practice/' + encodeURIComponent(task.id) + '?question=' + encodeURIComponent(id)
-    lines.push('## [' + questionLabel(question, index) + '](' + url + ')', '')
+    lines.push('## [' + questionLabel(question, index) + '](' + url + ') · ' + typeNames[kind], '')
     const material = question.material
     if (material && !materials.has(material.id)) {
       materials.add(material.id)
       lines.push('**共享材料**　' + plain(material.text, material.images), '')
     }
     lines.push(plain(question.stem, question.images), '')
-    for (const option of question.options) lines.push('- ' + label(option.id) + '　' + plain(option.text, option.images))
+    for (const option of question.options) lines.push('- ' + labels.get(option.id) + '　' + plain(option.text, option.images))
     const choice = attempt.answers[id]
     lines.push('', '**我的选择**　' + (choice == null ? '未答' : label(choice)))
     if (result) {

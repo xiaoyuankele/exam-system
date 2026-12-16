@@ -157,7 +157,7 @@ progress::-moz-progress-bar { background: #68816a; border-radius: 5px; }
 .bank-library { margin-top: 20px; padding: clamp(18px, 2.6vw, 30px); scroll-margin-top: 15px; }
 .bank-library h2 { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; font: 700 24px/1.4 var(--serif); margin-bottom: 18px; }
 .bank-library h2 small { font: 400 14px/1.6 system-ui, sans-serif; color: var(--muted); margin-left: auto; }
-.bank-tools { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 14px; margin-bottom: 18px; }
+.bank-tools { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(147px,.6fr); gap: 14px; margin-bottom: 18px; }
 .catalog-search { display: flex; gap: 10px; align-items: center; padding: 0 13px; background: #f8faf5; color: var(--muted); border-radius: 9px; border: 1px solid var(--line); }
 .catalog-search input { width: 100%; min-height: 44px; border: 0; background: transparent; color: var(--ink); outline: 0; }
 .catalog-search:focus-within { outline: 2px solid var(--green); }
