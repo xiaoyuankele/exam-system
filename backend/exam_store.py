@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -204,6 +204,8 @@ def _task_response(connection, task, now=None):
             "question_type": row["question_type"] if "question_type" in row.keys() else "single",
             "images": json.loads(row["images_json"]) if row["images_json"] else [],
         }
+        if question["question_type"] == "written":
+            question.update(word_limit=row["word_limit"], self_max_score=row["self_max_score"])
         if row["number"] is not None:
             question["number"] = row["number"]
         if row["document_json"] is not None:
@@ -246,17 +248,37 @@ def task_by_id(path, task_id):
         return _task_response(connection, task, now)
 
 
-def open_tasks(path):
+def set_visibility(path, task_id, hidden):
+    with exam_transaction(path) as (connection, _):
+        task = connection.execute("""
+            SELECT t.kind, t.scheduled_date, a.id AS attempt_id
+            FROM tasks t LEFT JOIN attempts a ON a.task_id = t.id WHERE t.id = ?
+        """, (task_id,)).fetchone()
+        if not task:
+            raise StoreError(404, "task_not_found", "找不到该任务。")
+        if task["attempt_id"] or task["kind"] == "mock" or task["scheduled_date"] is not None:
+            raise StoreError(409, "visibility_locked", "仅未交卷的自选练习和纸卷可以收起或恢复。")
+        connection.execute("UPDATE tasks SET hidden = ? WHERE id = ?", (hidden, task_id))
+
+
+def open_tasks(path, include_hidden=False):
     with exam_transaction(path) as (connection, _):
         rows = connection.execute("""
-            SELECT t.id, t.title, t.kind, t.started_at, t.deadline, count(*) AS total,
-                   count(d.payload ->> 'selected') AS answered
+            WITH handwritten AS (
+                SELECT DISTINCT p.task_id, r.value ->> 'question_id' AS question_id
+                FROM paper_pages p, json_each(p.regions_json) r
+            )
+            SELECT t.id, t.title, t.kind, t.started_at, t.deadline, t.hidden, count(*) AS total,
+                   sum(d.payload ->> 'selected' IS NOT NULL OR
+                       (q.question_type = 'written' AND h.question_id IS NOT NULL)) AS answered
             FROM tasks t JOIN task_questions tq ON tq.task_id = t.id
+            JOIN question_versions q ON q.id = tq.question_id
+            LEFT JOIN handwritten h ON h.task_id = t.id AND h.question_id = tq.question_id
             LEFT JOIN task_decisions d ON d.task_id = t.id AND d.question_id = tq.question_id
             LEFT JOIN attempts a ON a.task_id = t.id
-            WHERE a.id IS NULL AND t.scheduled_date IS NULL
+            WHERE a.id IS NULL AND t.scheduled_date IS NULL AND (? OR NOT t.hidden)
             GROUP BY t.id ORDER BY t.started_at DESC, t.rowid DESC
-        """)
+        """, (include_hidden,))
         return {"tasks": [dict(row) for row in rows]}
 
 
@@ -274,6 +296,14 @@ def image(path, question_id, image_id):
         return row["image_bytes"], row["media_type"]
 
 
+def written_text(value):
+    if value is None:
+        return None
+    if len(value) > 20000:
+        raise StoreError(422, "answer_too_long", "每道主观题最多保存 20000 个字符。")
+    return value if value.strip() else None
+
+
 def _normalize_answers(questions, answers):
     by_id = {q["id"]: q for q in questions}
     normalized = {}
@@ -282,6 +312,10 @@ def _normalize_answers(questions, answers):
         if question is None:
             raise StoreError(422, "invalid_question", "提交中包含不属于此任务的题目。")
         kind = question.get("question_type", "single")
+        if kind == "written":
+            if text := written_text(choice):
+                normalized[question_id] = text
+            continue
         if not choice and kind in objective.COMBINATIONS:
             continue
         try:
@@ -401,6 +435,8 @@ def delete_annotation(path, task_id, annotation_id):
 
 def _outcome(question, answers):
     choice = answers.get(question["id"])
+    if question.get("question_type") == "written":
+        return "written" if choice or question.get("paper_page_ids") else "unanswered"
     if choice is None:
         return "unanswered"
     return "correct" if choice == question["correct_option_id"] else "wrong"
@@ -431,9 +467,22 @@ def submit(path, task_id, answers, decision_versions=None):
 def _finalize(connection, task_id, answers, submitted_at):
     questions = _task_questions(connection, task_id)
     answers = _normalize_answers(questions, answers)
-    score = sum(q["points"] for q in questions if _outcome(q, answers) == "correct")
-    max_score = sum(q["points"] for q in questions)
-    rule = "objective_exact_match_v1" if any(q["question_type"] != "single" for q in questions) else "single_choice_exact_match_v1"
+    objective_items = [q for q in questions if q["question_type"] != "written"]
+    score = sum(q["points"] for q in objective_items if _outcome(q, answers) == "correct")
+    max_score = sum(q["points"] for q in objective_items)
+    rule = "single_choice_exact_match_v1"
+    if len(objective_items) != len(questions):
+        rule = "objective_exact_match_written_self_assessment_v1"
+        pages = defaultdict(list)
+        for page in connection.execute("SELECT id, regions_json FROM paper_pages WHERE task_id = ? ORDER BY rowid",
+                                       (task_id,)):
+            for qid in {region["question_id"] for region in json.loads(page["regions_json"])}:
+                pages[qid].append(page["id"])
+        for q in questions:
+            if q["question_type"] == "written":
+                q.update(paper_page_ids=pages[q["id"]], correct_option_id=None)
+    elif any(q["question_type"] != "single" for q in questions):
+        rule = "objective_exact_match_v1"
     grading_snapshot = {"rule": rule, "questions": questions}
     attempt_id = str(uuid4())
     connection.execute("""
@@ -444,7 +493,7 @@ def _finalize(connection, task_id, answers, submitted_at):
     return {"attempt_id": attempt_id}
 
 
-def _attempt_results(connection, attempt_id, questions, answers):
+def _attempt_results(connection, attempt_id, questions, answers, assessments):
     # The snapshot's IDs identify the exact versions used for grading, in exam order.
     ids = json.dumps([q["id"] for q in questions])
     rows = connection.execute("""
@@ -467,6 +516,11 @@ def _attempt_results(connection, attempt_id, questions, answers):
             "question_id": qid,
             "question_type": question.get("question_type", "single"),
             "correct_option_id": question["correct_option_id"],
+            "word_limit": question.get("word_limit"), "self_max_score": question.get("self_max_score"),
+            "reference_answer": question.get("reference_answer"),
+            "has_paper_answer": bool(question.get("paper_page_ids")),
+            "paper_page_ids": question.get("paper_page_ids", []),
+            "self_assessment": assessments.get(qid),
             "outcome": _outcome(question, answers),
             "explanation": text,
             "explanation_images": _image_links(images, base_url),
@@ -534,9 +588,20 @@ def record_mock_time(path, attempt_id):
         connection.execute("INSERT INTO mock_time_records VALUES (?, ?)", (attempt_id, entry_id))
 
 
+def _score_fields(row, questions, answers, assessed):
+    written = [q for q in questions if q.get("question_type") == "written"]
+    completed = {q["id"] for q in written if _outcome(q, answers) == "written"}
+    only_written = bool(written) and len(written) == len(questions)
+    return {
+        "score": None if only_written else row["score"], "max_score": None if only_written else row["max_score"],
+        "written_total": len(written), "written_count": len(completed), "written_pending": len(completed - assessed),
+    }
+
+
 def attempt(path, attempt_id):
     from . import review
     from .performance import evidence, result_fields
+    from .written import assessments_for
 
     with exam_transaction(path) as (connection, _):
         row = connection.execute("""
@@ -547,7 +612,10 @@ def attempt(path, attempt_id):
         answers = json.loads(row["answers_json"])
         questions = json.loads(row["grading_snapshot_json"])["questions"]
         facts = evidence(connection, [attempt_id])
-        results = _attempt_results(connection, row["id"], questions, answers)
+        assessments = assessments_for(connection, attempt_id) if any(
+            q.get("question_type") == "written" for q in questions
+        ) else {}
+        results = _attempt_results(connection, row["id"], questions, answers, assessments)
         decisions = []
         for result in results:
             fact = facts.get((attempt_id, result["question_id"]), {})
@@ -564,14 +632,16 @@ def attempt(path, attempt_id):
             "results": results,
             "decisions": decisions,
             "annotations": _annotations(connection, row["task_id"]),
-            "score": row["score"],
-            "max_score": row["max_score"],
-            **review.state(connection, attempt_id, facts),
+            **_score_fields(row, questions, answers, assessments.keys()),
+            **review.state(connection, attempt_id, facts, has_objective=row["max_score"] > 0),
         }
 
 
 def list_attempts(path):
     with exam_transaction(path) as (connection, _):
+        assessed = defaultdict(set)
+        for aid, qid in connection.execute("SELECT attempt_id, question_id FROM written_assessments"):
+            assessed[aid].add(qid)
         rows = connection.execute("""
             SELECT a.id, a.task_id, t.title, t.kind, t.started_at, t.deadline, a.score, a.max_score,
                    strftime('%Y-%m-%dT%H:%M:%fZ', a.submitted_at) AS submitted_at,
@@ -586,9 +656,10 @@ def list_attempts(path):
             del summary["started_at"], summary["deadline"]
             answers = json.loads(summary.pop("answers_json"))
             questions = json.loads(summary.pop("grading_snapshot_json"))["questions"]
-            counts = Counter(_outcome(q, answers) for q in questions)
+            counts = Counter(_outcome(q, answers) for q in questions if q.get("question_type") != "written")
             attempts.append({
                 **summary,
+                **_score_fields(row, questions, answers, assessed[row["id"]]),
                 "correct_count": counts["correct"],
                 "wrong_count": counts["wrong"],
                 "unanswered_count": counts["unanswered"],

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Answers, Attempt, Task } from './api'
+import { getPages, type Answers, type Attempt, type Task } from './api'
+import { WrittenEditor, WrittenResult } from './WrittenAnswer'
 import { MaterialBlock, optionLabels } from './QuestionContent'
 import { answerText, isChosen, isCombination, typeNames } from './objective'
 import { AnnotationField, type AnnotationControls } from './AnnotationField'
@@ -42,6 +43,7 @@ const reviewFilters = [
   { value: 'all', label: '全部' },
   { value: 'wrong', label: '只看错题' },
   { value: 'unanswered', label: '只看未答' },
+  { value: 'written', label: '主观题' },
 ] as const
 
 const statusTitles = { loading: '正在加载', empty: '今日暂无任务', error: '暂时无法读取' }
@@ -71,6 +73,11 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   const review = useReview(initial)
   const { attempt } = review
   const kind = attempt?.kind ?? task.kind ?? 'practice'
+  const writtenTotal = task.questions.filter(q => q.question_type === 'written').length
+  const pureWriting = writtenTotal === task.questions.length
+  const [photoId, setPhotoId] = useState<string>()
+  const [paper, setPaper] = useState<string[]>([])
+  const [photoError, setPhotoError] = useState(false)
   const [tab, setTab] = useState<PaperTab>(kind === 'paper' && !attempt ? 'sheet' : 'questions')
   const [blocked, setBlocked] = useState(false)
   const pageKey = 'exam.question:' + task.id
@@ -88,7 +95,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   })
   const [large, setLarge] = useState(false)
   const [reading, setReading] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'wrong' | 'unanswered'>('all')
+  const [filter, setFilter] = useState<typeof reviewFilters[number]['value']>('all')
   const heading = useRef<HTMLHeadingElement>(null)
   const numbers = useRef<HTMLElement>(null)
   const focusQuestion = useRef(false)
@@ -98,19 +105,27 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   const confirmDialog = useRef<HTMLDialogElement>(null)
   const total = task.questions.length
   const resultById = new Map(attempt?.results?.map(result => [result.question_id, result]))
-  const visible = task.questions.map((_, i) => i).filter(i =>
-    filter === 'all' || resultById.get(task.questions[i].id)?.outcome === filter)
+  const visible = task.questions.map((_, i) => i).filter(i => {
+    const q = task.questions[i]
+    if (filter === 'written') return q.question_type === 'written'
+    return filter === 'all' || resultById.get(q.id)?.outcome === filter
+  })
   const position = Math.min(page, visible.length - 1)
   const index = visible[position]
   const question = task.questions[index]
   const type = question?.question_type ?? 'single'
   const multi = isCombination(type)
+  const written = type === 'written'
   const labels = optionLabels(question?.options ?? [])
   const result = question && resultById.get(question.id)
   const item = question && attempt?.review?.items.find(entry => entry.question_id === question.id)
   const counts = { correct: 0, wrong: 0, unanswered: 0 }
-  for (const item of resultById.values()) counts[item.outcome] += 1
-  const answered = task.questions.filter(q => Object.hasOwn(answers, q.id)).length
+  for (const item of resultById.values()) {
+    if (item.question_type !== 'written' && item.outcome !== 'written') counts[item.outcome] += 1
+  }
+  const paperIds = new Set(attempt ? attempt.results.filter(r => r.has_paper_answer).map(r => r.question_id) : paper)
+  const hasAnswer = (id: string) => Object.hasOwn(answers, id) || paperIds.has(id)
+  const answered = task.questions.filter(q => hasAnswer(q.id)).length
   const unanswered = total - answered
   const finished = attempt !== null
   const issue = decisions?.error
@@ -120,6 +135,18 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   const editingQuestion = annotationControls?.editor?.question_id
   const notesReady = !annotationControls || annotationControls.ready
   const canSubmit = !busy && !blocked && !issue && notesReady && !annotationControls?.busy && !annotationControls?.error
+
+  useEffect(() => {
+    if (kind !== 'paper' || !writtenTotal || finished || tab === 'photos') return
+    const controller = new AbortController()
+    getPages(task.id, controller.signal).then(({ pages }) => {
+      if (controller.signal.aborted) return
+      const ids = new Set(pages.flatMap(p => p.regions.map(r => r.question_id)))
+      setPaper(task.questions.filter(q => q.question_type === 'written' && ids.has(q.id)).map(q => q.id))
+      setPhotoError(false)
+    }).catch(() => { if (!controller.signal.aborted) setPhotoError(true) })
+    return () => controller.abort()
+  }, [kind, writtenTotal, finished, tab, task])
 
   useEffect(() => {
     if (decisions && question && tab === 'questions') return decisions.visit(question.id)
@@ -148,7 +175,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
         if (position + step >= 0 && position + step < visible.length) void goToPage(position + step)
         return
       }
-      if (!readOnly && !blocked && !issue && !annotationControls?.error && !editingQuestion && question && /^[a-z]$/i.test(event.key)) {
+      if (!written && !readOnly && !blocked && !issue && !annotationControls?.error && !editingQuestion && question && /^[a-z]$/i.test(event.key)) {
         const option = question.options.find(o => labels.get(o.id) === event.key.toUpperCase())
         if (option) {
           event.preventDefault()
@@ -211,6 +238,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
 
   function switchTab(next: PaperTab) {
     if (busy || blocked || next === tab) return
+    setPhotoId(undefined)
     if (tab === 'questions') void leaveQuestion(() => setTab(next))
     else setTab(next)
   }
@@ -253,7 +281,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   if (!total) return <StatusView kind="empty" message="这次练习还没有题目。" />
 
   const selected = question && Object.hasOwn(answers, question.id) ? answers[question.id] : undefined
-  const questionState = selected === undefined ? '未答' : '已答'
+  const questionState = written ? hasAnswer(question?.id) ? '已写' : '未写' : selected === undefined ? '未答' : '已答'
   const questionNotes = notes.filter(note => note.question_id === question?.id)
 
   return (
@@ -282,6 +310,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
           disabled={busy || blocked} onClick={() => switchTab(id)}>{label}</button>)}
       </div>}
       {notice && <p className="notice" role="status">{notice}</p>}
+      {photoError && tab !== 'photos' && <p role="alert" className="notice">未能核对纸面作答。请打开「答卷照片」刷新后核对关联区域。</p>}
       {finished && <ReviewBar session={review} task={task} jump={jumpReview} />}
       {issue && decisions && <div role="alert" className="decision-error">
         <p>第 {task.questions.findIndex(q => q.id === issue.id) + 1} 题 · {issue.message}</p>
@@ -291,9 +320,9 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
           {issue.stale ? '载入最新记录' : '重试保存思路'}</button>
       </div>}
       <div className={'practice-grid' + (large ? ' large-text' : '') + (reading ? ' reading' : '')}>
-        {tab === 'sheet' ? <PaperSheet task={task} answers={answers} readOnly={busy || finished || Boolean(issue?.stale)}
+        {tab === 'sheet' ? <PaperSheet task={task} answers={answers} paperIds={paperIds} readOnly={busy || finished || Boolean(issue?.stale)}
           onSelect={onSelect} onClear={id => onSelect(id, null)} onJump={jump} />
-          : tab === 'photos' ? <PaperPhotos task={task} answers={answers} currentId={question?.id}
+          : tab === 'photos' ? <PaperPhotos task={task} answers={answers} currentId={question?.id} preferredPage={photoId}
             readOnly={finished || busy} onSelect={onSelect} onJump={jump} onLocked={onLocked} onBlocked={setBlocked} />
           : question ? <section className="panel question-panel" aria-labelledby="question-number">
           <div className="question-meta">
@@ -301,13 +330,13 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
               <span className="question-bookmark" aria-hidden="true" />第 <b>{String(index + 1).padStart(2, '0')}</b> 题
               <span className="question-type">{typeNames[type]}</span>
             </h2>
-            {result
+            {result && !written
               ? <span className={'question-state outcome-' + result.outcome}>{outcomeText[result.outcome]}</span>
-              : <span className={'question-state' + (selected === undefined ? '' : ' answered')}>{questionState}</span>}
+              : <span className={'question-state' + (hasAnswer(question.id) ? ' answered' : '')}>{questionState}</span>}
           </div>
           {!finished && <>
             {leaving ? <p className="annotation-hint" role="status">正在保存当前题，请等题目切换后再作答。</p>
-              : <p className="annotation-hint">按选项字母作答，← → 翻题。拖选题干或选项文字可标记、写括注。</p>}
+              : !written && <p className="annotation-hint">按选项字母作答，← → 翻题。拖选题干或选项文字可标记、写括注。</p>}
             {type === 'judgment' && <p className="answer-rule">A 表示正确，B 表示错误。</p>}
             {multi && <div className="combination">
               <p>{type === 'multiple' ? '可选多项' : '可选一项或多项'}，与参考选项完全一致得 1 分，少选或错选不得分。</p>
@@ -327,7 +356,11 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
           {question.material && <MaterialBlock key={question.material.id} material={question.material} />}
           <AnnotationField questionId={question.id} text={question.stem} images={question.images}
             annotations={questionNotes} controls={annotationControls} disabled={readOnly} />
-          <fieldset className="option-list" aria-labelledby="question-stem" disabled={readOnly}>
+          {written ? (attempt ? <WrittenResult key={question.id} question={question} result={result} session={review} value={selected ?? ''}
+            viewPhoto={id => { setPhotoId(id); setTab('photos') }} />
+            : <WrittenEditor key={question.id} question={question} value={selected ?? ''} disabled={readOnly}
+                onChange={text => onSelect(question.id, text)} paper={paperIds.has(question.id)} saving={Boolean(decisions?.saving)} />)
+          : <><fieldset className="option-list" aria-labelledby="question-stem" disabled={readOnly}>
             {question.options.map(option => {
               const checked = isChosen(type, selected, option.id)
               const reference = result && isChosen(type, result.correct_option_id, option.id)
@@ -365,6 +398,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
           </fieldset>
           <DecisionPanel key={question.id} session={decisions} decision={decision} type={type} result={result} labels={labels} disabled={readOnly} />
           {result && <AnswerComparison labels={labels} selected={selected} result={result} type={type} />}
+          </>}
           {item && attempt && <ReviewDetail key={'review:' + item.question_id} attemptId={attempt.id} item={item} result={result}
             label={questionLabel(question, index)} update={review.update} reload={review.reload} />}
           <nav className="pager" aria-label="翻题">
@@ -379,11 +413,13 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
         <aside id="answer-card" className="panel answer-card" aria-labelledby="card-heading">
           {attempt && (
             <section className="score-block" aria-labelledby="score-heading">
-              <h2 id="score-heading">本次成绩</h2><small>练习分</small>
-              <p className="score"><strong>{attempt.score}</strong><span> / {attempt.max_score} 分</span></p>
-              {resultById.size > 0 && <p className="review-counts">
+              <h2 id="score-heading">{pureWriting ? '主观题作答' : '本次成绩'}</h2>
+              {!pureWriting && <><small>{writtenTotal ? '客观题练习分' : '练习分'}</small>
+              <p className="score"><strong>{attempt.score}</strong><span> / {attempt.max_score} 分</span></p></>}
+              {!pureWriting && resultById.size > 0 && <p className="review-counts">
                 <span>答对 {counts.correct}</span><span>答错 {counts.wrong}</span><span>未答 {counts.unanswered}</span>
               </p>}
+              {writtenTotal > 0 && <p className="written-counts">主观题已写 {attempt.written_count} / {writtenTotal} 题 · 待自评 {attempt.written_pending} 题</p>}
             </section>
           )}
           <div className="card-body">
@@ -393,11 +429,11 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
             </div>
             {resultById.size > 0
               ? <div className="review-filters" role="group" aria-label="筛选题目">
-                {reviewFilters.map(({ value, label }) => (
+                {reviewFilters.filter(f => f.value === 'written' ? writtenTotal && !pureWriting : f.value !== 'wrong' || !pureWriting).map(({ value, label }) => (
                   <button key={value} type="button" aria-pressed={filter === value} onClick={() => {
                     setFilter(value)
                     setPage(0)
-                  }}>{label}</button>
+                  }}>{pureWriting && value === 'unanswered' ? '只看未写' : label}</button>
                 ))}
               </div>
               : <>
@@ -408,11 +444,13 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
               {visible.map((i, inFilter) => {
                 const q = task.questions[i]
                 const outcome = resultById.get(q.id)?.outcome
-                const hasAnswer = Object.hasOwn(answers, q.id)
+                const answered = hasAnswer(q.id)
+                const state = q.question_type === 'written' ? answered ? '已写' : '未写'
+                  : outcome ? outcomeText[outcome] : answered ? '已答' : '未答'
                 return (
                   <button key={q.id} aria-current={i === index ? 'step' : undefined}
-                    aria-label={'第 ' + (i + 1) + ' 题，' + (outcome ? outcomeText[outcome] : hasAnswer ? '已答' : '未答')}
-                    className={'number' + (outcome ? ' outcome-' + outcome : hasAnswer ? ' filled' : '')}
+                    aria-label={'第 ' + (i + 1) + ' 题，' + state}
+                    className={'number' + (outcome ? ' outcome-' + outcome : answered ? ' filled' : '')}
                     disabled={busy || blocked} onClick={() => void goToPage(inFilter)}>{String(i + 1).padStart(2, '0')}</button>
                 )
               })}
@@ -420,7 +458,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
             {resultById.size === 0 && <div className="card-legend">
               <span><i className="filled-key" />已答 {answered}</span><span><i />未答 {unanswered}</span>
               {!finished && unanswered > 0 && <button className="jump-missed" disabled={busy} onClick={() => {
-                const missing = task.questions.findIndex(q => !Object.hasOwn(answers, q.id))
+                const missing = task.questions.findIndex(q => !hasAnswer(q.id))
                 void goToPage(missing)
               }}>定位未答</button>}
             </div>}
@@ -438,7 +476,8 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
       {!finished && (
         <dialog ref={confirmDialog} className="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-note">
           <h2 id="confirm-title">确认提交本次作答？</h2>
-          <p id="confirm-note">{unanswered ? '还有 ' + unanswered + ' 题未答，未答题按 0 分计。' : '已完成全部 ' + total + ' 道题。'}交卷后无法修改答案。</p>
+          <p id="confirm-note">{unanswered ? '还有 ' + unanswered + ' 题未答。' + (writtenTotal ? '' : '未答题按 0 分计。') : '已完成全部 ' + total + ' 道题。'}
+            {writtenTotal > 0 && '主观题单独自评。'}交卷后无法修改答案。</p>
           <div className="dialog-actions">
             <button className="secondary" autoFocus onClick={() => confirmDialog.current?.close()}>继续作答</button>
             <button className="primary" onClick={() => { confirmDialog.current?.close(); onSubmit() }}>确认交卷</button>

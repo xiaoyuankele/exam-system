@@ -404,6 +404,8 @@ class BankApiTests(unittest.TestCase):
             self.assertEqual(saved["results"], [{
                 "question_id": "old-question", "correct_option_id": "a", "outcome": "correct",
                 "question_type": "single",
+                "word_limit": None, "self_max_score": None, "reference_answer": None,
+                "has_paper_answer": False, "paper_page_ids": [], "self_assessment": None,
                 "explanation": "", "explanation_images": [],
                 "module": "未分类", "category": "未分类", "topic": "未分类", "mode": "unknown",
             }])

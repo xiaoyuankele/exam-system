@@ -59,13 +59,14 @@ try {
   assert.equal(bookmarks[0].position, 2)
   assert(bookmarks[0].concept_id)
 
-  const previewResponse = await page.request.post('/api/bank/imports/starter')
-  assert(previewResponse.ok())
-  const preview = await previewResponse.json()
-  assert.equal(preview.questions.length, 24)
+  await visit('/bank')
+  await button('预览原创专项').click()
+  const preview = role('region', '导入预览')
+  await expect(preview).toContainText('增长率的比较基准')
+  await expect(preview).not.toContainText('20% 用错了分母')
   assert.equal((await api('/bank/questions')).questions.length, 0)
-  const commit = await page.request.post('/api/bank/imports/' + preview.id + '/commit')
-  assert.equal((await commit.json()).added, 24)
+  await button('确认入库').click()
+  await expect(page.locator('.bank-row')).toHaveCount(24)
   assert.equal((await api('/bank/questions')).questions.length, 24)
 
   await visit('/knowledge')
@@ -97,6 +98,20 @@ try {
   assert.equal(first.score, 1)
   assert.equal(first.max_score, 1)
 
+  await visit('/practice/' + first.task_id)
+  await button('生成规则复盘').click()
+  const reflection = page.getByLabel('我的反思')
+  const note = '先算两者之比，再写成 2 的乘方。'
+  await reflection.fill(note)
+  await button('保存订正').click()
+  await expect(page.getByText('订正已保存。')).toBeVisible()
+  await page.reload()
+  await expect(reflection).toHaveValue(note)
+  const saved = await api('/attempts/' + first.id)
+  assert.equal(saved.review.source, 'rules')
+  assert.equal(saved.review.items[0].reflection, note)
+  assert.equal(saved.score, first.score)
+
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })
     for (const url of ['/', '/materials', '/learning', '/knowledge', '/bank', '/review', '/stats', '/time', '/plan']) {
@@ -106,7 +121,7 @@ try {
     }
   }
   assert.deepEqual(failures, [])
-  console.log('通过。课程速记、原题导入、自检、计划、新题实练、独立确认、统计与三种屏宽。')
+  console.log('通过。课程速记、题库预览、自检、计划、新题实练、独立确认、复盘订正、统计与三种屏宽。')
 } finally {
   await browser.close()
 }

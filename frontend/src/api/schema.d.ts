@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank/imports/mixed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starter Import */
+        post: operations["previewMixedImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank/starter.md": {
         parameters: {
             query?: never;
@@ -47,6 +64,23 @@ export interface paths {
         };
         /** Starter Template */
         get: operations["downloadStarter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank/mixed.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Starter Template */
+        get: operations["downloadMixed"];
         put?: never;
         post?: never;
         delete?: never;
@@ -825,6 +859,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report */
+        get: operations["getWeekReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Workspace */
+        post: operations["searchWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/today": {
         parameters: {
             query?: never;
@@ -852,6 +920,23 @@ export interface paths {
         /** Get Open Tasks */
         get: operations["getOpenTasks"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Task Visibility */
+        put: operations["setTaskVisibility"];
         post?: never;
         delete?: never;
         options?: never;
@@ -979,6 +1064,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts/{attempt_id}/written/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assess Written */
+        put: operations["assessWrittenAnswer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attempts/{id}/study-time": {
         parameters: {
             query?: never;
@@ -1096,6 +1198,25 @@ export interface components {
         };
         /** Attempt */
         Attempt: {
+            /** Score */
+            score: number | null;
+            /** Max Score */
+            max_score: number | null;
+            /**
+             * Written Total
+             * @default 0
+             */
+            written_total: number;
+            /**
+             * Written Count
+             * @default 0
+             */
+            written_count: number;
+            /**
+             * Written Pending
+             * @default 0
+             */
+            written_pending: number;
             /** Id */
             id: string;
             /** Task Id */
@@ -1104,10 +1225,6 @@ export interface components {
             answers: {
                 [key: string]: string;
             };
-            /** Score */
-            score: number;
-            /** Max Score */
-            max_score: number;
             /**
              * Review Status
              * @enum {string}
@@ -1165,6 +1282,25 @@ export interface components {
         };
         /** AttemptSummary */
         AttemptSummary: {
+            /** Score */
+            score: number | null;
+            /** Max Score */
+            max_score: number | null;
+            /**
+             * Written Total
+             * @default 0
+             */
+            written_total: number;
+            /**
+             * Written Count
+             * @default 0
+             */
+            written_count: number;
+            /**
+             * Written Pending
+             * @default 0
+             */
+            written_pending: number;
             /** Id */
             id: string;
             /** Task Id */
@@ -1176,10 +1312,6 @@ export interface components {
              * Format: date-time
              */
             submitted_at: string;
-            /** Score */
-            score: number;
-            /** Max Score */
-            max_score: number;
             /** Correct Count */
             correct_count: number;
             /** Wrong Count */
@@ -1197,6 +1329,10 @@ export interface components {
         };
         /** BankQuestion */
         BankQuestion: {
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Self Max Score */
+            self_max_score?: number | null;
             /** Id */
             id: string;
             /**
@@ -1204,7 +1340,7 @@ export interface components {
              * @default single
              * @enum {string}
              */
-            question_type: "single" | "multiple" | "variable" | "judgment";
+            question_type: "single" | "multiple" | "variable" | "judgment" | "written";
             /** Qid */
             qid: string;
             /** Number */
@@ -1305,6 +1441,11 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** ImportPreview */
         ImportPreview: {
@@ -1609,6 +1750,8 @@ export interface components {
             paper: string;
             /** Qid */
             qid: string;
+            /** Question Type */
+            question_type?: ("single" | "multiple" | "variable" | "judgment" | "written") | null;
             /** Seen */
             seen: boolean;
             /** Question Id */
@@ -1888,6 +2031,8 @@ export interface components {
             total: number;
             /** Answered */
             answered: number;
+            /** Hidden */
+            hidden: boolean;
         };
         /** OpenTasks */
         OpenTasks: {
@@ -1999,7 +2144,7 @@ export interface components {
              * @default single
              * @enum {string}
              */
-            question_type: "single" | "multiple" | "variable" | "judgment";
+            question_type: "single" | "multiple" | "variable" | "judgment" | "written";
             /** Module */
             module: string;
             /** Category */
@@ -2015,7 +2160,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "correct" | "wrong" | "unanswered";
+            outcome: "correct" | "wrong" | "unanswered" | "written";
             /** Question Id */
             question_id: string;
             /** Attempt Id */
@@ -2038,9 +2183,9 @@ export interface components {
             /** Stem */
             stem: string;
             /** Points */
-            points: number;
+            points: number | null;
             /** Earned */
-            earned: number;
+            earned: number | null;
             /** Seconds */
             seconds: number | null;
             /** Changed */
@@ -2258,6 +2403,10 @@ export interface components {
         };
         /** PreviewQuestion */
         PreviewQuestion: {
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Self Max Score */
+            self_max_score?: number | null;
             /** Qid */
             qid: string;
             /**
@@ -2265,7 +2414,7 @@ export interface components {
              * @default single
              * @enum {string}
              */
-            question_type: "single" | "multiple" | "variable" | "judgment";
+            question_type: "single" | "multiple" | "variable" | "judgment" | "written";
             /** Number */
             number: number;
             /** Stem */
@@ -2294,6 +2443,8 @@ export interface components {
             options: components["schemas"]["Option"][];
             /** Answer */
             answer: string;
+            /** Reference Answer */
+            reference_answer?: string | null;
             /**
              * Explanation
              * @description 纯文本；[[image:N]] 引用 explanation_images 中第 N 张图（从 1 开始）。
@@ -2307,6 +2458,10 @@ export interface components {
         };
         /** Question */
         Question: {
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Self Max Score */
+            self_max_score?: number | null;
             /** Id */
             id: string;
             /**
@@ -2314,7 +2469,7 @@ export interface components {
              * @default single
              * @enum {string}
              */
-            question_type: "single" | "multiple" | "variable" | "judgment";
+            question_type: "single" | "multiple" | "variable" | "judgment" | "written";
             /** Stem */
             stem: string;
             /** Options */
@@ -2336,12 +2491,16 @@ export interface components {
         };
         /** QuestionResult */
         QuestionResult: {
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Self Max Score */
+            self_max_score?: number | null;
             /**
              * Question Type
              * @default single
              * @enum {string}
              */
-            question_type: "single" | "multiple" | "variable" | "judgment";
+            question_type: "single" | "multiple" | "variable" | "judgment" | "written";
             /** Module */
             module: string;
             /** Category */
@@ -2357,11 +2516,21 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "correct" | "wrong" | "unanswered";
+            outcome: "correct" | "wrong" | "unanswered" | "written";
             /** Question Id */
             question_id: string;
             /** Correct Option Id */
-            correct_option_id: string;
+            correct_option_id: string | null;
+            /** Reference Answer */
+            reference_answer?: string | null;
+            /**
+             * Has Paper Answer
+             * @default false
+             */
+            has_paper_answer: boolean;
+            /** Paper Page Ids */
+            paper_page_ids?: string[];
+            self_assessment?: components["schemas"]["WrittenAssessment"] | null;
             /**
              * Explanation
              * @description 题源解析。[[image:N]] 引用本题解析数组的第 N 张图。
@@ -2381,6 +2550,64 @@ export interface components {
             question_id: string;
             /** Option Id */
             option_id: string;
+        };
+        /** ReportDay */
+        ReportDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Seconds */
+            seconds: number;
+            /** By Activity */
+            by_activity: {
+                [key: string]: number;
+            };
+            /** Planned Tasks */
+            planned_tasks: number;
+            /** Done Tasks */
+            done_tasks: number;
+            /** Entries */
+            entries: number;
+            /** Retellings */
+            retellings: number;
+            /** Checks */
+            checks: number;
+            /** Attempts */
+            attempts: number;
+            /** Objective Total */
+            objective_total: number;
+            /** Objective Correct */
+            objective_correct: number;
+            /** Independent Total */
+            independent_total: number;
+            /** Independent Correct */
+            independent_correct: number;
+            /** Written */
+            written: number;
+        };
+        /** ReportPeriod */
+        ReportPeriod: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Through
+             * Format: date
+             */
+            through: string;
+            /** Planned Minutes */
+            planned_minutes: number | null;
+            /** Days */
+            days: components["schemas"]["ReportDay"][];
         };
         /** ReviewAdoption */
         ReviewAdoption: {
@@ -2440,6 +2667,42 @@ export interface components {
              * @enum {string}
              */
             mode: "rules" | "local";
+        };
+        /** SearchGroup */
+        SearchGroup: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "knowledge" | "material" | "question" | "review" | "plan";
+            /** Total */
+            total: number;
+            /** Results */
+            results: components["schemas"]["SearchResult"][];
+        };
+        /** SearchInput */
+        SearchInput: {
+            /** Query */
+            query: string;
+            /**
+             * Scope
+             * @default all
+             */
+            scope: "all" | ("knowledge" | "material" | "question" | "review" | "plan");
+        };
+        /** SearchResponse */
+        SearchResponse: {
+            /** Groups */
+            groups: components["schemas"]["SearchGroup"][];
+        };
+        /** SearchResult */
+        SearchResult: {
+            /** Title */
+            title: string;
+            /** Snippet */
+            snippet: string;
+            /** Url */
+            url: string;
         };
         /** StudyEntry */
         StudyEntry: {
@@ -2580,6 +2843,11 @@ export interface components {
         TaskResponse: {
             task: components["schemas"]["Task"];
         };
+        /** TaskVisibility */
+        TaskVisibility: {
+            /** Hidden */
+            hidden: boolean;
+        };
         /** TimerCommand */
         TimerCommand: {
             /**
@@ -2611,6 +2879,19 @@ export interface components {
             /** Base Revision */
             base_revision: number;
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
         /** WeekPlan */
         WeekPlan: {
             /**
@@ -2620,6 +2901,39 @@ export interface components {
             day: string;
             /** Planned Minutes */
             planned_minutes: number | null;
+        };
+        /** WeekReport */
+        WeekReport: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            current: components["schemas"]["ReportPeriod"];
+            previous: components["schemas"]["ReportPeriod"];
+        };
+        /** WrittenAssessment */
+        WrittenAssessment: {
+            /** Score */
+            score: number | null;
+            /** Reflection */
+            reflection: string;
+            /** Version */
+            version: number;
+            /**
+             * Assessed At
+             * Format: date-time
+             */
+            assessed_at: string;
+        };
+        /** WrittenAssessmentInput */
+        WrittenAssessmentInput: {
+            /** Score */
+            score: number | null;
+            /** Reflection */
+            reflection: string;
+            /** Version */
+            version: number;
         };
     };
     responses: never;
@@ -2729,7 +3043,101 @@ export interface operations {
             };
         };
     };
+    previewMixedImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description 指定的记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模板过大 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 导入内容、选题或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     downloadStarter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            /** @description 指定的记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模板过大 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 导入内容、选题或请求格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    downloadMixed: {
         parameters: {
             query?: never;
             header?: never;
@@ -4995,6 +5403,70 @@ export interface operations {
             };
         };
     };
+    getWeekReport: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekReport"];
+                };
+            };
+            /** @description 日期、检索内容或范围无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    searchWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description 日期、检索内容或范围无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getTodayTask: {
         parameters: {
             query?: never;
@@ -5017,7 +5489,9 @@ export interface operations {
     };
     getOpenTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                include_hidden?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5031,6 +5505,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpenTasks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setTaskVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskVisibility"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 任务不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 模考或已交任务不能收起或恢复 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式错误 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -5361,6 +5895,60 @@ export interface operations {
                 };
             };
             /** @description 请求格式错误 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assessWrittenAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WrittenAssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenAssessment"];
+                };
+            };
+            /** @description 作答或题目不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 自评已在其他窗口更新 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 题型、自评分数或反思无效 */
             422: {
                 headers: {
                     [name: string]: unknown;

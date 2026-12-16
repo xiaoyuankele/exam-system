@@ -177,7 +177,7 @@ def _candidates(rows, text):
         if len(matches) != 1 or len(questions[number]) != 1:
             continue
         row = questions[number][0]
-        if row["selected"] is not None:
+        if row["selected"] is not None or row["question_type"] == "written":
             continue
         answer = re.fullmatch(r"(?:第\s*)?[0-9]+(?:\s*题\s*[:.、]?|\s*[:.、]|\s+)\s*([\w-]+(?:[,、]\s*[A-Z])*)", matches[0])
         if answer:

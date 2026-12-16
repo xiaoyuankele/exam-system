@@ -3,7 +3,7 @@
 import re
 
 
-TYPES = {"单选": "single", "多选": "multiple", "不定项": "variable", "判断": "judgment"}
+TYPES = {"单选": "single", "多选": "multiple", "不定项": "variable", "判断": "judgment", "主观题": "written"}
 COMBINATIONS = {"multiple", "variable"}
 
 

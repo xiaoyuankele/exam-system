@@ -15,7 +15,12 @@ def _unicode_text(value: str) -> str:
 
 Text = Annotated[str, AfterValidator(_unicode_text)]
 TaskKind = Literal["practice", "mock", "paper"]
-QuestionType = Literal["single", "multiple", "variable", "judgment"]
+QuestionType = Literal["single", "multiple", "variable", "judgment", "written"]
+
+
+class WritingLimits(BaseModel):
+    word_limit: int | None = None
+    self_max_score: int | None = None
 
 
 class QuestionImage(BaseModel):
@@ -36,7 +41,7 @@ class Material(BaseModel):
     images: list[QuestionImage]
 
 
-class Question(BaseModel):
+class Question(WritingLimits):
     id: str
     question_type: QuestionType = "single"
     stem: str
@@ -65,6 +70,12 @@ class OpenTask(BaseModel):
     deadline: AwareDatetime | None
     total: int
     answered: int
+    hidden: bool
+
+
+class TaskVisibility(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    hidden: bool
 
 
 class OpenTasks(BaseModel):
@@ -86,7 +97,7 @@ class TaskResponse(BaseModel):
     task: Task
 
 
-class PreviewQuestion(BaseModel):
+class PreviewQuestion(WritingLimits):
     qid: str
     question_type: QuestionType = "single"
     number: int
@@ -97,6 +108,7 @@ class PreviewQuestion(BaseModel):
     status: Literal["new", "duplicate", "revised"]
     options: list[Option]
     answer: str
+    reference_answer: str | None = None
     explanation: str = Field(description="纯文本；[[image:N]] 引用 explanation_images 中第 N 张图（从 1 开始）。")
     explanation_images: list[QuestionImage]
     material: Material | None
@@ -116,7 +128,7 @@ class ImportResult(BaseModel):
     revised: int
 
 
-class BankQuestion(BaseModel):
+class BankQuestion(WritingLimits):
     id: str
     question_type: QuestionType = "single"
     qid: str
@@ -170,7 +182,7 @@ class PracticeResult(BaseModel):
 
 class Submission(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    answers: dict[str, str]
+    answers: dict[Text, Text]
     decision_versions: dict[Text, Annotated[int, Field(gt=0)]] = Field(
         default_factory=dict, description="已读取的全部决策版本。空对象表示该任务还没有草稿。"
     )
@@ -202,7 +214,7 @@ class AnnotationList(BaseModel):
 
 Confidence = Literal["unknown", "independent", "assisted", "guess"]
 Mode = Literal["unknown", "independent", "assisted", "guess", "repeat"]
-Outcome = Literal["correct", "wrong", "unanswered"]
+Outcome = Literal["correct", "wrong", "unanswered", "written"]
 
 
 class DecisionInput(BaseModel):
@@ -213,7 +225,7 @@ class DecisionInput(BaseModel):
     confidence: Confidence
     seconds: int | None = Field(ge=0)
     choices: list[str]
-    selected: str | None
+    selected: Text | None
     version: int | None = Field(default=None, ge=0, description="新建传 0，编辑传上次读取的版本号。")
 
 
@@ -236,8 +248,23 @@ class ClassifiedResult(BaseModel):
     question_id: str
 
 
-class QuestionResult(ClassifiedResult):
-    correct_option_id: str
+class WrittenAssessmentInput(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+    score: float | None = Field(ge=0)
+    reflection: Text = Field(max_length=20000)
+    version: int = Field(ge=0)
+
+
+class WrittenAssessment(WrittenAssessmentInput):
+    assessed_at: AwareDatetime
+
+
+class QuestionResult(ClassifiedResult, WritingLimits):
+    correct_option_id: str | None
+    reference_answer: str | None = None
+    has_paper_answer: bool = False
+    paper_page_ids: list[str] = Field(default_factory=list)
+    self_assessment: WrittenAssessment | None = None
     explanation: str = Field(description="题源解析。[[image:N]] 引用本题解析数组的第 N 张图。")
     explanation_images: list[QuestionImage]
 
@@ -251,8 +278,8 @@ class PerformanceRow(ClassifiedResult):
     number: int | None
     position: int
     stem: str
-    points: int
-    earned: int
+    points: int | None
+    earned: int | None
     seconds: int | None
     changed: bool
     kind: Literal["practice", "mock", "paper"]
@@ -263,13 +290,19 @@ class Performance(BaseModel):
     rows: list[PerformanceRow]
 
 
-class AttemptSummary(BaseModel):
+class AttemptScore(BaseModel):
+    score: int | None
+    max_score: int | None
+    written_total: int = 0
+    written_count: int = 0
+    written_pending: int = 0
+
+
+class AttemptSummary(AttemptScore):
     id: str
     task_id: str
     title: str
     submitted_at: AwareDatetime
-    score: int
-    max_score: int
     correct_count: int
     wrong_count: int
     unanswered_count: int
@@ -303,12 +336,10 @@ class AttemptReview(BaseModel):
     items: list[ReviewItem]
 
 
-class Attempt(BaseModel):
+class Attempt(AttemptScore):
     id: str
     task_id: str
     answers: dict[str, str]
-    score: int
-    max_score: int
     review_status: Literal["not_started", "running", "ready", "failed"]
     review: AttemptReview | None
     review_error: str | None = None

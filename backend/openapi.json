@@ -123,6 +123,57 @@
         }
       }
     },
+    "/api/bank/imports/mixed": {
+      "post": {
+        "tags": [
+          "题库"
+        ],
+        "summary": "Starter Import",
+        "operationId": "previewMixedImport",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的记录不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "模板过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "导入内容、选题或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bank/starter.md": {
       "get": {
         "tags": [
@@ -130,6 +181,57 @@
         ],
         "summary": "Starter Template",
         "operationId": "downloadStarter",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定的记录不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "模板过大",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "导入内容、选题或请求格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bank/mixed.md": {
+      "get": {
+        "tags": [
+          "题库"
+        ],
+        "summary": "Starter Template",
+        "operationId": "downloadMixed",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3174,6 +3276,97 @@
         }
       }
     },
+    "/api/reports/week": {
+      "get": {
+        "tags": [
+          "每周回顾与查找"
+        ],
+        "summary": "Report",
+        "operationId": "getWeekReport",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期、检索内容或范围无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/search": {
+      "post": {
+        "tags": [
+          "每周回顾与查找"
+        ],
+        "summary": "Search Workspace",
+        "operationId": "searchWorkspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期、检索内容或范围无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/today": {
       "get": {
         "summary": "Get Today",
@@ -3196,6 +3389,18 @@
       "get": {
         "summary": "Get Open Tasks",
         "operationId": "getOpenTasks",
+        "parameters": [
+          {
+            "name": "include_hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Hidden"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3203,6 +3408,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OpenTasks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/visibility": {
+      "put": {
+        "summary": "Set Task Visibility",
+        "operationId": "setTaskVisibility",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskVisibility"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "模考或已交任务不能收起或恢复",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求格式错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -3640,6 +3917,84 @@
         }
       }
     },
+    "/api/attempts/{attempt_id}/written/{question_id}": {
+      "put": {
+        "summary": "Assess Written",
+        "operationId": "assessWrittenAnswer",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Attempt Id"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WrittenAssessmentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenAssessment"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "作答或题目不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "自评已在其他窗口更新",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "题型、自评分数或反思无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/attempts/{id}/study-time": {
       "put": {
         "summary": "Record Mock Time",
@@ -3938,6 +4293,43 @@
       },
       "Attempt": {
         "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "max_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Score"
+          },
+          "written_total": {
+            "type": "integer",
+            "title": "Written Total",
+            "default": 0
+          },
+          "written_count": {
+            "type": "integer",
+            "title": "Written Count",
+            "default": 0
+          },
+          "written_pending": {
+            "type": "integer",
+            "title": "Written Pending",
+            "default": 0
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -3952,14 +4344,6 @@
             },
             "type": "object",
             "title": "Answers"
-          },
-          "score": {
-            "type": "integer",
-            "title": "Score"
-          },
-          "max_score": {
-            "type": "integer",
-            "title": "Max Score"
           },
           "review_status": {
             "type": "string",
@@ -4052,11 +4436,11 @@
         },
         "type": "object",
         "required": [
+          "score",
+          "max_score",
           "id",
           "task_id",
           "answers",
-          "score",
-          "max_score",
           "review_status",
           "review",
           "annotations",
@@ -4113,6 +4497,43 @@
       },
       "AttemptSummary": {
         "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "max_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Score"
+          },
+          "written_total": {
+            "type": "integer",
+            "title": "Written Total",
+            "default": 0
+          },
+          "written_count": {
+            "type": "integer",
+            "title": "Written Count",
+            "default": 0
+          },
+          "written_pending": {
+            "type": "integer",
+            "title": "Written Pending",
+            "default": 0
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -4129,14 +4550,6 @@
             "type": "string",
             "format": "date-time",
             "title": "Submitted At"
-          },
-          "score": {
-            "type": "integer",
-            "title": "Score"
-          },
-          "max_score": {
-            "type": "integer",
-            "title": "Max Score"
           },
           "correct_count": {
             "type": "integer",
@@ -4174,12 +4587,12 @@
         },
         "type": "object",
         "required": [
+          "score",
+          "max_score",
           "id",
           "task_id",
           "title",
           "submitted_at",
-          "score",
-          "max_score",
           "correct_count",
           "wrong_count",
           "unanswered_count"
@@ -4188,6 +4601,28 @@
       },
       "BankQuestion": {
         "properties": {
+          "word_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "self_max_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Max Score"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -4198,7 +4633,8 @@
               "single",
               "multiple",
               "variable",
-              "judgment"
+              "judgment",
+              "written"
             ],
             "title": "Question Type",
             "default": "single"
@@ -4498,6 +4934,19 @@
           "message"
         ],
         "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
       },
       "ImportPreview": {
         "properties": {
@@ -5294,6 +5743,24 @@
             "type": "string",
             "title": "Qid"
           },
+          "question_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "single",
+                  "multiple",
+                  "variable",
+                  "judgment",
+                  "written"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Type"
+          },
           "seen": {
             "type": "boolean",
             "title": "Seen"
@@ -6087,6 +6554,10 @@
           "answered": {
             "type": "integer",
             "title": "Answered"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
           }
         },
         "type": "object",
@@ -6097,7 +6568,8 @@
           "started_at",
           "deadline",
           "total",
-          "answered"
+          "answered",
+          "hidden"
         ],
         "title": "OpenTask"
       },
@@ -6382,7 +6854,8 @@
               "single",
               "multiple",
               "variable",
-              "judgment"
+              "judgment",
+              "written"
             ],
             "title": "Question Type",
             "default": "single"
@@ -6415,7 +6888,8 @@
             "enum": [
               "correct",
               "wrong",
-              "unanswered"
+              "unanswered",
+              "written"
             ],
             "title": "Outcome"
           },
@@ -6464,11 +6938,25 @@
             "title": "Stem"
           },
           "points": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Points"
           },
           "earned": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Earned"
           },
           "seconds": {
@@ -7031,6 +7519,28 @@
       },
       "PreviewQuestion": {
         "properties": {
+          "word_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "self_max_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Max Score"
+          },
           "qid": {
             "type": "string",
             "title": "Qid"
@@ -7041,7 +7551,8 @@
               "single",
               "multiple",
               "variable",
-              "judgment"
+              "judgment",
+              "written"
             ],
             "title": "Question Type",
             "default": "single"
@@ -7088,6 +7599,17 @@
           "answer": {
             "type": "string",
             "title": "Answer"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
           },
           "explanation": {
             "type": "string",
@@ -7136,6 +7658,28 @@
       },
       "Question": {
         "properties": {
+          "word_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "self_max_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Max Score"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -7146,7 +7690,8 @@
               "single",
               "multiple",
               "variable",
-              "judgment"
+              "judgment",
+              "written"
             ],
             "title": "Question Type",
             "default": "single"
@@ -7225,13 +7770,36 @@
       },
       "QuestionResult": {
         "properties": {
+          "word_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "self_max_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Max Score"
+          },
           "question_type": {
             "type": "string",
             "enum": [
               "single",
               "multiple",
               "variable",
-              "judgment"
+              "judgment",
+              "written"
             ],
             "title": "Question Type",
             "default": "single"
@@ -7264,7 +7832,8 @@
             "enum": [
               "correct",
               "wrong",
-              "unanswered"
+              "unanswered",
+              "written"
             ],
             "title": "Outcome"
           },
@@ -7273,8 +7842,48 @@
             "title": "Question Id"
           },
           "correct_option_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Correct Option Id"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          },
+          "has_paper_answer": {
+            "type": "boolean",
+            "title": "Has Paper Answer",
+            "default": false
+          },
+          "paper_page_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paper Page Ids"
+          },
+          "self_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WrittenAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "explanation": {
             "type": "string",
@@ -7338,6 +7947,142 @@
           "option_id"
         ],
         "title": "RecognitionCandidate"
+      },
+      "ReportDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds"
+          },
+          "by_activity": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "theory",
+                "practice",
+                "mock",
+                "review"
+              ]
+            },
+            "type": "object",
+            "title": "By Activity"
+          },
+          "planned_tasks": {
+            "type": "integer",
+            "title": "Planned Tasks"
+          },
+          "done_tasks": {
+            "type": "integer",
+            "title": "Done Tasks"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "retellings": {
+            "type": "integer",
+            "title": "Retellings"
+          },
+          "checks": {
+            "type": "integer",
+            "title": "Checks"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "objective_total": {
+            "type": "integer",
+            "title": "Objective Total"
+          },
+          "objective_correct": {
+            "type": "integer",
+            "title": "Objective Correct"
+          },
+          "independent_total": {
+            "type": "integer",
+            "title": "Independent Total"
+          },
+          "independent_correct": {
+            "type": "integer",
+            "title": "Independent Correct"
+          },
+          "written": {
+            "type": "integer",
+            "title": "Written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "seconds",
+          "by_activity",
+          "planned_tasks",
+          "done_tasks",
+          "entries",
+          "retellings",
+          "checks",
+          "attempts",
+          "objective_total",
+          "objective_correct",
+          "independent_total",
+          "independent_correct",
+          "written"
+        ],
+        "title": "ReportDay"
+      },
+      "ReportPeriod": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "through": {
+            "type": "string",
+            "format": "date",
+            "title": "Through"
+          },
+          "planned_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Minutes"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ReportDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "through",
+          "planned_minutes",
+          "days"
+        ],
+        "title": "ReportPeriod"
       },
       "ReviewAdoption": {
         "properties": {
@@ -7527,6 +8272,114 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ReviewRequest"
+      },
+      "SearchGroup": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "knowledge",
+              "material",
+              "question",
+              "review",
+              "plan"
+            ],
+            "title": "Scope"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "total",
+          "results"
+        ],
+        "title": "SearchGroup"
+      },
+      "SearchInput": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "all"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "knowledge",
+                  "material",
+                  "question",
+                  "review",
+                  "plan"
+                ]
+              }
+            ],
+            "title": "Scope",
+            "default": "all"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "SearchInput"
+      },
+      "SearchResponse": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SearchGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups"
+        ],
+        "title": "SearchResponse"
+      },
+      "SearchResult": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "snippet",
+          "url"
+        ],
+        "title": "SearchResult"
       },
       "StudyEntry": {
         "properties": {
@@ -7882,6 +8735,20 @@
         ],
         "title": "TaskResponse"
       },
+      "TaskVisibility": {
+        "properties": {
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "title": "TaskVisibility"
+      },
       "TimerCommand": {
         "properties": {
           "id": {
@@ -7993,6 +8860,46 @@
         ],
         "title": "TranscriptInput"
       },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
       "WeekPlan": {
         "properties": {
           "day": {
@@ -8021,6 +8928,102 @@
           "planned_minutes"
         ],
         "title": "WeekPlan"
+      },
+      "WeekReport": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "current": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "current",
+          "previous"
+        ],
+        "title": "WeekReport"
+      },
+      "WrittenAssessment": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "reflection": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Reflection"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "assessed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Assessed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score",
+          "reflection",
+          "version",
+          "assessed_at"
+        ],
+        "title": "WrittenAssessment"
+      },
+      "WrittenAssessmentInput": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "reflection": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Reflection"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score",
+          "reflection",
+          "version"
+        ],
+        "title": "WrittenAssessmentInput"
       }
     }
   }

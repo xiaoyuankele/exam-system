@@ -6,6 +6,7 @@ import { errorMessage, useRead } from '../useRead'
 import { shiftDay } from '../studyTime'
 import { EntryContent, LearningDialog } from './RecordDialog'
 import { actions, localDay, modeNames, practiceUrl, sourceText } from './summary'
+import { typeNames } from '../objective'
 import { locationText, materialUrl } from '../materials/format'
 
 function LinkDialog({ topic, onClose, onSaved }: {
@@ -44,7 +45,7 @@ function LinkDialog({ topic, onClose, onSaved }: {
           <input type="checkbox" disabled={busy} checked={selected.includes(question.id)}
             onChange={event => setSelected(event.target.checked
               ? [...selected, question.id] : selected.filter(id => id !== question.id))} />
-          <span><small>{question.paper} · 第 {question.number} 题 · {question.qid}</small>{question.stem}</span>
+          <span><small>{question.paper} · 第 {question.number} 题 · {question.qid} · {typeNames[question.question_type ?? 'single']}</small>{question.stem}</span>
         </label>)}
         {!choices.length && <p>没有匹配的可选题目。<a href="/bank">前往题库</a></p>}
       </div>
@@ -84,7 +85,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
   }
   const openPractice = topic.practices.find(practice => !practice.attempt_id)
   const expandedDay = topic.records.some(record => record.day === selectedDay) ? selectedDay : topic.records[0]?.day
-  const available = topic.links.some(link => link.question_id && !link.seen
+  const available = topic.links.some(link => link.question_id && link.question_type !== 'written' && !link.seen
     && !topic.practices.some(practice => practice.question_id === link.question_id))
 
   async function run(request: () => Promise<void>, message?: string) {
@@ -168,7 +169,9 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
           {!topic.links.length && <p>待补题。可以从题库选择一道还没做过的题。</p>}
           {topic.links.map(link => <div className="learn-reference" key={JSON.stringify([link.paper, link.qid])}>
             <span>{link.paper} · {link.number == null ? link.qid : '第 ' + link.number + ' 题'}</span>
-            <small>{!link.question_id ? '待关联' : link.seen ? '已见例题' : '已关联'}</small>
+            {link.question_type === 'written' && link.question_id
+              ? <a href={'/bank?question=' + encodeURIComponent(link.question_id)}>主观练笔 · 去题库</a>
+              : <small>{!link.question_id ? '待关联' : link.seen ? '已见例题' : '已关联'}</small>}
           </div>)}
         </section>
       </div>

@@ -3,6 +3,7 @@ import { getAttempt, getStudyTime, getTask, type LearningConcept } from '../api'
 import { outcomeText } from '../AnswerComparison'
 import { optionLabels } from '../QuestionContent'
 import { answerText, isCombination } from '../objective'
+import { writtenNotes } from '../review/markdown'
 import { duration, shiftDay } from '../studyTime'
 import { LearningDialog } from './RecordDialog'
 import { entryFields, localDay, modeNames, practiceUrl, sourceText, statistics, weekOf } from './summary'
@@ -48,8 +49,11 @@ async function answerNotes(practice: LearningConcept['practices'][number]) {
   const result = attempt.results.find(item => item.question_id === practice.question_id)
   const lines = ['']
   if (question) lines.push('- 题干　' + plainText(question.stem))
-  lines.push('- 我的选择　' + (selected === undefined ? '未答' : option(selected)))
-  lines.push('- 参考答案　' + (result ? option(result.correct_option_id) : '未记录'))
+  if (result?.question_type === 'written' || question?.question_type === 'written') lines.push(...writtenNotes(selected, result))
+  else {
+    lines.push('- 我的选择　' + (selected === undefined ? '未答' : option(selected)))
+    lines.push('- 参考答案　' + (result?.correct_option_id == null ? '未记录' : option(result.correct_option_id)))
+  }
   for (const annotation of attempt.annotations) {
     if (annotation.question_id !== practice.question_id) continue
     const target = annotation.option_id === null ? '题干' : '选项 ' + (labels.get(annotation.option_id) ?? annotation.option_id)

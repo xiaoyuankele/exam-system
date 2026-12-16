@@ -11,13 +11,14 @@ from .models import (
 
 
 STARTER_FILE = Path(__file__).resolve().parents[1] / "content" / "analysis-starter.md"
+MIXED_FILE = STARTER_FILE.with_name("mixed-practice.md")
 
 
-def _starter_bytes():
+def _template_bytes(file):
     try:
-        if STARTER_FILE.resolve() != STARTER_FILE or not STARTER_FILE.is_file():
+        if file.resolve() != file or not file.is_file():
             raise FileNotFoundError
-        with STARTER_FILE.open("rb") as stream:
+        with file.open("rb") as stream:
             raw = stream.read(bank_parser.MAX_FILE_BYTES + 1)
     except (OSError, RuntimeError) as exc:
         raise StoreError(404, "starter_unavailable", "找不到内置原创专项，请检查题包文件是否完整。") from exc
@@ -63,6 +64,8 @@ def bank_router(path: Path) -> APIRouter:
 
     starter_errors = {404: missing, 413: {"model": ErrorResponse, "description": "模板过大"}, 422: invalid}
 
+    @router.post("/imports/mixed", response_model=ImportPreview, responses=starter_errors,
+                 operation_id="previewMixedImport")
     @router.post("/imports/starter", response_model=ImportPreview, responses=starter_errors,
                  operation_id="previewStarterImport")
     async def starter_import(request: Request):
@@ -71,17 +74,21 @@ def bank_router(path: Path) -> APIRouter:
         async for chunk in request.stream():
             if chunk:
                 raise StoreError(422, "invalid_starter_request", "原创专项无需上传内容。")
-        raw = await run_in_threadpool(_starter_bytes)
+        file = MIXED_FILE if request.url.path.endswith("/mixed") else STARTER_FILE
+        raw = await run_in_threadpool(_template_bytes, file)
         parsed = await run_in_threadpool(bank_parser.parse_markdown, raw)
         return await run_in_threadpool(bank_store.preview, path, *parsed)
 
+    @router.get("/mixed.md", response_class=Response, operation_id="downloadMixed",
+                responses={**starter_errors, 200: {"content": {"text/markdown": {"schema": {"type": "string"}}}}})
     @router.get("/starter.md", response_class=Response, operation_id="downloadStarter",
                 responses={**starter_errors, 200: {"content": {"text/markdown": {"schema": {"type": "string"}}}}})
     def starter_template(request: Request):
         if request.query_params:
             raise StoreError(422, "invalid_starter_request", "只提供内置 Markdown 模板。")
-        return Response(_starter_bytes(), media_type="text/markdown", headers={
-            "Content-Disposition": 'attachment; filename="analysis-starter.md"',
+        file = MIXED_FILE if request.url.path.endswith("/mixed.md") else STARTER_FILE
+        return Response(_template_bytes(file), media_type="text/markdown", headers={
+            "Content-Disposition": f'attachment; filename="{file.name}"',
             "X-Content-Type-Options": "nosniff",
         })
 

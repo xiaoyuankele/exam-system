@@ -171,10 +171,12 @@ def _save_version(connection, paper, question, fingerprint, version):
     source = f"ERRRC/xingcezhenti · {paper}" if "网友回忆版" in paper else paper
     connection.execute("""
         INSERT INTO question_versions
-            (id, question_key, version, source, stem, options_json, correct_option_id, question_type)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (id, question_key, version, source, stem, options_json, correct_option_id, question_type,
+             word_limit, self_max_score, reference_answer)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (question_id, key, version, source,
-          question["stem"], _json(question["options"]), question["answer"], question.get("question_type", "single")))
+          question["stem"], _json(question["options"]), question["answer"], question.get("question_type", "single"),
+          question.get("word_limit"), question.get("self_max_score"), question.get("reference_answer")))
 
     material = question["material"]
     material_version_id = None
@@ -256,7 +258,7 @@ def commit(path, import_id):
 def list_questions(path):
     with _transaction(path) as connection:
         rows = connection.execute("""
-            SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem, q.question_type,
+            SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem, q.question_type, q.word_limit, q.self_max_score,
                    COALESCE(c.module, '未分类') AS module, COALESCE(c.category, '未分类') AS category,
                    COALESCE(c.topic, '未分类') AS topic
             FROM bank_current b JOIN question_versions q ON q.id = b.question_id

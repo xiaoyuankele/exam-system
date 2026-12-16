@@ -113,7 +113,7 @@ def _question_evidence(connection, topics, concepts, by_concept, aliases):
     assignments = defaultdict(set)
     available = defaultdict(list)
     rows = connection.execute("""
-        SELECT b.question_id, b.paper, b.qid, q.question_key, c.module, c.category, c.topic
+        SELECT b.question_id, b.paper, b.qid, q.question_key, q.question_type, c.module, c.category, c.topic
         FROM bank_current b JOIN question_versions q ON q.id = b.question_id
         LEFT JOIN question_classifications c ON c.question_key = q.question_key
         ORDER BY b.paper, b.number, b.qid
@@ -128,7 +128,7 @@ def _question_evidence(connection, topics, concepts, by_concept, aliases):
             if key not in topics:
                 topics[key] = _topic(row["module"], row["category"], row["topic"])
             keys.add(key)
-        if stable not in unavailable and row["question_id"] not in excluded_ids:
+        if row["question_type"] != "written" and stable not in unavailable and row["question_id"] not in excluded_ids:
             for key in keys:
                 available[key].append(row)
 
@@ -137,6 +137,8 @@ def _question_evidence(connection, topics, concepts, by_concept, aliases):
     verified = {}
     current = defaultdict(Counter)
     for row in performance.report_rows(connection):
+        if row["question_type"] == "written":
+            continue
         for key in assignments.get(row["question_key"], ()):
             topic = topics[key]
             if row["mode"] == "independent" and row["outcome"] in ("correct", "wrong"):
@@ -256,6 +258,7 @@ def practice(path, module, topic):
         if item is None:
             raise StoreError(404, "topic_not_found", "找不到该模块下的考点。")
         if item["open_task_id"]:
+            learning.resume_practice(connection, item["open_task_id"])
             return {"task_id": item["open_task_id"], "concept_id": item["open_concept_id"]}
         if not candidates[key]:
             raise StoreError(409, "no_new_question", "该考点还缺未见过的新题，请先关联或导入题目。")

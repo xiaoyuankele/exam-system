@@ -18,14 +18,15 @@ export function groupBy(rows: PerformanceRow[], key: keyof PerformanceRow) {
 }
 
 export function summarize(rows: PerformanceRow[]) {
+  rows = rows.filter(row => row.question_type !== 'written')
   let earned = 0
   let points = 0
   let correct = 0
   let seconds = 0
   let unknown = 0
   for (const row of rows) {
-    earned += row.earned
-    points += row.points
+    earned += row.earned ?? 0
+    points += row.points ?? 0
     if (row.outcome === 'correct') correct++
     if (row.seconds == null) unknown++
     else seconds += row.seconds

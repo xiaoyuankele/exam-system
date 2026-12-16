@@ -44,11 +44,11 @@ def _item(db, attempt_id, question_id):
     return row
 
 
-def state(db, attempt_id, facts):
+def state(db, attempt_id, facts, *, has_objective):
     from .local_review import available
 
     result = {"review": None, "review_status": "not_started", "review_error": None,
-              "local_review_available": available()}
+              "local_review_available": has_objective and available()}
     if not db.execute("SELECT 1 FROM schema_migrations WHERE version=14").fetchone():
         return result
     row = db.execute("SELECT * FROM attempt_reviews WHERE attempt_id = ?", (attempt_id,)).fetchone()
@@ -104,6 +104,20 @@ def _rule(question, selected, fact, notes):
     decision = fact.get("decision") or {}
     correct = question["correct_option_id"]
     kind = question.get("question_type", "single")
+    if kind == "written":
+        if selected:
+            record = f"已写正文，去除空白后共 {len(''.join(selected.split()))} 字。"
+        elif question.get("paper_page_ids"):
+            record = "仅有纸面作答，请回看原图中的关联区域。"
+        else:
+            record = "这道主观题未写。"
+        evidence = [record, *(label for label, _ in notes)]
+        if decision.get("note", "").strip():
+            evidence.append(f"当时的思路「{decision['note']}」")
+        done = bool(selected or question.get("paper_page_ids"))
+        prompt = "哪些表述能从材料中找到依据，还有哪些要点需要补充？" if done else "下次落笔前，先列出哪几个要点？"
+        source = "对照材料和参考答案" if question.get("reference_answer") else "回到题干和材料"
+        return ["written" if done else "unanswered"], evidence, prompt, source + "，逐条核对要点，再写下自己的反思。"
     combination = kind in objective.COMBINATIONS
     expected = objective.display(kind, correct)
     choice = objective.display(kind, selected) if selected else None
@@ -182,15 +196,25 @@ def prepare(db, attempt_id, *, refresh=False):
     concepts = _linked_concepts(db, row["task_id"])
     facts = performance.evidence(db, [attempt_id])
     items, counts = [], Counter()
+    written_total = written_count = 0
     order = ("wrong", "unanswered", "guess", "assisted", "changed", "uncertain")
     for q in questions:
         qid = q["id"]
         signals, evidence, prompt, suggestion = _rule(q, answers.get(qid), facts[attempt_id, qid], notes[qid])
-        counts.update(signals)
+        if q.get("question_type") == "written":
+            written_total += 1
+            written_count += "written" in signals
+        else:
+            counts.update(signals)
         rank = next((i for i, signal in enumerate(order) if signal in signals), len(order))
         items.append((rank, qid, signals, evidence, prompt, suggestion))
-    summary = (f"共 {len(items)} 题，练习分 {row['score']}/{row['max_score']}。"
-               f"答错 {counts['wrong']} 题，未答 {counts['unanswered']} 题，猜答 {counts['guess']} 题。")
+    summary = ""
+    if len(items) > written_total:
+        prefix = "客观题共" if written_total else "共"
+        summary = (f"{prefix} {len(items) - written_total} 题，练习分 {row['score']}/{row['max_score']}。"
+                   f"答错 {counts['wrong']} 题，未答 {counts['unanswered']} 题，猜答 {counts['guess']} 题。")
+    if written_total:
+        summary += f"主观题共 {written_total} 题，已写 {written_count} 题，未写 {written_total - written_count} 题，供本人自评。"
     if saved and saved["source"] == "local":
         count = db.execute("SELECT count(ai_prompt) FROM review_items WHERE attempt_id = ?", (attempt_id,)).fetchone()[0]
         summary += f"本机模型为其中 {count} 题选出了追问。"

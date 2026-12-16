@@ -25,7 +25,8 @@ export function ReviewHistory() {
   const [filter, setFilter] = useState('all')
   const attempts = state.status === 'ready' ? state.data.attempts : []
   const visible = attempts.filter(item => item.title.toLowerCase().includes(query.trim().toLowerCase())
-    && (filter === 'all' || (filter === 'wrong' ? item.wrong_count > 0 : item.unanswered_count > 0)))
+    && (filter === 'all' || (filter === 'wrong' ? item.wrong_count > 0 : filter === 'pending' ? item.written_pending > 0
+      : item.unanswered_count > 0 || item.written_count < item.written_total)))
   return (
     <section className="review-history" aria-labelledby="history-heading">
       <header className="review-history-heading">
@@ -56,6 +57,7 @@ export function ReviewHistory() {
             <div className="review-filters" role="group" aria-label="筛选交卷记录">
               {Object.entries({ all: '全部', wrong: '有错题', missed: '有未答' }).map(([key,label]) =>
                 <button key={key} aria-pressed={key === filter} onClick={() => setFilter(key)}>{label}</button>)}
+              {attempts.some(a => a.written_total) && <button aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')}>待自评</button>}
             </div>
           </div>
           {!visible.length && <p className="panel history-status">没有符合条件的交卷记录。</p>}
@@ -68,19 +70,25 @@ export function ReviewHistory() {
                     <div className="history-date">{kinds[attempt.kind ?? 'practice']} · <SubmissionTime timestamp={attempt.submitted_at} />
                       {attempt.kind === 'mock' && ' · 模考用时 ' + (attempt.duration_seconds == null ? '未知' : duration(attempt.duration_seconds))}
                     </div>
-                    <div className="history-counts">
+                    {attempt.max_score != null && <div className="history-counts">
                       <span>答对 {attempt.correct_count} 题</span>
                       <span>答错 {attempt.wrong_count} 题</span>
                       <span>未答 {attempt.unanswered_count} 题</span>
-                    </div>
+                    </div>}
+                    {attempt.written_total > 0 && <div className="history-counts">
+                      <span>主观题已写 {attempt.written_count} / {attempt.written_total} 题</span>
+                      <span>待自评 {attempt.written_pending} 题</span>
+                    </div>}
                   </div>
                   <div className="history-bar" aria-hidden>
-                    <i style={{ flexGrow: attempt.correct_count }} /><i style={{ flexGrow: attempt.wrong_count }} />
-                    <i style={{ flexGrow: attempt.unanswered_count }} />
+                    <i style={{ flexGrow: attempt.max_score == null ? attempt.written_count : attempt.correct_count }} /><i style={{ flexGrow: attempt.wrong_count }} />
+                    <i style={{ flexGrow: attempt.max_score == null ? attempt.written_total - attempt.written_count : attempt.unanswered_count }} />
                   </div>
                   <div className="history-score">
-                    <span>练习分</span>
-                    <strong>{attempt.score}</strong> / {attempt.max_score} 分
+                    {attempt.max_score == null ? <span>查看定稿</span> : <>
+                      <span>{attempt.written_total ? '客观题练习分' : '练习分'}</span>
+                      <strong>{attempt.score}</strong> / {attempt.max_score} 分
+                    </>}
                     <ArrowUpRight size={18} aria-hidden />
                   </div>
                 </a>

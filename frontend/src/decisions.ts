@@ -2,9 +2,9 @@ import { ApiError, getDecisions, saveDecision, type Answers, type Decision, type
 import { errorMessage } from './useRead'
 import { isChosen, isCombination, normalizeAnswer } from './objective'
 
-function blank(id: string, selected?: string): Decision {
+function blank(id: string, selected?: string, written = false): Decision {
   return { question_id: id, version: 0, note: '', excluded: [], uncertain: [], confidence: 'unknown',
-    seconds: null, selected: selected ?? null, choices: selected === undefined ? [] : [selected] }
+    seconds: null, selected: selected ?? null, choices: written || selected === undefined ? [] : [selected] }
 }
 
 function sameRecord(a: Decision, b: Decision) {
@@ -27,6 +27,7 @@ function readPending(task: Task): Pending[] {
       if (selected === undefined || ![record.excluded, record.uncertain].every(list =>
         Array.isArray(list) && list.every(id => ids.has(id)))) return false
       record.selected = selected
+      if (question.question_type === 'written') return !record.choices.length
       const choices = record.choices.map(value => value === '' && isCombination(question.question_type)
         ? '' : normalizeAnswer(question, value))
       if (choices.some(value => value === undefined)) return false
@@ -43,6 +44,7 @@ function readPending(task: Task): Pending[] {
 export function createDecisions(task: Task, initial: Decision[], legacy: Answers, update: () => void, locked: () => void,
   deadline: () => number | undefined) {
   const key = decisionDraftKey(task.id)
+  const written = new Set(task.questions.filter(q => q.question_type === 'written').map(q => q.id))
   const records = new Map(initial.map(record => [record.question_id, record]))
   const dirty = new Set<string>()
   const unconfirmed = new Map<string, Decision>()
@@ -63,7 +65,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
 
   for (const [id, option] of Object.entries(legacy)) {
     if (!records.has(id)) {
-      records.set(id, blank(id, option))
+      records.set(id, blank(id, option, written.has(id)))
       dirty.add(id)
     }
   }
@@ -104,7 +106,8 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
     dirty.add(id)
     remember()
     clearTimeout(delay)
-    if (task.kind === 'paper' || (task.kind === 'mock' && ('selected' in fields || (deadline() ?? Infinity) - performance.now() <= 10000))) {
+    if ((task.kind === 'paper' && !written.has(id)) ||
+        (task.kind === 'mock' && (('selected' in fields && !written.has(id)) || (deadline() ?? Infinity) - performance.now() <= 10000))) {
       if (!failed.has(id)) void flush(id)
     } else {
       delay = window.setTimeout(() => { if (!failed.has(id)) void flush(id) }, 500)
@@ -118,6 +121,10 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
     const multi = isCombination(question.question_type)
     let selected = optionId === null ? null : normalizeAnswer(question, optionId)
     if (selected === undefined) return
+    if (written.has(id)) {
+      if (record.selected !== selected) change(id, { selected })
+      return
+    }
     // A bubble toggles one letter. A confirmed OCR combination replaces the whole set.
     if (multi && selected?.length === 1) {
       const before = record.selected || ''

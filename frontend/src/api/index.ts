@@ -18,6 +18,8 @@ export type ReviewItem = Schemas['ReviewItem']
 export type ReviewCorrection = Schemas['ReviewCorrection']
 export type ReviewAdoption = Schemas['ReviewAdoption']
 export type ReviewMode = Schemas['ReviewRequest']['mode']
+export type WrittenAssessment = Schemas['WrittenAssessment']
+export type AssessmentInput = Schemas['WrittenAssessmentInput']
 export type QuestionResult = Schemas['QuestionResult']
 export type Decision = Schemas['Decision']
 export type PerformanceRow = Schemas['PerformanceRow']
@@ -126,6 +128,11 @@ export function correctReview(id: string, question: string, body: ReviewCorrecti
   return reviewRequest<ReviewItem>(reviewPath(id, question), 'PUT', body)
 }
 
+export function assessWritten(id: string, question: string, body: AssessmentInput) {
+  return reviewRequest<WrittenAssessment>('/api/attempts/' + encodeURIComponent(id) +
+    '/written/' + encodeURIComponent(question), 'PUT', body)
+}
+
 export function adoptReview(id: string, question: string, body: ReviewAdoption) {
   return reviewRequest<ReviewItem>(reviewPath(id, question) + '/adopt', 'POST', body)
 }
@@ -202,8 +209,8 @@ export function previewImport(file: File) {
   })
 }
 
-export function previewStarter() {
-  return request<ImportPreview>('/api/bank/imports/starter', { method: 'POST' })
+export function previewSample(sample: 'starter' | 'mixed') {
+  return request<ImportPreview>('/api/bank/imports/' + sample, { method: 'POST' })
 }
 
 export function commitImport(id: string) {

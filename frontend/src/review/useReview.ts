@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { generateReview, getAttempt, type Attempt, type ReviewItem, type ReviewMode } from '../api'
+import { generateReview, getAttempt, type Attempt, type ReviewItem, type ReviewMode, type WrittenAssessment } from '../api'
 import { errorMessage } from '../useRead'
 
 // A poll can start before a correction or adoption and arrive after its PUT/POST.
@@ -25,6 +25,14 @@ export function useReview(initial: Attempt | null) {
 
   const accept = useCallback((data: Attempt) => {
     setAttempt(previous => {
+      if (previous?.written_total) {
+        const saved = new Map(previous.results.map(item => [item.question_id, item.self_assessment]))
+        const results = data.results.map(item => {
+          const old = saved.get(item.question_id)
+          return old && old.version > (item.self_assessment?.version ?? 0) ? { ...item, self_assessment: old } : item
+        })
+        data = { ...data, results, written_pending: results.filter(item => item.outcome === 'written' && !item.self_assessment).length }
+      }
       if (!previous?.review || !data.review) return data
       const old = new Map(previous.review.items.map(item => [item.question_id, item]))
       return { ...data, review: { ...data.review, items: data.review.items.map(item => merge(item, old.get(item.question_id))) } }
@@ -46,7 +54,7 @@ export function useReview(initial: Attempt | null) {
   }, [id, accept])
 
   useEffect(() => {
-    if (!attempt?.review || pending) return
+    if (!(attempt?.review || attempt?.written_total) || pending) return
     function refresh() { if (!document.hidden) void reload() }
     function restore(event: PageTransitionEvent) { if (event.persisted) refresh() }
     window.addEventListener('focus', refresh)
@@ -55,7 +63,7 @@ export function useReview(initial: Attempt | null) {
       window.removeEventListener('focus', refresh)
       window.removeEventListener('pageshow', restore)
     }
-  }, [Boolean(attempt?.review), pending, reload])
+  }, [Boolean(attempt?.review || attempt?.written_total), pending, reload])
 
   useEffect(() => {
     if (attempt?.review_status !== 'running' || pending || error) return
@@ -86,7 +94,15 @@ export function useReview(initial: Attempt | null) {
       return { ...previous, review: { ...previous.review, items } }
     })
   }
-  return { attempt, pending, error, generate, update, reload }
+  function assess(id: string, saved: WrittenAssessment) {
+    setAttempt(previous => {
+      if (!previous) return previous
+      const results = previous.results.map(row => row.question_id === id && (row.self_assessment?.version ?? 0) < saved.version
+        ? { ...row, self_assessment: saved } : row)
+      return { ...previous, results, written_pending: results.filter(row => row.outcome === 'written' && !row.self_assessment).length }
+    })
+  }
+  return { attempt, pending, error, generate, update, reload, assess }
 }
 
 export type ReviewSession = ReturnType<typeof useReview>

@@ -80,6 +80,8 @@ def _requests(db, attempt_id):
     for item in selected:
         qid = item["question_id"]
         question = snapshot[qid]
+        if question.get("question_type") == "written":
+            continue
         decision = json.loads(item["payload"] or "{}")
         written = [decision.get("note", ""), *(text for _, text in notes[qid])]
         written = [s for note in written if (s := _excerpt(note, 100))][:3]
@@ -157,7 +159,8 @@ class ReviewService:
                 raise StoreError(409, "stopping", "服务正在关闭，请重启后再试。")
             with exam_transaction(self.path) as (db, _):
                 saved = review.prepare(db, attempt_id)
-                if mode == "local" and saved["source"] != "local" and saved["status"] != "running":
+                if (mode == "local" and saved["source"] != "local" and saved["status"] != "running"
+                        and db.execute("SELECT 1 FROM attempts WHERE id=? AND max_score > 0", (attempt_id,)).fetchone()):
                     if not available():
                         _fail(db, attempt_id, UNAVAILABLE)
                     elif items := _requests(db, attempt_id):

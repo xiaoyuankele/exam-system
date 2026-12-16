@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from . import exam_store, learning, materials
+from . import exam_store, learning, materials, written
 from .bank_api import bank_router
 from .knowledge_api import knowledge_router
 from .learning_api import learning_router
@@ -20,9 +20,10 @@ from .review_api import review_router
 from .study_time_api import study_time_router
 from .transfer import TransferManager
 from .transcription import Transcriber
+from .workspace_api import workspace_router
 from .models import (
     Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse, OpenTasks,
-    Submission, SubmissionResult, TaskResponse, TodayResponse,
+    Submission, SubmissionResult, TaskResponse, TaskVisibility, TodayResponse, WrittenAssessment, WrittenAssessmentInput,
 )
 
 
@@ -62,6 +63,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     app.include_router(paper_router(path))
     app.include_router(review_router(path))
     app.include_router(study_time_router(path))
+    app.include_router(workspace_router(path))
 
     @app.exception_handler(exam_store.StoreError)
     async def store_error(request: Request, exc: exam_store.StoreError):
@@ -87,8 +89,18 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
         return {**exam_store.today(path), "learning": learning.today_hint(path)}
 
     @app.get("/api/tasks/open", response_model=OpenTasks, operation_id="getOpenTasks")
-    def get_open_tasks():
-        return exam_store.open_tasks(path)
+    def get_open_tasks(include_hidden: bool = False):
+        return exam_store.open_tasks(path, include_hidden)
+
+    @app.put("/api/tasks/{task_id}/visibility", response_class=Response, status_code=204,
+             operation_id="setTaskVisibility", responses={
+                 404: {"model": ErrorResponse, "description": "任务不存在"},
+                 409: {"model": ErrorResponse, "description": "模考或已交任务不能收起或恢复"},
+                 422: {"model": ErrorResponse, "description": "请求格式错误"},
+             })
+    def set_task_visibility(task_id: str, body: TaskVisibility):
+        exam_store.set_visibility(path, task_id, body.hidden)
+        return Response(status_code=204)
 
     @app.get(
         "/api/tasks/{task_id}",
@@ -185,6 +197,18 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     )
     def get_attempt(attempt_id: str):
         return exam_store.attempt(path, attempt_id)
+
+    @app.put(
+        "/api/attempts/{attempt_id}/written/{question_id}", response_model=WrittenAssessment,
+        operation_id="assessWrittenAnswer",
+        responses={
+            404: {"model": ErrorResponse, "description": "作答或题目不存在"},
+            409: {"model": ErrorResponse, "description": "自评已在其他窗口更新"},
+            422: {"model": ErrorResponse, "description": "题型、自评分数或反思无效"},
+        },
+    )
+    def assess_written(attempt_id: str, question_id: str, body: WrittenAssessmentInput):
+        return written.assess(path, attempt_id, question_id, body.score, body.reflection, body.version)
 
     @app.put(
         "/api/attempts/{id}/study-time", response_class=Response, status_code=204,

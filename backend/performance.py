@@ -6,7 +6,7 @@ from datetime import date
 from . import objective
 from .bank_parser import IMAGE_MARKER
 from .bank_store import UNCLASSIFIED, _json, insert_practice
-from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction, exam_transaction, record_contact
+from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction, exam_transaction, record_contact, written_text
 
 
 def _decision(row):
@@ -25,6 +25,11 @@ def decisions(path, task_id):
 
 
 def _validate_options(options, kind, body):
+    if kind == "written":
+        if body["choices"] or body["excluded"] or body["uncertain"]:
+            raise StoreError(422, "invalid_marks", "主观题请直接保存正文，无需选项记录。")
+        body["selected"] = written_text(body["selected"])
+        return
     valid = {option["id"] for option in options}
     excluded = set(body["excluded"])
     uncertain = set(body["uncertain"])
@@ -173,15 +178,17 @@ def report_rows(connection, start=None, end=None):
             fact = facts[attempt["id"], qid]
             decision = fact["decision"]
             kind = question.get("question_type", "single")
-            choices = objective.history(kind, decision or {}, answers.get(qid))
+            written = kind == "written"
+            choices = [] if written else objective.history(kind, decision or {}, answers.get(qid))
             outcome = _outcome(question, answers)
+            earned = question["points"] if outcome == "correct" else 0
             stem = IMAGE_MARKER.sub("〔题图〕", question["stem"]) or "〔题图〕"
             rows.append({
                 "attempt_id": attempt["id"], "task_id": attempt["task_id"], "title": attempt["title"],
                 "day": attempt["day"], "question_id": qid, "question_key": question["question_key"],
                 "number": fact["number"], "position": position, "stem": " ".join(stem.split())[:120],
-                **result_fields(fact), "outcome": outcome, "points": question["points"],
-                "earned": question["points"] if outcome == "correct" else 0,
+                **result_fields(fact), "outcome": outcome, "points": None if written else question["points"],
+                "earned": None if written else earned,
                 "seconds": decision["seconds"] if decision else None, "changed": objective.changed(kind, choices),
                 "question_type": kind,
                 "hint_used": fact["hint_used"],

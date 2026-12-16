@@ -28,10 +28,15 @@ MAX_PREVIEW_BYTES = 8 * 1024 * 1024
 
 SECTION = re.compile(r"^(?:##[ \t]+材料[ \t]*(?P<material>\d+)|#{2,3}[ \t]+第\s*(?P<number>\d+)\s*题(?P<label>[^\n]*))[ \t]*$", re.M)
 TYPE_LINE = re.compile(r"^\*\*题型\*\*[ \t]*[：:][ \t]*([^\n]*)$", re.M)
+WRITING_LIMIT = re.compile(r"^\*\*(字数|分值)\*\*[ \t]*[：:][ \t]*([^\n]*)$", re.M)
+REFERENCE = re.compile(r"\*\*参考答案[：:]?\*\*[^\S\n]*[：:]?[^\S\n]*")
+RESERVED_HEADING = re.compile(r"\*\*\s*(?:(?:参考)?答案|(?:官方)?解析)(?=[\s：:*]|$)")
+PLAIN_HEADING = re.compile(r"^[^\S\n]*(?:(?:参\s*考\s*)?答\s*案|(?:官\s*方\s*)?解\s*析)[^\S\n]*[：:]", re.M)
+LABEL_LINE = re.compile(r"^[^\S\n]*(?:【(?:参考答案|答案|(?:官方)?解析)】|(?:参考答案|答案|(?:官方)?解析)[^\S\n]*$)", re.M)
 OPTION = re.compile(r"^[-*][ \t]+\*\*([A-Z])\*\*[.．、][ \t]*(.*)$", re.M)
-ANSWER = re.compile(r"^[ \t]*\*\*答案\*\*[ \t]*[：:][ \t]*(.*)$", re.M)
+ANSWER = re.compile(r"\*\*答案(?:[：:]\*\*|\*\*[^\S\n]*[：:])[^\S\n]*(.*)$", re.M)
 ANSWER_MARK = re.compile(r"✅[\ufe0e\ufe0f]?")
-EXPLANATION = re.compile(r"^\*\*(?:官方)?解析\*\*[ \t]*[：:]?[ \t]*", re.M)
+EXPLANATION = re.compile(r"\*\*(?:官方)?解析[：:]?\*\*[^\S\n]*[：:]?[^\S\n]*")
 MARKDOWN_IMAGE = re.compile(r"!\[([^\]\n]*)\](?:\(([^()\n]+)\)|\[([^\]\n]*)\])")
 IMAGE_DEFINITION = re.compile(r'^[ \t]{0,3}\[([^\]\n]+)\]:[ \t]*(<[^>\n]+>|\S+)(?:[ \t]+[^\n]*)?$', re.M)
 IMAGE_MARKER = re.compile(r"\[\[image:\d+\]\]")
@@ -126,6 +131,8 @@ class _PlainText(HTMLParser):
         self.figures = figures
         self.fallback = fallback
         self.fragments = []
+        self.bold_starts = set()
+        self.bold_ends = set()
         self.images = []
         self.hidden = 0
 
@@ -142,6 +149,8 @@ class _PlainText(HTMLParser):
             return
         if tag in ("br", "p", "div", "li", "tr"):
             self.fragments.append("\n")
+        elif tag in ("strong", "b"):
+            self.bold_starts.add(len(self.fragments))
         elif tag == "img":
             attrs = dict(attrs)
             self.append_image(attrs.get("src") or "", attrs.get("alt"))
@@ -151,6 +160,11 @@ class _PlainText(HTMLParser):
             self.hidden = max(self.hidden - 1, 0)
         elif not self.hidden and tag in ("p", "div", "li", "tr"):
             self.fragments.append("\n")
+        elif not self.hidden and tag in ("strong", "b"):
+            self.bold_ends.add(len(self.fragments))
+
+    def lines_at(self, boundaries):
+        return "".join(("\n" if index in boundaries else "") + part for index, part in enumerate(self.fragments))
 
     def handle_data(self, data):
         if self.hidden:
@@ -170,7 +184,7 @@ class _PlainText(HTMLParser):
         self.fragments.append(data[pos:])
 
 
-def _content(raw, figures, fallback, *, keep_markers=False):
+def _content(raw, figures, fallback, *, keep_markers=False, visible_in=None):
     parser = _PlainText(figures, fallback)
     try:
         parser.feed(raw)
@@ -178,11 +192,47 @@ def _content(raw, figures, fallback, *, keep_markers=False):
     except (ValueError, AssertionError) as exc:
         raise invalid("Markdown 内的 HTML 标记无效。") from exc
     text = "\n".join(line.strip() for line in "".join(parser.fragments).splitlines() if line.strip())
+    if visible_in:
+        # Examine decoded lines and inline bold labels without changing visible
+        # whitespace or legacy fingerprints. Ordinary mentions are not headings.
+        if (PLAIN_HEADING.search(text) or LABEL_LINE.search(text)
+                or (parser.bold_starts and PLAIN_HEADING.search(parser.lines_at(parser.bold_starts)))
+                or (parser.bold_ends and LABEL_LINE.search(parser.lines_at(parser.bold_ends)))):
+            figures.issues.append(visible_in + "含疑似答案或解析提示行，请改用独立的 Markdown 标记。")
     if re.search(r"!\[[^\]\n]*\](?:\(|\[)", text):
         figures.issues.append("无法解析配图，请核对 Markdown 图片引用与相对路径。")
     if parser.images and not keep_markers and not IMAGE_MARKER.sub("", text).strip():
         text = ""
     return text, parser.images
+
+
+def _written(body, prefix, figures):
+    limits = {}
+    while line := WRITING_LIMIT.match(body):
+        key = "word_limit" if line[1] == "字数" else "self_max_score"
+        value = line[2].strip()
+        if key in limits or not re.fullmatch(r"[1-9][0-9]{0,8}", value):
+            figures.issues.append(f"{prefix}的{line[1]}须为正整数且只能声明一次。")
+        else:
+            limits[key] = int(value)
+        body = body[line.end():].strip()
+    if re.search(r"^[ \t]*\*\*(字数|分值)\*\*", body, re.M):
+        figures.issues.append(prefix + "请在题型之后用独立行填写字数和分值。")
+    if ANSWER.search(body) or OPTION.search(body):
+        figures.issues.append(prefix + "主观题无需选项，请用「**参考答案**」标明参考文本。")
+    parts = REFERENCE.split(body)
+    if len(parts) > 2:
+        figures.issues.append(prefix + "只能声明一次参考答案。")
+    stem, images = _content(parts[0], figures, prefix + "题图", visible_in=prefix)
+    if RESERVED_HEADING.search(stem):
+        figures.issues.append(prefix + "无法分离参考内容，请核对参考答案和解析标记。")
+    if not stem and not images:
+        figures.issues.append(prefix + "缺少题干。")
+    reference, refs = _content(parts[1] if len(parts) > 1 else "", figures, prefix + "参考答案")
+    if refs:
+        figures.issues.append(prefix + "请将参考答案中的配图放在解析中。")
+    return {**limits, "question_type": "written", "stem": stem, "images": images,
+            "options": [], "answer": "", "reference_answer": reference or None}
 
 
 def _question(block, qid, number, figures):
@@ -203,22 +253,29 @@ def _question(block, qid, number, figures):
         block[explanation_heading.end():] if explanation_heading else "", figures,
         prefix + "解析图", keep_markers=True,
     )
+    if kind == "written":
+        return {"qid": qid, "number": number, **_written(body, prefix, figures),
+                "explanation": explanation, "explanation_images": explanation_images}
+    if REFERENCE.search(body) or WRITING_LIMIT.search(body):
+        figures.issues.append(prefix + "含主观题字段，请核对题型。")
     answer_line = ANSWER.search(body)
     if answer_line and ANSWER.search(body, answer_line.end()):
         figures.issues.append(prefix + "重复声明了参考答案，请只保留一行。")
     answer = answer_line[1].strip() if answer_line else ""
     body = body[:answer_line.start()] if answer_line else body
+    if RESERVED_HEADING.search(body):
+        figures.issues.append(prefix + "含无法分离的答案或解析标记，请核对题源。")
     rows = list(OPTION.finditer(body))
     if len(rows) != len(re.findall(r"^[-*][ \t]+\*\*[^*\n]+\*\*[.．、]", body, re.M)):
         figures.issues.append(prefix + "的选项编号必须为单个大写字母。")
-    stem, images = _content(body[:rows[0].start()] if rows else body, figures, prefix + "题图")
+    stem, images = _content(body[:rows[0].start()] if rows else body, figures, prefix + "题图", visible_in=prefix)
     options = []
     marks = []
     for i, row in enumerate(rows):
         key = row[1]
         raw = body[row.start(2):rows[i + 1].start() if i + 1 < len(rows) else len(body)].strip()
         fallback = prefix + f"选项 {key} 配图"
-        text, option_images = _content(raw, figures, fallback)
+        text, option_images = _content(raw, figures, fallback, visible_in=prefix)
         # Recognize source marks only after HTML and character references have been decoded.
         if ANSWER_MARK.search(text) or any(ANSWER_MARK.search(img["alt"]) for img in option_images):
             marks.append(key)
@@ -283,7 +340,11 @@ def _parse_document(source, figures):
         block = re.sub(r"(?:\n[ \t]*---[ \t]*)+\s*$", "", source[section.end():end]).strip()
         if section["material"]:
             label = "材料 " + section["material"]
-            text, images = _content(block, figures, label + "配图")
+            following = sections[i + 1]["number"] if i + 1 < len(sections) else None
+            location = label + (f"（第 {following} 题前）" if following else "")
+            text, images = _content(block, figures, label + "配图", visible_in=location)
+            if RESERVED_HEADING.search(text):
+                figures.issues.append(location + "含答案或解析标记，请移至对应题目之后。")
             mid = hashlib.sha256(f"{paper}\0{label}".encode()).hexdigest()
             material = {"id": mid, "text": text, "images": images}
             material_size = len(json.dumps(material, ensure_ascii=False).encode())

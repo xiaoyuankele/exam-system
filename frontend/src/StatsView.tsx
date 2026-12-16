@@ -63,7 +63,8 @@ function EvidenceLink({ row }: { row: PerformanceRow }) {
   return <a className="evidence-link" href={originalUrl(row)}>
     <span>{row.stem} <ArrowUpRight size={15} /></span>
     <small>{row.day} · {row.title} · 第 {row.position} 题{row.number !== null && '（原卷 ' + row.number + '）'}</small>
-    <small>{typeNames[row.question_type ?? 'single']} · {[row.module, row.category, row.topic].join(' / ')} · {outcomeText[row.outcome]} · {modes[row.mode]}
+    <small>{typeNames[row.question_type ?? 'single']} · {[row.module, row.category, row.topic].join(' / ')} · <span>{row.question_type === 'written'
+      ? row.outcome === 'written' ? '已写' : '未写' : outcomeText[row.outcome] + ' · ' + modes[row.mode]}</span>
       {row.changed && ' · 有改选'} · 用时{row.seconds === null ? '未知' : duration(row.seconds)}</small>
   </a>
 }
@@ -172,8 +173,26 @@ function Breakdown({ rows, trail, setTrail }: {
 export function StatsView() {
   const [trail, setTrail] = useState<string[]>([])
   return <div className="stats-page"><h1>学习统计</h1>
-    <PerformanceData>{rows => <Breakdown rows={rows} trail={trail} setTrail={setTrail} />}</PerformanceData>
+    <PerformanceData>{rows => {
+      const practice = rows.filter(row => row.question_type !== 'written')
+      const written = rows.filter(row => row.question_type === 'written')
+      return <>
+        {written.length > 0 && <WritingSummary rows={written} />}
+        {(practice.length > 0 || !written.length) && <Breakdown rows={practice} trail={trail} setTrail={setTrail} />}
+      </>
+    }}</PerformanceData>
   </div>
+}
+
+function WritingSummary({ rows }: { rows: PerformanceRow[] }) {
+  const [limit, setLimit] = useState(5)
+  const count = rows.filter(row => row.outcome === 'written').length
+  return <section className="panel report-block" aria-label="主观练笔">
+    <header><h2>主观练笔</h2><span>已写 {count} / {rows.length} 题 · 未写 {rows.length - count} 题</span></header>
+    <p>含已关联的纸面作答，按题记录，分数由本人自评。</p>
+    {rows.slice(0, limit).map(row => <EvidenceLink key={row.attempt_id + row.question_id} row={row} />)}
+    {rows.length > limit && <button className="secondary" onClick={() => setLimit(limit + 20)}>更多练笔</button>}
+  </section>
 }
 
 function PracticeAgain({ rows }: { rows: PerformanceRow[] }) {
@@ -213,11 +232,12 @@ export function MistakeBook() {
   const [tab, setTab] = useState('wrong')
   return <div className="stats-page">
     <div className="review-filters" role="group" aria-label="回查类型">
-      {Object.entries({ wrong: '错题', unanswered: '未答', guess: '猜答' }).map(([value, label]) =>
+      {Object.entries({ wrong: '错题', unanswered: '未答', guess: '猜答', written: '主观练笔' }).map(([value, label]) =>
         <button key={value} aria-pressed={value === tab} onClick={() => setTab(value)}>{label}</button>)}
     </div>
     <PerformanceData>{rows => {
-      const groups = groupBy(rows.filter(row => tab === 'guess' ? row.mode === 'guess' : row.outcome === tab), 'attempt_id')
+      const groups = groupBy(rows.filter(row => row.question_type === 'written' ? tab === 'written'
+        : tab === 'guess' ? row.mode === 'guess' : row.outcome === tab), 'attempt_id')
       return groups.size
         ? Array.from(groups, ([id, items]) => <PracticeAgain key={tab + id} rows={items} />)
         : <p className="panel report-block">当前条件下没有匹配的题目。</p>

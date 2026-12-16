@@ -2,14 +2,14 @@ import type { QuestionResult } from './api'
 import { IllustratedText } from './QuestionContent'
 import { answerText, type QuestionType } from './objective'
 
-export const outcomeText = { correct: '答对', wrong: '答错', unanswered: '未答' }
+export const outcomeText = { correct: '答对', wrong: '答错', unanswered: '未答', written: '已写' }
 
 export function AnswerComparison({ labels, result, selected, type }: {
   type?: QuestionType
   labels: ReadonlyMap<string, string>, result: QuestionResult, selected?: string
 }) {
-  function letterFor(id: string) {
-    return answerText(result.question_type ?? type, id, labels)
+  function letterFor(id: string | null) {
+    return id == null ? '未记录' : answerText(result.question_type ?? type, id, labels)
   }
   const hasExplanation = result.explanation.trim() || result.explanation_images.length > 0
   return (

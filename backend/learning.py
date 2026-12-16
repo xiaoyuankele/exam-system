@@ -29,7 +29,7 @@ def _suggest(concept):
 
 def _available_question(concept):
     return next((link["question_id"] for link in concept["links"]
-                 if link["question_id"] and not link["seen"]), None)
+                 if link["question_id"] and link["question_type"] != "written" and not link["seen"]), None)
 
 
 def _practices(connection, concepts, first_seen_day, contacts):
@@ -115,7 +115,8 @@ def _concepts(connection):
         SELECT b.paper, b.qid, c.module, c.topic FROM bank_current b
         JOIN question_versions q ON b.question_id = q.id
         JOIN question_classifications c ON c.question_key = q.question_key
-        WHERE c.topic <> '未分类' AND c.module <> '未分类' ORDER BY b.paper, b.number
+        WHERE c.topic <> '未分类' AND c.module <> '未分类' AND q.question_type <> 'written'
+        ORDER BY b.paper, b.number
     """)
     for row in rows:
         for concept_id in names.get((_key(row["module"]), _key(row["topic"])), ()):
@@ -126,7 +127,7 @@ def _concepts(connection):
     # Look up the current version now, so a missing paper can be imported later.
     keys = {key for group in refs.values() for key in group}
     questions = connection.execute("""
-        SELECT b.paper, b.qid, b.question_id, b.number, q.question_key
+        SELECT b.paper, b.qid, b.question_id, b.number, q.question_key, q.question_type
         FROM bank_current b JOIN question_versions q ON b.question_id = q.id
         WHERE (b.paper, b.qid) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?))
     """, (json.dumps(list(keys)),))
@@ -138,6 +139,7 @@ def _concepts(connection):
             concept["links"].append({
                 "paper": key[0], "qid": key[1],
                 "question_id": question["question_id"] if question else None,
+                "question_type": question["question_type"] if question else None,
                 "number": question["number"] if question else None,
                 "seen": key in first_seen_day or question_key in contacts or question_key in pending,
             })
@@ -173,11 +175,14 @@ def today_hint(path):
     priority = ["clarify", "continue", "verify", "retest", "practice", "link"]
     with exam_transaction(path) as (connection, _):
         concepts = _concepts(connection).values()
+        hidden = {row[0] for row in connection.execute("SELECT id FROM tasks WHERE hidden")}
     for action in priority:
         for concept in concepts:
             if (concept["defer_until"] or "") > today:
                 continue
             if concept["suggestion"]["action"] == action:
+                if action == "continue" and concept["practices"][0]["task_id"] in hidden:
+                    continue
                 return {"concept_id": concept["id"], "concept": concept["concept"],
                         "reason": concept["suggestion"]["reason"]}
     return None
@@ -218,11 +223,17 @@ def practice(path, concept_id):
             raise StoreError(404, "concept_not_found", "找不到该学习概念。")
         for prior in concept["practices"]:
             if prior["attempt_id"] is None:
+                resume_practice(connection, prior["task_id"])
                 return {"task_id": prior["task_id"]}
         question_id = _available_question(concept)
         if not question_id:
             raise StoreError(409, "no_new_question", "请先关联一道未见过的新题。")
         return {"task_id": insert_learning_practice(connection, concept_id, question_id, concept["concept"])}
+
+
+def resume_practice(connection, task_id):
+    # Only called on a deliberate POST after selecting an unsubmitted learning task.
+    connection.execute("UPDATE tasks SET hidden = 0 WHERE id = ? AND hidden", (task_id,))
 
 
 def insert_learning_practice(connection, concept_id, question_id, title):

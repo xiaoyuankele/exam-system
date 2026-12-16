@@ -1,0 +1,46 @@
+.written { margin-block: 22px; overflow-wrap: anywhere; }
+.written header, .written h3, .word-count, .written-assess label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+}
+.written header, .word-count { justify-content: space-between; }
+.written h3 { font: 700 21px/1.5 var(--serif); margin: 0; }
+.written header span, .word-count, .written-assess label, .written-assess > p { color: var(--muted); font-size: 14px; }
+.written p { white-space: pre-wrap; line-height: 1.95; }
+.written textarea, .written input {
+  display: block; padding: 12px 14px; background: var(--paper); color: var(--ink); font: inherit;
+  border: 1px solid #bccdbf; border-radius: 10px; font-size: 16px; min-width: 0;
+}
+.written textarea { margin: 12px 0; width: 100%; resize: vertical; line-height: 2; min-height: 122px; }
+.written-editor textarea {
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(2em - 1px), #dfe7dc calc(2em - 1px) 2em) 0 12px,
+    linear-gradient(#fffdf8,#fffdf8);
+  background-attachment: local;
+  min-height: clamp(240px, 34dvh, 460px);
+  font-size: 18px;
+}
+.large-text .written :is(p,textarea) { font-size: 20px; }
+.written [role="alert"], .over-limit { color: var(--rust); font-size: 14px; }
+.written-original { font-size: 18px; margin-top: 12px; max-height: 62dvh; overflow-y: auto; }
+.written-reference { margin: 20px 0; padding: 18px; border-radius: 12px; background: #eef3e9; }
+.written-reference p + h3 { margin-top: 15px; }
+.written-reference p { margin-top: 7px; }
+.written-assess label { margin-top: 15px; }
+.written-assess input { width: 100px; padding-block: 7px; }
+.written-counts { margin-top: 12px; font-size: 14px; color: #f6f5ed; }
+.number.outcome-written { color: var(--green); background: #deede5; border-color: #95b29d; }
+.answer-card .review-filters { flex-wrap: wrap; }
+.bank-samples { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 15px; }
+.bank-samples .bank-starter { align-content: start; gap: 9px 16px; }
+.bank-samples .bank-starter:nth-child(2) { background: #f6eee1; }
+.bank-samples .bank-starter a { margin-left: auto; }
+@media (max-width: 800px) {
+  .bank-samples { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .bank-samples .bank-starter { padding: 15px; margin-top: 10px; }
+  .bank-samples .bank-starter a { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .written-editor textarea { font-size: 17px; min-height: 225px; }
+  .written-reference { padding: 13px; }
+  .written h3 { font-size: 19px; }
+  .written-original { font-size: 17px; }
+}

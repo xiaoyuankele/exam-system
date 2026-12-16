@@ -15,6 +15,7 @@ type PhotosProps = {
   task: Task
   answers: Answers
   currentId?: string
+  preferredPage?: string
   readOnly: boolean
   onSelect: (id: string, answer: string) => void
   onJump: (index: number) => void
@@ -30,7 +31,7 @@ function Candidates({ result, task, answers, onSelect }: Pick<PhotosProps,'task'
     {result.candidates.map(({ question_id, option_id }) => {
       const index = task.questions.findIndex(q => q.id === question_id)
       const question = task.questions[index]
-      if (!question || result.candidates.filter(c => c.question_id === question_id).length !== 1) return null
+      if (!question || question.question_type === 'written' || result.candidates.filter(c => c.question_id === question_id).length !== 1) return null
       const choice = normalizeAnswer(question, option_id)
       if (!choice || (question.question_type === 'multiple' && choice.length < 2)) return null
       const letter = answerText(question.question_type, choice, optionLabels(question.options))
@@ -42,7 +43,7 @@ function Candidates({ result, task, answers, onSelect }: Pick<PhotosProps,'task'
   </section>
 }
 
-export function PaperPhotos({ task, currentId, answers, readOnly, onSelect, onJump, onLocked, onBlocked }: PhotosProps) {
+export function PaperPhotos({ task, currentId, preferredPage, answers, readOnly, onSelect, onJump, onLocked, onBlocked }: PhotosProps) {
   const [pages, setPages] = useState<PaperPage[]>([])
   const [selected, setSelected] = useState('')
   const [result, setResult] = useState<PaperRecognition | null>(null)
@@ -68,14 +69,14 @@ export function PaperPhotos({ task, currentId, answers, readOnly, onSelect, onJu
     getPages(task.id, controller.signal).then(response => {
       if (controller.signal.aborted) return
       setPages(response.pages)
-      setSelected(response.pages.find(item => item.regions.some(r => r.question_id === currentId))?.id ?? '')
+      setSelected(preferredPage ?? response.pages.find(item => item.regions.some(r => r.question_id === currentId))?.id ?? '')
     }).catch(cause => {
       if (!controller.signal.aborted) setError(errorMessage(cause))
     }).finally(() => {
       if (!controller.signal.aborted) setBusy(false)
     })
     return () => controller.abort()
-  }, [task.id, currentId])
+  }, [task.id, currentId, preferredPage])
 
   async function run(action: () => Promise<void>) {
     if (inFlight.current) return false

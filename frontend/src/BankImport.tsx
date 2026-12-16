@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { BookOpenCheck, Download, Upload } from 'lucide-react'
-import { commitImport, previewImport, previewStarter, type ImportPreview } from './api'
+import { commitImport, previewImport, previewSample, type ImportPreview } from './api'
 import { IllustratedText, MaterialBlock, optionLabels } from './QuestionContent'
 import { answerText, typeNames } from './objective'
 import { errorMessage } from './useRead'
@@ -8,11 +8,12 @@ import './bank-import.css'
 
 type PreviewQuestion = ImportPreview['questions'][number]
 type Receipt = Awaited<ReturnType<typeof commitImport>>
+type Source = File | 'starter' | 'mixed'
 
 type ImportState =
   | { step: 'empty' }
   | { step: 'uploading'; filename: string }
-  | { step: 'upload-failed'; file?: File; message: string }
+  | { step: 'upload-failed'; file: Source; message: string }
   | { step: 'ready' | 'saving'; preview: ImportPreview }
   | { step: 'save-failed'; preview: ImportPreview; message: string }
   | { step: 'complete'; paper: string; receipt: Receipt }
@@ -31,6 +32,7 @@ function PreviewQuestions({ preview }: { preview: ImportPreview }) {
   const question = preview.questions[index]
   if (!question) return <p className="import-note">题包中没有可预览的题目。</p>
   const labels = optionLabels(question.options)
+  const written = question.question_type === 'written'
 
   return (
     <details className="import-details" open onToggle={e => { if (!e.currentTarget.open) setRevealed(false) }}>
@@ -53,26 +55,29 @@ function PreviewQuestions({ preview }: { preview: ImportPreview }) {
         <header className="import-question-head">
           <h4>第 {question.number} 题</h4>
           <span>{typeNames[question.question_type ?? 'single']}</span>
+          {question.word_limit && <span>建议 {question.word_limit} 字以内</span>}
+          {question.self_max_score && <span>自评满分 {question.self_max_score} 分</span>}
           <span className={'import-status import-' + question.status}>{statusNames[question.status]}</span>
           <span className="import-qid">qid {question.qid}</span>
         </header>
         <p className="import-classification">{[question.module, question.category, question.topic].filter(Boolean).join(' / ') || '未分类'}</p>
         {question.material && <MaterialBlock material={question.material} />}
         <p className="import-stem"><IllustratedText text={question.stem} images={question.images} /></p>
-        <ul className="import-options" aria-label="选项">
+        {!written && <ul className="import-options" aria-label="选项">
           {question.options.map(option => (
             <li key={option.id}>
               <b>{labels.get(option.id)}</b>
               <div><IllustratedText text={option.text} images={option.images} /></div>
             </li>
           ))}
-        </ul>
+        </ul>}
         <button className="secondary reveal-solution" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
           {revealed ? '收起答案与解析' : '查看答案与解析'}
         </button>
         {revealed && <div className="import-solution">
-          <p className="import-answer"><b>答案</b><span>{answerText(question.question_type, question.answer, labels)}</span></p>
-          <h5>解析</h5>
+          {written ? <><h5>参考答案</h5><p className="import-explanation">{question.reference_answer || '未提供参考答案，可自主练笔。'}</p></>
+            : <p className="import-answer"><b>答案</b><span>{answerText(question.question_type, question.answer, labels)}</span></p>}
+          <h5>{written ? '分点依据' : '解析'}</h5>
           <div className="import-explanation">
             {question.explanation || question.explanation_images.length
               ? <IllustratedText text={question.explanation} images={question.explanation_images} />
@@ -92,13 +97,13 @@ export function BankImport({ active, empty, expand, onCommitted }: {
   const busy = state.step === 'uploading' || state.step === 'saving'
   const preview = 'preview' in state ? state.preview : null
 
-  async function upload(file?: File) {
+  async function upload(file: Source) {
     if (pending.current) return
     expand()
     pending.current = true
-    setState({ step: 'uploading', filename: file?.name ?? '资料分析原创专项' })
+    setState({ step: 'uploading', filename: typeof file !== 'string' ? file.name : file === 'starter' ? '资料分析原创专项' : '社区阅读混合练习' })
     try {
-      const result = await (file ? previewImport(file) : previewStarter())
+      const result = await (typeof file === 'string' ? previewSample(file) : previewImport(file))
       setState({ step: 'ready', preview: result })
     } catch (error) {
       setState({ step: 'upload-failed', file, message: errorMessage(error) })
@@ -124,11 +129,19 @@ export function BankImport({ active, empty, expand, onCommitted }: {
   }
 
   if (!active && !empty) return null
-  const starter = <div className="bank-starter">
-    <BookOpenCheck size={25} />
-    <div><h3>资料分析 · 原创专项</h3><p>6 份材料 · 24 道题 · 8 个考点，每个考点可练 3 次。</p></div>
-    <button type="button" className="secondary" disabled={busy} onClick={() => upload()}>预览原创专项</button>
-    <a href="/api/bank/starter.md" download><Download size={15} />下载 Markdown 模板</a>
+  const starter = <div className="bank-samples">
+    <div className="bank-starter">
+      <BookOpenCheck size={25} />
+      <div><h3>资料分析 · 原创专项</h3><p>6 份材料 · 24 道题 · 8 个考点，每个考点可练 3 次。</p></div>
+      <button type="button" className="secondary" disabled={busy} onClick={() => upload('starter')}>预览原创专项</button>
+      <a href="/api/bank/starter.md" download><Download size={15} />下载 Markdown 模板</a>
+    </div>
+    <div className="bank-starter">
+      <BookOpenCheck size={25} />
+      <div><h3>社区阅读 · 混合练习</h3><p>4 道客观题 · 2 道主观题，练习概括问题和提出建议。</p></div>
+      <button type="button" className="secondary" disabled={busy} onClick={() => upload('mixed')}>预览混合练习</button>
+      <a href="/api/bank/mixed.md" download><Download size={15} />下载混合练习样卷</a>
+    </div>
   </div>
   if (!active) return starter
   return (

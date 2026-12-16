@@ -8,7 +8,7 @@ from pydantic import (
 )
 
 from . import learning, learning_import
-from .models import ErrorResponse, ImportResult, PracticeResult
+from .models import ErrorResponse, ImportResult, PracticeResult, QuestionType
 from .study_time_api import Day
 
 
@@ -103,6 +103,7 @@ class LearningRecord(LearningEntry):
 class LearningLink(BaseModel):
     paper: str
     qid: str
+    question_type: QuestionType | None = None
     seen: bool
     question_id: str | None
     number: int | None

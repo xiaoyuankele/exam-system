@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ArrowUpRight, CalendarPlus, PenLine } from 'lucide-react'
 import {
   adoptReview, ApiError, correctReview, type QuestionResult, type ReviewCorrection, type ReviewItem,
@@ -8,6 +8,7 @@ import { conceptUrl, localDay } from '../learning/summary'
 import { mapUrl } from '../knowledge/topics'
 import { shiftDay } from '../studyTime'
 import { errorMessage } from '../useRead'
+import { useVersionDraft } from './useVersionDraft'
 import { signals } from './ReviewBar'
 import type { ReviewSession } from './useReview'
 
@@ -15,46 +16,9 @@ type Props = {
   attemptId: string, item: ReviewItem, update: ReviewSession['update'], reload: ReviewSession['reload']
 }
 
-type Draft = ReviewCorrection & { sent?: ReviewCorrection }
-const memory = new Map<string, Draft>()
-
-function readDraft(key: string): Draft | undefined {
-  if (memory.has(key)) return memory.get(key)
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-    if (Number.isInteger(value?.version) && typeof value.cause === 'string' && typeof value.reflection === 'string') return value
-  } catch { /* Restore the server's correction if tab storage is unavailable. */ }
-}
-
-function keepDraft(key: string, next?: Draft) {
-  if (next) memory.set(key, next)
-  else memory.delete(key)
-  try {
-    if (next) sessionStorage.setItem(key, JSON.stringify(next))
-    else sessionStorage.removeItem(key)
-  } catch { /* The same tab can still keep edits while navigating questions. */ }
-}
-
-// Only a matching sent snapshot can advance a newer draft to the acknowledged
-// version. A different window's correction still requires explicit comparison.
-function reconcile(draft: Draft | undefined, item: ReviewItem): Draft | undefined {
-  const sent = draft?.sent
-  if (!draft || !sent || sent.version !== draft.version || sent.version + 1 !== item.version
-    || sent.cause !== item.cause || sent.reflection !== item.reflection) return draft
-  if (draft.cause === item.cause && draft.reflection === item.reflection) return undefined
-  return { cause: draft.cause, reflection: draft.reflection, version: item.version }
-}
-
-function acknowledge(key: string, item: ReviewItem) {
-  const latest = readDraft(key)
-  const resolved = reconcile(latest, item)
-  if (resolved !== latest) keepDraft(key, resolved)
-  return resolved
-}
-
 function Correction({ attemptId, item, update, reload }: Props) {
   const key = 'exam.correction:' + JSON.stringify([attemptId, item.question_id])
-  const [draft, setDraft] = useState(() => readDraft(key))
+  const { draft, change, confirm } = useVersionDraft<ReviewCorrection>(key, item)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -63,14 +27,8 @@ function Correction({ attemptId, item, update, reload }: Props) {
   const changed = cause !== item.cause || reflection !== item.reflection
   const stale = changed && (version !== item.version || conflict)
 
-  useEffect(() => {
-    setDraft(acknowledge(key, item))
-  }, [key, item])
-
   function edit(next?: ReviewCorrection, sent = draft?.sent) {
-    const current = next && { ...next, sent: next.version === sent?.version ? sent : undefined }
-    keepDraft(key, current)
-    setDraft(current)
+    change(next, sent)
     setSaved(false)
     setError('')
     setConflict(false)
@@ -84,9 +42,8 @@ function Correction({ attemptId, item, update, reload }: Props) {
     edit(snapshot, snapshot)
     try {
       const confirmed = await correctReview(attemptId, item.question_id, snapshot)
-      const latest = acknowledge(key, confirmed)
+      const latest = confirm(confirmed)
       update(confirmed)
-      setDraft(latest)
       setSaved(!latest)
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
@@ -180,7 +137,7 @@ export function ReviewDetail(props: Props & { label: string, result?: QuestionRe
       <h4>规则追问</h4><p>{item.prompt}</p>
       {item.ai_prompt && <><h4>本机精选追问</h4><p>{item.ai_prompt}</p></>}
     </div>
-    <Correction {...props} />
+    {result?.question_type !== 'written' && <Correction {...props} />}
     <div className="review-step">
       <h4>下一步建议</h4>
       <p>{item.suggestion}</p>
