@@ -18,6 +18,7 @@
 | P-08 | 前端代码导读给出具体文件和行号，用户优先使用 VS Code 打开并定位阅读。 |
 | P-09 | 落实已讨论的工作流优化，减少本人反复协调各对话的开销，补齐独立审查、版本跟踪与实际学习反馈，并通知已有「工作流」对话。 |
 | P-10 | 当前主要用已有 Codex 账号开发系统、讨论和学习考公原理。备考软件的核心流程应能在无需接入 Codex 等高级模型 API 的情况下运行。软件负责自动整理题目和概念、量化可观察的学习过程，用个人数据指导每天的学习和后续调整，减少不确定感和记录负担。 |
+| P-11 | 继续实现已提出的备考需求，同时提升前端的整体审美和交互体验。界面要有品味、便于日常持续使用。 |
 
 ### P-09 本轮协作约定
 
@@ -48,6 +49,7 @@
 | R-11 | 对薄弱处有针对性地学习原理，理解为什么、什么时候用。部分原理通过与 Codex 对话学习。 | 学习、资料、外部学习对话 | 部分完成。支持对话归档、讲解、例子、本人复述和追问导出。自动生成辨析题待设计 | 能从疑问找到相关讲解和例子，区分本人的解释与助手的讲解，并用一道辨析题检查理解。 |
 | R-12 | 针对刚学的原理安排对应练习，用后续作答判断还需补什么。 | 学习、题库、复盘、计划 | 部分完成。按卷名和 qid 或手动关联、单题练习、作答方式和换题建议已验收。间隔调度待设计 | 从疑问进入练习，交卷后查回当时的疑问和作答，下一次能继续补学或用陌生题检验。 |
 | R-13 | 希望按日整理考公学习对话并导入系统，由软件长期保存、归类、关联题目和概念，减少重复录入。 | 学习、题库、统计、计划 | 已验收。按需生成文件，软件读取、预览确认，按日和概念回查，输出明日建议及报告。定时归档为后续建议 | 同日多个主题可分别回查，重导不重复计数。次日能从原疑问进入对应练习，结果能影响下一次学习安排。 |
+| R-14 | 升级备考软件的审美和交互，让日常操作更顺手。 | 全站 | 开发中 | 首次打开可直接开始一次学习，次日能接续。长题、密集列表、表单、图片、空态和手机操作均清楚可用。 |
 
 用户提出的五块产品范围为刷题与题库、套卷、统计分析、每日规划与远期目标、学习整体架构与复盘记录。导航及优先级仍在讨论。建议首页接续今日任务，第五块串联考点、课程出处、个人括注、反思与新题复测。统计建议分别观察独立新题、原题重做和限时整卷，展示可比题量；多标签汇总应避免重复计分。复测结果可回到考点记录和下一周计划。
 
@@ -176,6 +178,85 @@ R-04 首个样本为 2026 国考地市级网友回忆版的资料分析模块，
 
 独立审查与复验涉及交卷前后已见题的区别、跨模块修订、别名删除与合并提示、本地历史草稿、恢复建议时保护未保存修改及只有练习的日期。已确认的合并关系保留，删除别名时对涉及其他来源的记录给出提示。
 
+### R-14 整体体验与持续开发
+
+**2026-12-16 用户提出**　继续完成当前需求，全面改善视觉和交互。以下为本轮实现决定。按能实际操作的路径逐批验收。沿用本地单用户、已有账号讨论和个人数据本地保存的约定。
+
+#### A · 今日、计划和全站体验（R-02、R-08、R-14）
+
+复用现有时间账本和学习建议。评估了 [Lucide](https://github.com/lucide-icons/lucide)（ISC 系列许可，React 按需导入）和 [Recharts](https://github.com/recharts/recharts)（MIT，适用于复杂趋势）。采用同一套线性图标、明确字级与对比、克制的松绿和暖白，今日页保留一幅水墨山景。表单、空态、错误重试、焦点和移动端触控统一。用户可以快速进入练习或记录，避免把导入工具放在所有内容之前。
+
+后端在 backend/ 扩展 SQLite 和 OpenAPI。日期按本地日，周一开周。以下新资源使用客户端 UUID，写入幂等并校验归属；PUT 成功 204，422 录入错误，404 缺失，409 冲突，沿用 code/message。
+
+- GET `/api/plan?day=YYYY-MM-DD` 默认今天，返回 `{today,week_start,stages,focuses,items,carryover}`。stages 全部阶段 `{id,title,start_day,end_day,goal,archived}`，focuses 选中周的重点列表 `{id,stage_id,week_start,title}`。items 为所选周的按日安排，carryover 为早于今日尚未完成的任务（避免与同响应 items 重复）。任务字段 `{id,day,title,activity,minutes,criterion,focus_id,concept_id,status,original_day,actual_seconds}`。activity 沿用 theory/practice/mock/review，focus_id、concept_id 可空，status 为 todo/done/cancelled。original_day 保留首次日期，actual_seconds 来自该任务已完成计时和补记。
+- PUT `/api/plan/stages/{id}`、`/api/plan/focuses/{id}`、`/api/plan/items/{id}` 输入对应字段去掉 id 与计算字段 original_day、actual_seconds。允许临时任务、改期、取消和恢复、归档阶段、查看历史。周重点必须属于相应阶段与周。跨周改期后保留原关联追溯。已完成任务调整计划时保护过往记录。后端在现有计时 start 和补记支持可选 `plan_item_id`，GET 时间明细及计时存在关联时返回此字段，旧数据与调用兼容。计时与任务实际投入来自同一条数据。
+- 前端在 frontend/。首页 `/` 展示当天可执行的任务、最近可接续的学习、当日和本周真实投入、当前目标、快捷计时或接续计时。空白新用户可直接开始学习、练习或添加目标；原今日练习通过明确入口接续，保留原作答和历史路径。计划支持阶段、周重点、任务新增与编辑、勾选、延期、取消与恢复、历史周和按任务计时。概念与明日建议能采纳进计划。题库可按整卷一键开练、搜索与批量勾选。所有既有页面统一升级、保留原有操作、兼容手机。核对真实桌面和窄屏的视觉与键盘操作。
+- 验收从无当日试题状态建立阶段、周重点与日任务，关联概念，接续计时、暂停重开、结束仅记一次，完成任务、调整计划并回看历史；联调原整卷、标注、复盘、学习归档和报告。
+- 复验补充。任务改期返回可选 original_focus_id 供追溯首次重点。计时运行时完成或取消任务需先暂停或结束，已暂停的任务完成后只能结束计时或恢复任务再继续。归档阶段的重点禁止迁出。
+
+#### B · 题库分类、决策记录、错题与统计（R-05 至 R-07、R-10、R-14）
+
+复用题源 Markdown 的 qid 和分类标签、题库题目稳定标识、评分依据及 R-13 首答证据。参考 [ERRRC/kaogong-shuati](https://github.com/ERRRC/kaogong-shuati) 的分类和错题训练思路，按本项目不可变题目版本、交卷事务与新题口径实现。分数始终标明为练习分。以下为两端约定，新增路由沿用既有状态与错误体。
+
+1. 架构对话维护原创 `content/outline.json`，数组每项 `{module,category,topics:string[]}`，作为建议目录。后端 GET `/api/outline` 返回 `{groups:[…]}`。GET `/api/bank/questions` 每题增加可选字符串 module、category、topic，支持未知值。PUT `/api/bank/classification` 输入 `{question_ids:string[],module,category,topic}`，成功 204。以稳定题目标识维护单一主分类，人工优先，修订和历史统计按同一主分类归纳。支持含 `## 第 n 题` 及 `### 第 n 题` 的上游文档。自动读取题源标签并映射模块，保持既有指纹去重。只对已核过的 2026 地市级整卷按台账题序补足模块。旧题重导可补标签，试题内容和历史保持可追溯。其他试卷无证据留待归类。
+2. GET `/api/tasks/{task_id}/decisions` 返回 `{decisions:[…]}`，PUT `/api/tasks/{task_id}/decisions/{question_id}` 输入 `{note,excluded:string[],uncertain:string[],confidence,seconds,choices:string[],selected}`。note 为整题思路，confidence 为 unknown/independent/assisted/guess，seconds 为非负整数有效停留秒数或 null，choices 为按次序的有效选项 ID，selected 为选项 ID 或 null。返回同条含 question_id。按题保存最新草稿，保存失败可重试，校验归属和标记冲突。交卷后冻结、写入 409，GET 作答详情新增 decisions 数组，旧记录可空。正式评分仍以交卷答案为准，计时独立于 R-08，不重复加入周账。
+3. GET `/api/performance?start=YYYY-MM-DD&end=YYYY-MM-DD` 两个日期可选，含首尾、本地日，返回 `{today,rows:[{attempt_id,task_id,title,day,question_id,question_key,number,position,stem,module,category,topic,outcome,points,earned,seconds,mode,changed,kind}]}`。一行一个正式作答的题，position 从 1 起，number 原卷题号可空，stem 简短纯文本预览。mode 为 unknown/independent/assisted/guess/repeat，按所有日期确定历史首答，以 R-13 的学习练习确认为优先，提示、猜答和重做单列。kind 为 practice/mock/paper。仅交卷记录。GET 作答详情结果补同一分类与模式信息，确保按快照计分。
+4. 前端题库加入模块、分类、考点联动筛选和批量标注分类，关联整卷与可查询题目。作答页支持简短整题思路、快捷排除/待定、确定/猜答/提示、选择变化与有效用时。不强制填表，窗口不可见、离开题目时停止累计；字号可调、翻题快捷键避开输入法和编辑。切题、离开、刷新、失败重试和交卷前保存，复盘只读呈现。复盘可按错题、未答、猜答回到原题 `/practice/{task_id}?question={question_id}`，并能选错题重练。
+5. 前端 `/stats` 用同一批 rows 做时间段、模块 → 分类 → 考点下钻和趋势，区分卷型与模式。逐层展示实得/满分、题量、正确率、已记录耗时，能回到对应练习。整体分数按题计，分母显示，历史缺失用时标未知。按样本显示待巩固考点与下一步入口。验收包含旧作答、跨日过滤、重复练习及 130 题全部模块。
+6. POST `/api/attempts/{id}/retry` 输入 `{question_ids:[…]}`，核验属于该次作答后按原试题版本创建独立练习，返回 `{task_id}`。适用于题源已修订或原卷仍需重练的情形。
+7. 决策 PUT 可传 version，首次为 0，编辑传最近回读版本。交卷 PUT 增加可选 decision_versions（题目 ID 到正整数版本的完整映射，未保存过的题省略）。首次交卷在同一事务对照全部草稿版本，遇到其他窗口增改返回 409 stale_decision，页面保留现有信息并提示重新核对，不当成交卷成功。原已交卷同答案幂等优先，旧客户端可仅提交 answers。
+
+#### C · 整卷模考与纸上作答（R-05、R-06、R-14）
+
+本机应用沿用任务与交卷事务、原图保存和判分，不依赖付费服务。图片校验和缩略可用 [Pillow](https://github.com/python-pillow/Pillow)，手机传图可复用 [python-qrcode](https://github.com/lincolnloop/python-qrcode)。原卷、答卷和课程资料隔离。未经本人核对的识别结果只作候选。
+
+- POST `/api/bank/practices` 在已有 question_ids 基础上兼容可选 kind（practice、mock、paper）、duration_minutes（仅 mock，1–300，界面默认 120）。任务详情新增可选 kind、started_at、deadline、server_now（带时区）。GET `/api/tasks/open` 返回 `{tasks:[{id,title,kind,started_at,deadline,total,answered}]}` 列出未交练习，可从题库和今日接续。旧练习视为 practice，旧开始时间可空。整卷按原序，交卷后历史和统计区分模考、纸卷、自选。
+- 模考从创建开始，刷新或切换设备按服务端时间恢复。到期冻结决定和标注，按已保存的选择结算，重复结算复用原作答。强制截止在后端实施，时间到了即使关页，重新访问也可回看。延迟、重复提交和两窗口并发只产生一份成绩。前端明确提示自动收卷范围、保存状态，临近截止优先及时保存。模考用时与单题停留区分，备考时间只记一次。
+- 纸卷从选卷开始，支持按原题号快速填涂、核对漏答后交卷。GET `/api/tasks/{task_id}/pages` 返回 `{pages:[{id,url,filename,regions}]}`。PUT `/api/tasks/{task_id}/pages/{page_id}` 为原图字节，UUID 重发幂等，文件名可用查询参数 filename，返回该页。PUT 同地址追加 `/regions` 输入 `{regions:[{question_id,x,y,width,height,note}]}`，相对于原图归一化坐标，范围 [0,1] 且不越界。返回该页。DELETE 页 204。仅 paper 可写，交卷前可更正，交卷后只读。图片校验归属、内容、尺寸和限额，支持 JPEG、PNG、WebP。按页多题与同题多处均可回看，支持全页关联、鼠标或触屏框选、原图查看和批注。
+- 同一设备可直接选文件或拍照。跨设备提供用户主动开启、短时有效、限本次未交纸卷的手机上传入口，仅接收照片，上传后在电脑端核对题号、选项和笔迹。单独限定的上传服务，默认关闭，不把个人库的完整接口开放到局域网。令牌和照片不进入 Git。后续补传图与本地识别子契约。
+- 验收考前不泄题，模考到时收卷与重开，纸卷一图两题、非法图、跨任务、未答、交卷冻结、历史回查。复盘按原图与标注回溯本人判断。统计保留来源。
+
+**C1 作答与判分细节**　上述 started_at、deadline、server_now 均为带时区 ISO 8601，旧数据前两项可空。新建模考返回原 task_id，通过 GET 任务读服务端时间。到期才读取到的模考应以截止时刻结算。重开未交、到时交卷、查看历史/统计时处理到期任务。交卷响应、409 后刷新走原协议。模考结束时间取提前交卷与截止二者较早者。R-08 增加模考用时前需检查与用户主动计时的重叠，优先由用户明确选择记账。GET 作答详情和历史摘要增加 kind 与可空 duration_seconds，未计时保持未知。整卷和选题练习都可用普通、限时和纸上三种方式开始。图片上传文件名为 URL 查询参数，单张限制 15 MiB，服务端校验原图格式和像素，原图与区域按页回看。
+
+**C2 手机传图与识别**　仅在用户手动发起时开放限时传图，默认本机主服务继续只监听回环地址。POST `/api/tasks/{task_id}/transfer` 创建短时上传会话，返回 `{url,qr_url,expires_at}`，DELETE 同路径结束。二维码从本机后端生成，远端页面只显示选图、上传和结果。令牌限一个未交纸卷，超时或交卷即失效，不开放历史和原图访问。测试通过显式回环地址模拟手机。POST `/api/tasks/{task_id}/pages/{page_id}/recognize` 由本人按需触发本地 OCR，返回 `{text,candidates:[{question_id,option_id}]}`，不可用时清楚给出手动核对入口。只解析题号与选项明确的行，重号、混淆和越界候选保留原文供核对，不覆盖已有选择，需本人确认。
+
+- PUT `/api/attempts/{id}/study-time` 空请求体，用户确认把限时模考实际用时记入 R-08。成功 204，重复操作只产生一条，保留后续手动更正；已有活动计时时提示用户检查重复时间。
+
+**C3 恢复和冲突**　照片对象新增 revision（字符串版本标识，初始可为 "0"）。保存区域带上读取时的 base_revision，删除页用同名查询参数。未传时视为最初空白页。旧版本不得覆盖另一窗口已保存的批注，409 提示保留草稿，相同重试复用结果。跨卷同号题在填涂、批注和查看处同时显示顺序和原题号。网络波动后重载，未确认的模考草稿要主动恢复同步，冲突须提示。离开或开启传图失败时尝试关闭短时会话。
+
+#### D · 课程与讲义（R-09、R-10、R-11、R-13、R-14）
+
+以本机学习为主，原件和转写均留在个人目录。复用 [pypdf](https://github.com/py-pdf/pypdf)（BSD-3-Clause）按页提取文本，PDF 预览优先浏览器或 [PDF.js](https://github.com/mozilla/pdf.js)（Apache-2.0），视频和音频用 HTML5 媒体组件，支持随课字幕。转写采用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（MIT）与本地多语种模型，由用户按需发起，模型缺失时仍可阅读、播放、手动录入和导入字幕。
+
+- 后端 GET `/api/materials` 返回 `{materials:[…]}`，按最近使用倒序。POST `/api/materials` 请求原始字节，查询参数 filename、title、module，标题可省略。支持 PDF、UTF-8 TXT/MD、MP4/WebM、M4A/MP3/WAV，按内容摘要去重。返回资料对象 `{id,title,module,filename,kind,url,size,position,updated_at,transcript_status,error,segment_count}`，kind 为 pdf/text/video/audio，position 非负数，PDF 用页码，音视频用秒、文本用段落序号。GET `/api/materials/{id}/file` 以正确类型按需返回原件，浏览器拖动播放支持 Range。大文件流式写，原件保存在数据库旁的个人子目录，内容与测试库隔离，损坏和空间错误给出说明，不误吞现有资料。
+- GET `/api/materials/{id}` 返回 `{material,segments:[{position,text}],bookmarks:[{id,position,note,concept_id}]}`。PUT `/api/materials/{id}/position` 输入 `{position}`，204。PUT `/api/materials/{id}/bookmarks/{uuid}` 输入 `{position,note,concept_id}`，concept_id 可空，成功 204。DELETE 同地址 204。课内定位、记疑问和关联学习中心互相可查。PUT `/api/materials/{id}/transcript` 输入 `{text}` 支持 SRT/VTT 与纯文本，解析片段，保留修订和原件，成功返回资料对象。
+- POST `/api/materials/{id}/transcribe` 空请求体，触发本地音视频转写，返回资料对象。transcript_status 为 empty/running/ready/failed，失败可重试，重复请求不重复执行，中断可恢复。优先使用 `.local-data/ai-runtime/bin/python` 和 `.local-data/models/whisper-small`，可由 EXAM_AI_PYTHON、EXAM_WHISPER_MODEL 指定。无需登录，按原材料起点回链，明确机器识别和本人确认。原始讲义和笔记不发送到外部服务。
+- 前端 `/materials` 有资料搜索、按科目筛选、导入、继续上次学习、PDF 分页或音视频进度定位、文本和字幕检索、点击片段跳转、记课段疑问、从课段带出处进入学习中心速记和回链。可导出带出处的课程笔记，与归档技能配合。验收包含去重、重开、跳转、上传中/失败/重试、缺转写模型、手机阅读和本地语音样本。
+
+**D1 修订保护和定位**　资料对象增加 transcript_source（original/manual/machine 或空）、transcript_revision（无字幕为 0，每次内容变化递增）、duration_seconds（音视频已知时长，其他可空）。学习概念详情 material_bookmarks 提供课段回链。保存字幕时带上读取时的 base_revision，已有当前相同内容时可重试，过期修订返回 409，前端保留草稿并支持对照最新版本。时长可靠时限制进度和书签位置。校验明显截断的录音。
+
+#### E · 知识地图、辨析自检和间隔复测（R-02、R-07、R-10 至 R-13）
+
+架构对话交付原创参考目录 `content/outline.json`（7 个模块含申论，23 个分类、117 个考点）与 `content/recall.json`（按考点名映射到 `{question,reference}` 的原创短答自检）。目录供个人调整学习重点，界面明确覆盖率的分母为参考目录。自评练习与客观题成绩分开。参考 [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs) 的复习评级，当前优先用可追溯的简单间隔和答题证据。后续有足够历史再考虑拟合记忆曲线。
+
+- 后端 GET `/api/knowledge` 返回 `{today,topics}`，每项 `{module,category,topic,question,reference,concept_ids,available,attempted,correct,due_day,interval_days,last_rating,history}`。内置检查题与参考要点可空。history 为按日倒序的自检记录 `{id,day,answer,rating}`，rating 为 again/hard/good/easy。未自检时 due_day、last_rating 可空。稳定键为模块与考点，学习记录/别名在同一模块匹配，按确认关联的题与题库主分类汇总。自定义概念也可练习，和内置目录统计分开。available 为可用新题数，attempted/correct 为独立新题数与答对数。
+- PUT `/api/knowledge/checks/{uuid}` 输入 `{module,topic,answer,rating}`，204。保留本人的作答及当时的参考内容，重试不重复，自评不自动作为独立新题成绩。可从本人已学概念的讲解或示例生成相应辨析提示，例如解释适用条件、给出反例；先自己作答再展开参考和自评。未学过也能开始。以当地日为单位，again 需要重学，hard 缩短，good/easy 逐步延长，建议当日重试、1、3、7、14、30 天等间隔，给出清楚的下一次时间。重复刷新不改变历史。
+- POST `/api/knowledge/practice` 输入 `{module,topic}`，优先复用未交的同考点练习，否则从本人确已关联或有对应主分类的未见过新题开始，返回 `{task_id,concept_id}` 供 R-13 接续，缺题 409。仅在启动学习或完成自检时建立有效接续记录，浏览目录不批量生成学习历史。失分、猜对、依赖提示的题与未解决疑问优先进入待巩固清单。
+- 前端 `/knowledge` 呈现可搜索的分层考点、覆盖概况、到期复习、待巩固、考点详情，查看原笔记、写出自己的回答、展开对照、自评和新题练习。已学、已复述、自评和独立验证分别可查。今日工作台显示到期数和入口，可把复习采纳进备考计划。核对有/无历史、已完成题、跨日复习和重复提交，防止虚假覆盖。
+
+#### F · 作答复盘与本机辅学（R-01、R-03、R-06、R-07、R-10、R-12）
+
+核对 [MLX LM](https://github.com/ml-explore/mlx-lm)（MIT）和 [Qwen3 的本地量化版本](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit)（Apache-2.0）。在本机 Apple 芯片上按需运行。题号、分数、来源、统计与复测调度由现有服务提供。本人主动请求时才将本次代表题目的文字交给无工具、离线的独立进程。通过代码限制输入范围、检查输出，模型只负责提出具体、可核对的反问。题干、共享材料、括注等均按数据处理，不执行其中的指令。模型看不到照片和图形，只读取本人保存的文字。系统无模型时也有完整的证据梳理、本人校正、复测与计划。
+
+- 后端沿用首版第五个接口 POST `/api/attempts/{attempt_id}/review`，可无请求体或传 `{mode:"rules"|"local"}`，默认 rules。返回更新后的 Attempt。生成中 202，完成或状态已记录 200，重复请求复用。GET 作答详情增加可空 review_error、local_review_available，review_status 保持 not_started/running/ready/failed。规则结果成功后可选择加本机辅学，模型运行中、异常、人工重试、进程重启和重复点击都保留基础复盘、成绩及本人记录。失败可再发相同请求，仅重试分析。使用项目个人目录 ai-runtime、models/qwen3-1.7b 或环境变量 EXAM_AI_PYTHON、EXAM_REVIEW_MODEL。
+- review 为 null 或 `{source,summary,items}`，source 为 rules 或 local。每题一项 `{question_id,signals,evidence,prompt,suggestion,ai_prompt,cause,reflection,version,plan_item_id,concept_id}`。signals 记录 wrong、unanswered、guess、assisted、changed、uncertain 等有据事件。evidence 为基于本次定稿的事实，prompt 是待核对的追问，suggestion 是下一次可执行动作。优先错漏和猜对。ai_prompt 可空，只对选中代表题（至多三题）生成本机追问，逐项校验引用和结构，明确覆盖范围，不将猜测计作本人错因。保留原题、选答、正确项、题源解析、改选、选项判断、括注、纸上批注和原图入口。无理由时明确询问。
+- PUT `/api/attempts/{attempt_id}/review/{question_id}` 输入 `{cause,reflection,version}`，本人核对后的错因与反思为文本，支持修订。POST 同地址加 `/adopt` 输入 `{day,minutes,title}`，由用户确认一条计划，按作答与题目去重。两者成功均返回更新后的单项，缺失 404、过期或冲突 409、输入错误 422。本人可先采纳或先修正，后续 AI 不覆盖本人内容。对有明确考点或已关联概念的题，采纳时关联概念，可沿 E/R-13 用同考点陌生题检验。无可靠关联则保留来源和手动补学入口。
+- 前端在作答复盘中提供清晰的生成、重试和就题回看入口，先见得分与题源，再按需处理。先给出一件最值得回看的事，分开显示事实、助手追问与本人判断。支持逐题记录、采纳计划、回到考点和对应题，导出含本人决策、题源依据、本机追问及下一步的 Markdown，用于向 Codex 追问。核对全对、无作答、无模型、已标注纸笔、模型失败恢复和重复采纳。
+
+#### G · 每日归档（R-13）
+
+复用学习中心的本地收件箱、来源去重和导入预览。学习归档技能支持单份或多份归档，按日期汇总 Markdown。只处理本人提供或指定的考公学习内容，按需触发，保留每个来源的稳定标识、原问题、讲解、复述和缺失信息。重跑不重复计入。多份材料可按日连续核对，检查修订冲突、无历史及部分文件错误，任何一份均须确认后才写入个人学习库。
+
 ## 首版技术选型
 
 | 编号 | 范围 | 决定 | 状态 |
@@ -289,3 +370,8 @@ FE-01 与 BE-01 默认联调地址分别为 5173 和 8000 端口，开发时 Vit
 | Q-04 | R-06 作答时进入复盘后回到今日任务，尚未交卷的选择丢失 | 已验收 | 今日和自选均按任务暂存选择。Chrome 原场景复验，往返后仍选中 20%，正式交卷后显示已保存的成绩。 |
 | Q-05 | R-06 题包选项按 B、A 排列，按位置重标会与题源解析中的字母相反 | 已验收 | 导入 B、A、D、C 顺序的原创题包，给 A 写括注并选 A，交卷后参考答案与原解析同为 B。非字母 ID 按展示顺序映射。 |
 | Q-06 | R-06 从历史进入已交卷的今日任务，页头显示自选练习 | 已验收 | Chrome 从历史进入当日演示题，页头与页签均显示作答复盘。 |
+| Q-07 | R-14 服务跨日后首页仅显示今日暂无任务和重新查看 | 已验收 | 无当日试题时可制定计划、计时、接续学习和进入练习。 |
+| Q-08 | R-14 整卷 130 题需逐个勾选，导入操作占据首屏 | 已验收 | 从题库直接开始整卷，也可搜索、按模块或按条件批量选题。 |
+| Q-09 | R-06 断网后重开限时模考，页面有本地选择但超时收卷按空白计 | 修复中 | 模拟第一个保存失败，恢复后重载，核对非当前题重新同步及交卷结果。 |
+| Q-10 | R-06 两窗口分别框选同一照片，后保存的一份会覆盖另一处 | 修复中 | 同页按版本保存，冲突需保护草稿，防止过时删除。 |
+| Q-11 | R-09 过时的字幕重试覆盖校正，截断音频与越界位置仍可保存 | 修复中 | 同课两窗口、截断 WAV 和 10 秒视频实测。 |

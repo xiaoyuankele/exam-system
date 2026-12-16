@@ -16,6 +16,10 @@ description: Use when a learner asks to archive a selected civil-service study d
 
 ## 生成与交接
 
+用户点名多个学习对话或要求汇总指定范围时，用 `list_threads` 定位，用 `read_thread` 只读所选来源的用户消息和公开答复，按本地学习日定位并检查分页，遇同名歧义先核对来源。超出可访问范围的部分列为待补，保留已核实的记录。日期以用户指定的学习日为先。以[考点目录](../../content/outline.json)统一模块和概念名称，允许目录外的新概念。
+
 使用仓库根目录及[后端环境](../../backend/README.md)。将整理出的 UTF-8 JSON 通过标准输入交给 `backend/.venv/bin/python skills/exam-learning-archive/scripts/archive.py`，也可将已有 JSON 文件的路径作为唯一位置参数。处理实际文本时使用带引号的 heredoc 或直接读取文件。命令复用后端格式校验，将可导入的 JSON 放入 `.local-data/learning/inbox/`，阅读笔记放入 `.local-data/learning/notes/`。重复内容复用已有文件，修订生成新的一对文件。
+
+一次整理多个来源或日期时，把各份 v1 对象放进同一个 JSON 数组传给脚本。整批校验后，每份单独输出，另按日生成 `daily/` 阅读汇总。软件导入的是 `inbox/` 中每份独立对象，分日汇总仅供核对。汇总以本次选定范围为准。
 
 校验失败时按原材料修正重试。核对输出中的日期、概念、本人复述与待解疑问，交付两份本地文件链接、实际条目数及仍待本人确认的内容。指明「学习中心 → 导入归档 → 读取本地归档 → 选择并核对 → 确认导入」。区分文件生成和已入库两种结果，个人文件保留在本地。
