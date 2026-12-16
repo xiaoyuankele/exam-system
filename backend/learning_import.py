@@ -82,7 +82,10 @@ def _match_concepts(connection, archive, changes, items):
     # Starting a check/practice can create a concept before its first course record.
     for row in connection.execute("""
         SELECT c.* FROM learning_concepts c
-        WHERE NOT EXISTS (SELECT 1 FROM learning_current r WHERE r.concept_id = c.id)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM learning_current r WHERE r.concept_id = c.id
+              AND json_extract(r.entry_json, '$.concept') = c.concept
+        )
     """):
         module = _key(row["module"])
         known[module, _key(row["concept"])].add(row["id"])

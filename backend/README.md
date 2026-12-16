@@ -72,6 +72,16 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 每题的判定依据交卷时的评分快照，题源解析来自该次练习固定的题目版本。缺少解析时返回空文本和空图片数组。解析中的 `[[image:N]]` 对应 `explanation_images` 的第 N 项；使用该项返回的 URL，即可通过本次作答、题目和图片三者的归属检查取得原图。
 
+## 逐题复盘与本机辅学
+
+向 `POST /api/attempts/{attempt_id}/review` 发送空请求或 `{"mode":"rules"}`，即可生成逐题复盘。按交卷依据整理答错、未答、改选、提示、猜答、选项标记和个人批注。已归类的题目会附上该题型的核对方法。可在题目对应的复盘项中填写错因和反思，并将建议采纳为计划任务。任务中的 `source_attempt_id`、`source_task_id` 和 `source_question_id` 用于回到原题。
+
+在学习中心更正作答方式时，规则摘要、证据和建议会同步更新。原始决策、个人订正、采纳的计划和已经选出的本机追问分别保留。在同一道题的另一次练习中看过提示或交卷看到答案后，尚未交卷的首次练习失去独立首答资格。已经交卷的独立首答保留原判定。
+
+主动选择 `{"mode":"local"}` 时，服务先保存规则复盘，再用独立 Python 进程为最多三道代表题筛选追问。请求返回 202 时可通过作答详情查询状态。模型输入限定为本题文字、个人记录和候选追问，只有已核对题目归属的候选可以写入。运行失败可重试，订正内容和已采纳的计划继续保留。
+
+本机辅学使用 `EXAM_AI_PYTHON` 和 `EXAM_REVIEW_MODEL`，默认是项目下的 `.local-data/ai-runtime/bin/python` 和 `.local-data/models/qwen3-1.7b`。Apple 芯片环境使用 MLX LM 0.32.2，模型文件需提前在本机准备好。普通服务只安装 `backend/requirements.txt` 即可使用规则复盘。
+
 ## 分类、决策与统计
 
 用 `GET /api/outline` 读取分类目录。重导原包可补题源标签，`PUT /api/bank/classification` 手动调整的主分类优先，适用于同题不同版本及历史作答。旧题重练时，将本次作答中的题目 ID 传给 `POST /api/attempts/{id}/retry`，新练习沿用原题版本。
@@ -109,6 +119,8 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 `GET /api/knowledge` 按模块和考点归集证据。`builtin` 标识参考目录内的考点，`learned`、`retold`、`history` 分别表示学习记录、个人复述和辨析自检。`attempted` 与 `correct` 只统计确认独立作答的新题。题库主分类和概念关联同时命中同一道题时，在该考点内按稳定题目标识去重。
 
+选择、标记、括注或使用提示会留下首次接触记录。即使另一份练习先交卷，原题修订版仍按同一道题核对。历史答错、未答、猜答和提示次数持续保留。独立答对同考点新题后，待巩固清单只提示本次验证及之后出现的答题问题，主动疑问和到期提醒单独保留。
+
 `PUT /api/knowledge/checks/{uuid}` 保存自检回答、当时的题目和参考要点。重试复用同一个 UUID。复习间隔依次为当天、1、3、7、14、30 天。重学回到当天，较难缩短一级且至少隔一天，良好前进一级，轻松前进两级。同日多次自检都以前一学习日的间隔为基准，按最后一次自评排期。
 
 `POST /api/knowledge/practice` 接续该考点的未交练习，或从关联的未见题创建一次学习练习。交卷后到学习中心确认作答方式。没有可用题时返回 409。
@@ -124,6 +136,8 @@ PDF 按真实页码保留空白页。TXT 和 Markdown 按非空行分段，页�
 已知音视频时长时，`duration_seconds` 用于校验进度、书签和字幕位置。片尾 1 毫秒以内的浮点或字幕舍入误差按片尾处理。只有基于码率的估算时，时长保留为 null。
 
 按需转写通过独立 Python 进程运行 faster-whisper。默认解释器为项目内的 `.local-data/ai-runtime/bin/python`，模型目录为 `.local-data/models/whisper-small`。可用 `EXAM_AI_PYTHON` 和 `EXAM_WHISPER_MODEL` 指定其他本地路径。服务仅使用本机模型，采用 CPU int8 和中文识别。未准备好运行环境时可以先导入字幕，或在准备好后重试失败任务。
+
+主服务的 `backend/.venv` 用 `av==19.1.0` 校验媒体和读取时长。独立转写环境使用 `faster-whisper==1.2.1` 和 `av==16.1.0`。只有模块为「资料分析」时才传入固定术语提示，帮助模型区分基期量、现期量等词。文件名不参与提示，识别内容按原输出保存。
 
 ## 契约与验证
 

@@ -655,6 +655,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts/{attempt_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate */
+        post: operations["reviewAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/review/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct */
+        put: operations["correctReviewItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/review/{question_id}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adopt */
+        post: operations["adoptReviewItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/study-time": {
         parameters: {
             query?: never;
@@ -1011,8 +1062,14 @@ export interface components {
              * @enum {string}
              */
             review_status: "not_started" | "running" | "ready" | "failed";
-            /** Review */
-            review: null;
+            review: components["schemas"]["AttemptReview"] | null;
+            /** Review Error */
+            review_error?: string | null;
+            /**
+             * Local Review Available
+             * @default false
+             */
+            local_review_available: boolean;
             /** Annotations */
             annotations: components["schemas"]["Annotation"][];
             /** Decisions */
@@ -1042,6 +1099,18 @@ export interface components {
         AttemptList: {
             /** Attempts */
             attempts: components["schemas"]["AttemptSummary"][];
+        };
+        /** AttemptReview */
+        AttemptReview: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "rules" | "local";
+            /** Summary */
+            summary: string;
+            /** Items */
+            items: components["schemas"]["ReviewItem"][];
         };
         /** AttemptSummary */
         AttemptSummary: {
@@ -1960,6 +2029,12 @@ export interface components {
             original_focus_id?: string | null;
             /** Actual Seconds */
             actual_seconds: number;
+            /** Source Attempt Id */
+            source_attempt_id?: string | null;
+            /** Source Task Id */
+            source_task_id?: string | null;
+            /** Source Question Id */
+            source_question_id?: string | null;
         };
         /** PlanItemInput */
         PlanItemInput: {
@@ -2171,6 +2246,61 @@ export interface components {
             question_id: string;
             /** Option Id */
             option_id: string;
+        };
+        /** ReviewAdoption */
+        ReviewAdoption: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Minutes */
+            minutes: number;
+            /** Title */
+            title: string;
+        };
+        /** ReviewCorrection */
+        ReviewCorrection: {
+            /** Cause */
+            cause: string;
+            /** Reflection */
+            reflection: string;
+            /** Version */
+            version: number;
+        };
+        /** ReviewItem */
+        ReviewItem: {
+            /** Question Id */
+            question_id: string;
+            /** Signals */
+            signals: string[];
+            /** Evidence */
+            evidence: string[];
+            /** Prompt */
+            prompt: string;
+            /** Suggestion */
+            suggestion: string;
+            /** Ai Prompt */
+            ai_prompt: string | null;
+            /** Cause */
+            cause: string;
+            /** Reflection */
+            reflection: string;
+            /** Version */
+            version: number;
+            /** Plan Item Id */
+            plan_item_id: string | null;
+            /** Concept Id */
+            concept_id: string | null;
+        };
+        /** ReviewRequest */
+        ReviewRequest: {
+            /**
+             * Mode
+             * @default rules
+             * @enum {string}
+             */
+            mode: "rules" | "local";
         };
         /** StudyEntry */
         StudyEntry: {
@@ -4239,6 +4369,176 @@ export interface operations {
             };
             /** @description 本机暂无法使用该功能 */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reviewAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            /** @description 本机追问生成中 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            /** @description 作答或对应复盘项不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 订正已更新或计划冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式或计划字段无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    correctReviewItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItem"];
+                };
+            };
+            /** @description 作答或对应复盘项不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 订正已更新或计划冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式或计划字段无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adoptReviewItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAdoption"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItem"];
+                };
+            };
+            /** @description 作答或对应复盘项不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 订正已更新或计划冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求格式或计划字段无效 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

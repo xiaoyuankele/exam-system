@@ -3,6 +3,10 @@ import type { components } from './schema'
 type Schemas = components['schemas']
 export type Question = Schemas['Question']
 export type Task = Schemas['Task']
+export type MaterialInfo = Schemas['MaterialInfo']
+export type MaterialDetail = Schemas['MaterialDetail']
+export type MaterialBookmark = Schemas['MaterialBookmark']
+export type MaterialSegment = Schemas['MaterialSegment']
 export type TaskKind = Task['kind']
 export type PaperPage = Schemas['PaperPage']
 export type PaperRegion = Schemas['PaperRegion']
@@ -285,6 +289,54 @@ export function updateStudyTimer(command: TimerCommand): Promise<void> {
 
 export function getLearning(signal?: AbortSignal) {
   return request<Schemas['LearningCenter']>('/api/learning', { signal })
+}
+
+function materialPath(id: string) {
+  return '/api/materials/' + encodeURIComponent(id)
+}
+
+export function getMaterials(signal?: AbortSignal) {
+  return request<Schemas['MaterialList']>('/api/materials', { signal })
+}
+
+export function getMaterial(id: string, signal?: AbortSignal) {
+  return request<MaterialDetail>(materialPath(id), { signal })
+}
+
+export function uploadMaterial(file: File, title: string, module: string) {
+  const params = new URLSearchParams({ filename: file.name })
+  if (title.trim()) params.set('title', title.trim())
+  if (module.trim()) params.set('module', module.trim())
+  return request<MaterialInfo>('/api/materials?' + params, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+  })
+}
+
+export async function savePosition(id: string, position: number) {
+  await requestResponse(materialPath(id) + '/position', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ position } satisfies Schemas['MaterialPosition']),
+  })
+}
+
+export function saveBookmark(id: string, bookmark: MaterialBookmark) {
+  const { id: uuid, ...body } = bookmark
+  return sendUpdate(materialPath(id) + '/bookmarks/' + encodeURIComponent(uuid), 'PUT', body)
+}
+
+export async function deleteBookmark(id: string, uuid: string) {
+  await requestResponse(materialPath(id) + '/bookmarks/' + encodeURIComponent(uuid), { method: 'DELETE' })
+}
+
+export function saveTranscript(id: string, text: string, base_revision: number) {
+  return request<MaterialInfo>(materialPath(id) + '/transcript', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, base_revision } satisfies Schemas['TranscriptInput']),
+  })
+}
+
+export function transcribe(id: string) {
+  return request<MaterialInfo>(materialPath(id) + '/transcribe', { method: 'POST' })
 }
 
 export function getLearningInbox() {

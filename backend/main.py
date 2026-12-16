@@ -11,10 +11,12 @@ from . import exam_store, learning, materials
 from .bank_api import bank_router
 from .knowledge_api import knowledge_router
 from .learning_api import learning_router
+from .local_review import ReviewService
 from .materials_api import materials_router
 from .plan_api import plan_router
 from .performance_api import performance_router
 from .paper_api import paper_router
+from .review_api import review_router
 from .study_time_api import study_time_router
 from .transfer import TransferManager
 from .transcription import Transcriber
@@ -38,10 +40,12 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
         materials.backfill_durations(path)
         app.state.transfers = TransferManager(path)
         app.state.transcriber = Transcriber(path)
+        app.state.reviews = ReviewService(path)
         try:
             yield
         finally:
             app.state.transfers.stop()
+            app.state.reviews.close()
             app.state.transcriber.close()
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
@@ -56,6 +60,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     app.include_router(plan_router(path))
     app.include_router(performance_router(path))
     app.include_router(paper_router(path))
+    app.include_router(review_router(path))
     app.include_router(study_time_router(path))
 
     @app.exception_handler(exam_store.StoreError)

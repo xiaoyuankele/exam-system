@@ -5,7 +5,8 @@ from collections import defaultdict
 from datetime import date
 
 from .bank_store import insert_practice
-from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, exam_transaction
+from .exam_store import StoreError, _outcome, exam_transaction
+from .learning_import import _key
 
 
 def _suggest(concept):
@@ -31,7 +32,7 @@ def _available_question(concept):
                  if link["question_id"] and not link["seen"]), None)
 
 
-def _practices(connection, concepts, first_seen_day, first_attempt):
+def _practices(connection, concepts, first_seen_day, contacts):
     # Each learning task owns one pinned question. Ordinary bank attempts count
     # towards prior exposure but do not acquire a concept or an editable mode.
     rows = connection.execute("""
@@ -54,8 +55,13 @@ def _practices(connection, concepts, first_seen_day, first_attempt):
             outcome = _outcome(question, json.loads(row["answers_json"]))
             # A later review of the same question cannot invalidate a first answer.
             seen_day = first_seen_day.get((row["paper"], row["qid"]))
-            if (first_attempt[row["question_key"]] != row["attempt_id"]
+            first = contacts.get(row["question_key"])
+            if ((first and first["task_id"] != row["task_id"])
                     or (seen_day and seen_day < row["submitted_day"])):
+                mode = "repeat"
+            elif first and first["assisted"] and mode not in ("unknown", "repeat"):
+                mode = "assisted"
+            elif first and first["exposed_elsewhere"]:
                 mode = "repeat"
         concept = concepts[row["concept_id"]]
         concept["practices"].append({
@@ -98,8 +104,29 @@ def _concepts(connection):
     for row in connection.execute("SELECT * FROM learning_links ORDER BY rowid"):
         refs[row["concept_id"]][(row["paper"], row["qid"])] = None
 
-    first_attempt = dict(connection.execute(f"SELECT question_key, id FROM ({ATTEMPT_ORDER}) WHERE n = 1"))
-    pending = _practices(connection, concepts, first_seen_day, first_attempt)
+    # Review plans may precede a first course record. Resolve fresh examples by
+    # current classification so later imports and reclassification are reflected.
+    adopted = {row[0] for row in connection.execute("""
+        SELECT DISTINCT concept_id FROM review_items WHERE plan_item_id IS NOT NULL AND concept_id IS NOT NULL
+    """)}
+    if adopted:
+        names = defaultdict(set)
+        for concept_id in adopted:
+            concept = concepts[concept_id]
+            for name in [concept["concept"], *concept["aliases"]]:
+                names[_key(concept["module"]), _key(name)].add(concept_id)
+        rows = connection.execute("""
+            SELECT b.paper, b.qid, c.module, c.topic FROM bank_current b
+            JOIN question_versions q ON b.question_id = q.id
+            JOIN question_classifications c ON c.question_key = q.question_key
+            WHERE c.topic <> '未分类' ORDER BY b.paper, b.number
+        """)
+        for row in rows:
+            for concept_id in names.get((_key(row["module"]), _key(row["topic"])), ()):
+                refs[concept_id][(row["paper"], row["qid"])] = None
+
+    contacts = {row["question_key"]: row for row in connection.execute("SELECT * FROM question_contacts")}
+    pending = _practices(connection, concepts, first_seen_day, contacts)
     # Look up the current version now, so a missing paper can be imported later.
     keys = {key for group in refs.values() for key in group}
     questions = connection.execute("""
@@ -116,13 +143,13 @@ def _concepts(connection):
                 "paper": key[0], "qid": key[1],
                 "question_id": question["question_id"] if question else None,
                 "number": question["number"] if question else None,
-                "seen": key in first_seen_day or question_key in first_attempt or question_key in pending,
+                "seen": key in first_seen_day or question_key in contacts or question_key in pending,
             })
         action, reason = _suggest(concept)
         concept["suggestion"] = {"action": action, "reason": reason}
     checked = {row[0] for row in connection.execute("SELECT DISTINCT concept_id FROM knowledge_checks")}
     return {key: value for key, value in concepts.items()
-            if value["records"] or value["practices"] or key in checked}
+            if value["records"] or value["practices"] or key in checked or key in adopted}
 
 
 def concepts_with_bookmarks(connection):
@@ -211,6 +238,8 @@ def insert_learning_practice(connection, concept_id, question_id, title):
 
 
 def set_mode(path, task_id, mode):
+    from . import review
+
     with exam_transaction(path) as (connection, _):
         row = connection.execute("""
             SELECT a.id FROM learning_practices p LEFT JOIN attempts a ON a.task_id = p.task_id
@@ -223,3 +252,4 @@ def set_mode(path, task_id, mode):
         connection.execute("""
             UPDATE learning_practices SET mode = ? WHERE task_id = ? AND mode <> 'repeat'
         """, (mode, task_id))
+        review.prepare(connection, row["id"], refresh=True)

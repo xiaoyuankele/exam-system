@@ -1,4 +1,5 @@
 import io
+import json
 import hashlib
 import os
 import sqlite3
@@ -311,3 +312,33 @@ print('[{{"position":0,"text":"old automatic transcript"}}]')
                 self.assertEqual((item["duration_seconds"], item["position"], item["transcript_revision"]), (3, 1.25, 1))
                 self.assertEqual(detail["segments"], [{"position": 0, "text": "旧字幕"}])
                 self.assertEqual(reopened.put(ROOT + "/old/position", json={"position": 5}).status_code, 422)
+
+    def test_offline_worker_uses_fixed_hint_only_for_analysis(self):
+        runtime = self.path.parent / "worker"
+        runtime.write_text(f"""#!{sys.executable}
+import sys, json, runpy
+from pathlib import Path
+from types import SimpleNamespace
+class FakeModel:
+    def __init__(self, path, **kwargs):
+        assert kwargs == {{"device":"cpu", "compute_type":"int8", "local_files_only":True}}
+    def transcribe(self, original, **options):
+        Path(__file__).with_name('options').write_text(json.dumps(options))
+        return [SimpleNamespace(start=0.125, text="机器量")], None
+sys.modules['faster_whisper'] = SimpleNamespace(WhisperModel=FakeModel)
+sys.argv = sys.argv[2:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+""")
+        runtime.chmod(0o700)
+        with patch.dict(os.environ, EXAM_AI_PYTHON=str(runtime), EXAM_WHISPER_MODEL=str(self.path.parent)):
+            for module, data in [("资料分析", wav()), ("常识判断", wav()[:-2] + b"\x01\x00")]:
+                media = self.ok(self.upload("资料分析任意文件名.wav", data, module=module))
+                url = ROOT + "/" + media["id"]
+                self.ok(self.client.post(url + "/transcribe"))
+                self.client.app.state.transcriber.pool.submit(lambda: None).result(timeout=6)
+                options = json.loads((self.path.parent / "options").read_text())
+                expected = {"language": "zh", "beam_size": 3}
+                if module == "资料分析":
+                    expected["initial_prompt"] = "以下是公务员考试资料分析课，涉及基期量、现期量、增长量、增长率、比重、平均数、倍数。"
+                self.assertEqual(options, expected)
+                self.assertEqual(self.ok(self.client.get(url))["segments"][0]["text"], "机器量")

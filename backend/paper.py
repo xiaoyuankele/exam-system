@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from PIL import Image
 
-from .exam_store import StoreError, _transaction
+from .exam_store import StoreError, _transaction, record_contact
 
 
 MAX_BYTES = 15 * 1024 * 1024
@@ -133,6 +133,8 @@ def save_regions(path, task_id, page_id, regions, base_revision):
         if page["regions"] == regions:
             return page
         _check_revision(page, base_revision)
+        for question_id in {region["question_id"] for region in regions}:
+            record_contact(connection, task_id, question_id)
         connection.execute("""
             UPDATE paper_pages SET regions_json = ?, revision = lower(hex(randomblob(16)))
             WHERE task_id = ? AND id = ?

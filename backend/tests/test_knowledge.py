@@ -198,6 +198,137 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(len(self.topic(other)["history"]), 1)
         self.assertEqual(self.topic()["history"], [])
 
+    def test_checks_keep_their_canonical_name_when_an_imported_alias_is_removed(self):
+        self.assertEqual(self.check("good").status_code, 204)
+        prior = self.topic()
+        renamed = {**ENTRY, "concept": "增长基准"}
+        self.learn({**renamed, "aliases": [KEY["topic"]]})
+        self.learn(renamed)
+        body = {**ARCHIVE, "source_id": "another", "entries": [{**ENTRY, "concept": KEY["topic"]}]}
+        batch = self.ok(self.client.post("/api/learning/imports/preview", json=body))
+        self.assertEqual(batch["items"][0]["matched_concept"], KEY["topic"])
+        self.ok(self.client.post(f"/api/learning/imports/{batch['id']}/commit"))
+        self.assertEqual(self.topic()["concept_ids"], prior["concept_ids"])
+        self.assertEqual(self.topic()["history"], prior["history"])
+        self.assertEqual(len(self.ok(self.client.get("/api/learning"))["concepts"]), 1)
+
+    def test_ordinary_unsubmitted_work_prevents_duplicate_learning_practices(self):
+        ids = self.bank()
+        self.learn({**ENTRY, "concept": KEY["topic"]})
+        concept, = self.topic()["concept_ids"]
+        url = f"/api/learning/concepts/{concept}"
+        self.client.put(url + "/links", json={"question_ids": ids}).raise_for_status()
+        task = self.ok(self.client.post("/api/bank/practices", json={"question_ids": ids}))["task_id"]
+        self.assertEqual(self.topic()["available"], 2)
+        self.ok(self.client.put(f"/api/tasks/{task}/decisions/{ids[0]}", json=DECISION))
+        mark = {"question_id": ids[1], "target": "stem", "option_id": None, "start": None, "end": None,
+                "quote": "", "note": "先确认条件"}
+        self.ok(self.client.put(f"/api/tasks/{task}/annotations/note", json=mark))
+        self.assertEqual(self.topic()["available"], 0)
+        self.assertEqual(self.client.post(url + "/practice").status_code, 409)
+        self.assertEqual(self.client.post(ROOT + "/practice", json=KEY).status_code, 409)
+        topic, = self.ok(self.client.get("/api/learning"))["concepts"]
+        self.assertTrue(all(link["seen"] for link in topic["links"]))
+
+    def test_earlier_assisted_draft_beats_first_submission_of_newer_version(self):
+        first, _ = self.bank()
+        self.learn({**ENTRY, "concept": KEY["topic"], "question_refs": [
+            {"paper": PAPER, "qid": "90001", "seen": False},
+        ]})
+        old = self.ok(self.client.post(ROOT + "/practice", json=KEY))["task_id"]
+        self.ok(self.client.put(f"/api/tasks/{old}/decisions/{first}", json={**DECISION, "confidence": "assisted"}))
+        revised, _ = self.bank(MARKDOWN.replace("第一种图案", "修订图案"))
+        new = self.ok(self.client.post("/api/bank/practices", json={"question_ids": [revised]}))["task_id"]
+        self.ok(self.client.put(f"/api/tasks/{new}/decisions/{revised}", json=DECISION))
+        self.ok(self.client.put(f"/api/tasks/{new}/submission", json={"answers": {revised: "A"}}))
+        self.assertEqual(self.topic()["attempted"], 0)
+        self.ok(self.client.put(f"/api/tasks/{old}/submission", json={"answers": {first: "A"}}))
+        self.client.put(f"/api/learning/practices/{old}/mode", json={"mode": "assisted"}).raise_for_status()
+        topic = self.topic()
+        self.assertEqual((topic["attempted"], topic["correct"], topic["assisted"]), (0, 0, 1))
+        rows = self.ok(self.client.get("/api/performance"))["rows"]
+        self.assertEqual({r["task_id"]: r["mode"] for r in rows}, {old: "assisted", new: "repeat"})
+
+    def test_later_independent_new_answer_clears_only_previous_answer_reasons(self):
+        first, second = self.bank()
+        self.learn({**ENTRY, "concept": KEY["topic"], "unresolved": "如何选基期？"})
+        self.client.put("/api/bank/classification", json={
+            **KEY, "category": "增长", "question_ids": [first, second],
+        }).raise_for_status()
+        def answer(qid, option):
+            task = self.ok(self.client.post("/api/bank/practices", json={"question_ids": [qid]}))["task_id"]
+            self.ok(self.client.put(f"/api/tasks/{task}/decisions/{qid}", json=DECISION))
+            self.ok(self.client.put(f"/api/tasks/{task}/submission", json={"answers": {qid: option}}))
+        answer(first, "C")
+        answer(first, "A")
+        self.assertEqual(self.check("again").status_code, 204)
+        self.assertTrue(any("答错" in s for s in self.topic()["reasons"]))
+        answer(second, "D")
+        cleared = self.topic()
+        self.assertEqual((cleared["wrong"], cleared["attempted"], cleared["correct"]), (1, 2, 1))
+        self.assertFalse(any("答错" in s for s in cleared["reasons"]))
+        self.assertTrue(any("疑问" in s for s in cleared["reasons"]))
+        self.assertTrue(any("复习" in s for s in cleared["reasons"]))
+        answer(first, "B")
+        self.assertTrue(any("答错 1 次" in s for s in self.topic()["reasons"]))
+
+    def test_note_only_contact_cannot_claim_independent_after_foreign_hint_and_answer(self):
+        first, second = self.bank()
+        self.client.put("/api/bank/classification", json={
+            **KEY, "category": "增长", "question_ids": [first, second],
+        }).raise_for_status()
+        def new_task(qid):
+            return self.ok(self.client.post("/api/bank/practices", json={"question_ids": [qid]}))["task_id"]
+        def mark(task, qid, mode):
+            body = {**DECISION, "confidence": mode}
+            self.ok(self.client.put(f"/api/tasks/{task}/decisions/{qid}", json=body))
+        def finish(task, qid, choice):
+            return self.ok(self.client.put(f"/api/tasks/{task}/submission", json={"answers": {qid: choice}}))["attempt_id"]
+
+        original, parallel = new_task(first), new_task(first)
+        self.ok(self.client.put(f"/api/tasks/{original}/annotations/mark", json={
+            "question_id": first, "target": "stem", "option_id": None, "start": None, "end": None,
+            "quote": "", "note": "条件",
+        }))
+        mark(parallel, first, "assisted")
+        finish(parallel, first, "A")
+        mark(original, first, "independent")
+        attempt_id = finish(original, first, "A")
+        self.assertNotEqual(self.ok(self.client.get(f"/api/attempts/{attempt_id}"))["results"][0]["mode"], "independent")
+        topic = self.topic()
+        self.assertEqual((topic["attempted"], topic["correct"], topic["assisted"]), (0, 0, 1))
+
+        earliest, later = new_task(second), new_task(second)
+        mark(earliest, second, "independent")
+        settled = finish(earliest, second, "D")
+        mark(later, second, "assisted")
+        finish(later, second, "D")
+        self.assertEqual(self.ok(self.client.get(f"/api/attempts/{settled}"))["results"][0]["mode"], "independent")
+        self.assertEqual((self.topic()["attempted"], self.topic()["correct"]), (1, 1))
+
+    def test_unsubmitted_foreign_hint_or_earlier_answer_alone_blocks_first_credit(self):
+        ids = self.bank()
+        self.client.put("/api/bank/classification", json={
+            **KEY, "category": "增长", "question_ids": ids,
+        }).raise_for_status()
+        for index, qid in enumerate(ids):
+            tasks = [self.ok(self.client.post("/api/bank/practices", json={"question_ids": [qid]}))["task_id"]
+                     for _ in range(2)]
+            first, other = (f"/api/tasks/{task}" for task in tasks)
+            self.ok(self.client.put(first + "/annotations/n", json={
+                "question_id": qid, "target": "stem", "option_id": None,
+                "start": None, "end": None, "quote": "", "note": "准备作答",
+            }))
+            if index == 0:
+                self.ok(self.client.put(other + "/decisions/" + qid, json={**DECISION, "confidence": "assisted"}))
+            else:
+                self.ok(self.client.put(other + "/submission", json={"answers": {}}))
+            self.ok(self.client.put(first + "/decisions/" + qid, json=DECISION))
+            result = self.ok(self.client.put(first + "/submission", json={"answers": {qid: ("A", "D")[index]}}))
+            detail = self.ok(self.client.get("/api/attempts/" + result["attempt_id"]))
+            self.assertEqual(detail["results"][0]["mode"], "repeat")
+        self.assertEqual((self.topic()["attempted"], self.topic()["correct"]), (0, 0))
+
     def test_migration_preserves_legacy_aliases_and_existing_paper_regions(self):
         path = self.path.with_name("v10.sqlite")
         migrations = Path(__file__).resolve().parents[1] / "migrations"

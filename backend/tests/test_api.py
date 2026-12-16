@@ -83,7 +83,8 @@ class AttemptApiTests(unittest.TestCase):
         attempt_id = response.json()["attempt_id"]
         self.assertIsInstance(attempt_id, str)
         saved = self.detail(attempt_id)
-        self.assertEqual({key: value for key, value in saved.items() if key != "results"}, {
+        self.assertIsInstance(saved["local_review_available"], bool)
+        self.assertEqual({key: value for key, value in saved.items() if key not in ("results", "local_review_available")}, {
             "id": attempt_id,
             "task_id": self.task["id"],
             "answers": {"q2": "b"},
@@ -91,6 +92,7 @@ class AttemptApiTests(unittest.TestCase):
             "max_score": 2,
             "review": None,
             "review_status": "not_started",
+            "review_error": None,
             "annotations": [],
             "decisions": [],
             "kind": "practice",

@@ -273,6 +273,26 @@ class AttemptList(BaseModel):
     attempts: list[AttemptSummary]
 
 
+class ReviewItem(BaseModel):
+    question_id: str
+    signals: list[str]
+    evidence: list[str]
+    prompt: str
+    suggestion: str
+    ai_prompt: str | None
+    cause: str
+    reflection: str
+    version: int
+    plan_item_id: str | None
+    concept_id: str | None
+
+
+class AttemptReview(BaseModel):
+    source: Literal["rules", "local"]
+    summary: str
+    items: list[ReviewItem]
+
+
 class Attempt(BaseModel):
     id: str
     task_id: str
@@ -280,7 +300,9 @@ class Attempt(BaseModel):
     score: int
     max_score: int
     review_status: Literal["not_started", "running", "ready", "failed"]
-    review: None
+    review: AttemptReview | None
+    review_error: str | None = None
+    local_review_available: bool = False
     annotations: list[Annotation]
     decisions: list[Decision]
     results: list[QuestionResult]

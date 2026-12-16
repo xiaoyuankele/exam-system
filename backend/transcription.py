@@ -94,7 +94,8 @@ class Transcriber:
                 if self.stopping:
                     return
                 self.process = subprocess.Popen(
-                    [str(python), "-I", str(worker), str(model), str(original)],
+                    [str(python), "-I", str(worker), str(model), str(original),
+                     *(["--analysis"] if row["module"] == "资料分析" else [])],
                     env={**os.environ, "HF_HUB_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"},
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 )

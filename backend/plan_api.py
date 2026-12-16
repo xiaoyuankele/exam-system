@@ -67,6 +67,9 @@ class PlanItem(PlanItemInput):
     original_day: date
     original_focus_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     actual_seconds: int
+    source_attempt_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    source_task_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    source_question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PlanWeek(BaseModel):

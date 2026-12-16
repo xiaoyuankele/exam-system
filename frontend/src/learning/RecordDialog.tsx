@@ -54,8 +54,9 @@ function ArchivePreview({ preview }: { preview: LearningPreview }) {
   </>
 }
 
-export function RecordDialog({ quick, day, onClose, onSaved }: {
-  quick: boolean, day: string, onClose: () => void, onSaved: (day: string, message: string) => void
+export function RecordDialog({ quick, day, onClose, onSaved, origin }: {
+  quick: boolean, day: string, onClose: () => void, onSaved: (day: string, message: string, archive: LearningPreview['archive']) => void
+  origin?: { materialId: string, title: string, module: string, location: string }
 }) {
   const [id] = useState(() => crypto.randomUUID())
   const [text, setText] = useState('')
@@ -102,7 +103,7 @@ export function RecordDialog({ quick, day, onClose, onSaved }: {
         if (!quick || batch.issues.length || batch.items.some(item => item.issues.length)) return
       }
       const result = await commitLearning(batch.id)
-      onSaved(batch.archive.day, `新增 ${result.added} 条，跳过 ${result.skipped} 条，修订 ${result.revised} 条。`)
+      onSaved(batch.archive.day, `新增 ${result.added} 条，跳过 ${result.skipped} 条，修订 ${result.revised} 条。`, batch.archive)
     } catch (cause) {
       if (batch && cause instanceof ApiError && [404, 409].includes(cause.status)) setExpired(true)
       setError(errorMessage(cause))
@@ -127,7 +128,8 @@ export function RecordDialog({ quick, day, onClose, onSaved }: {
       setError('请写下一个疑问、一句复述或其他学习内容。')
       return
     }
-    void process({ version: 1, day, source_id: 'quick-' + id, source: String(source).trim() || '手动速记', entries: [{ ...entry, id }] })
+    const sourceId = origin ? 'material-' + origin.materialId : 'quick-' + id
+    void process({ version: 1, day, source_id: sourceId, source: String(source).trim() || '手动速记', entries: [{ ...entry, id }] })
   }
 
   return <LearningDialog title={preview ? '导入预览' : quick ? '写速记' : '导入归档'} busy={busy} onClose={onClose}>
@@ -136,15 +138,15 @@ export function RecordDialog({ quick, day, onClose, onSaved }: {
         {quick ? <>
           <div className="learn-pair">
             <label>日期<input required name="day" type="date" defaultValue={day} /></label>
-            <label>模块<input required name="module" placeholder="例如资料分析" /></label>
+            <label>模块<input required name="module" defaultValue={origin?.module} placeholder="例如资料分析" /></label>
           </div>
           <label>概念<input required name="concept" placeholder="例如增长率的比较基准" /></label>
           <label>待解疑问<textarea name="unresolved" rows={2} placeholder="哪一步还说不清？" /></label>
           <label>本人复述<textarea name="self_explanation" rows={2} placeholder="用自己的话写一句" /></label>
-          <details>
+          <details open={Boolean(origin)}>
             <summary>补充出处、原问题和讲解</summary>
-            <label>出处<input name="source" placeholder="手动速记" /></label>
-            <label>课段或页码<input name="location" /></label>
+            <label>出处<input name="source" defaultValue={origin?.title} placeholder="手动速记" /></label>
+            <label>课段或页码<input name="location" defaultValue={origin?.location} /></label>
             <label>原问题<textarea name="question" /></label>
             <label>讲解<textarea name="explanation" /></label>
             <label>已讲例子<textarea name="example" /></label>

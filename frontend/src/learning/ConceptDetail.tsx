@@ -6,6 +6,7 @@ import { errorMessage, useRead } from '../useRead'
 import { shiftDay } from '../studyTime'
 import { EntryContent, LearningDialog } from './RecordDialog'
 import { actions, localDay, modeNames, practiceUrl, sourceText } from './summary'
+import { locationText, materialUrl } from '../materials/format'
 
 function LinkDialog({ topic, onClose, onSaved }: {
   topic: LearningConcept, onClose: () => void, onSaved: () => void
@@ -121,6 +122,11 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
     <div className="learn-columns">
       <section className="panel learn-panel learn-history" aria-labelledby="records-title">
         <h2 id="records-title">学习记录</h2>
+        {topic.material_bookmarks?.map(ref => <a key={ref.id} className="learn-log"
+          href={materialUrl(ref.material_id, ref.position)}>
+          <small>回到课程 · {locationText(ref.kind, ref.position)}</small><strong>{ref.title}</strong>
+          {ref.note && <span>{ref.note}</span>}
+        </a>)}
         {topic.records.map(record => <details key={JSON.stringify([record.day, record.source_id, record.id])} open={record.day === expandedDay}>
           <summary>{sourceText(record)}</summary>
           <EntryContent entry={record} />

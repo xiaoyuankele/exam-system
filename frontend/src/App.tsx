@@ -10,6 +10,8 @@ import { ReviewHistory } from './ReviewHistory'
 import { StatsView } from './StatsView'
 import { StudyTimeView } from './StudyTimeView'
 import { LearningCenter } from './learning/LearningCenter'
+import { Library } from './materials/Library'
+import { MaterialReader } from './materials/MaterialReader'
 import { conceptUrl } from './learning/summary'
 import { errorMessage, useRead } from './useRead'
 import { readUnsubmittedAnnotation, useAnnotations } from './useAnnotations'
@@ -217,6 +219,15 @@ export function App() {
   if (path === '/stats') return <Shell section="stats"><StatsView /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>
   if (path === '/learning') return <Shell section="learning"><LearningCenter /></Shell>
+  if (path === '/materials') return <Shell section="materials"><Library /></Shell>
+  const course = path.match(/^\/materials\/([^/]+)$/)
+  if (course) {
+    try {
+      return <Shell section="materials"><MaterialReader id={decodeURIComponent(course[1])} /></Shell>
+    } catch {
+      return <Shell section="materials"><p role="alert">资料地址无效。<a href="/materials">返回资料库</a></p></Shell>
+    }
+  }
   const match = path.match(/^\/practice\/([^/]+)$/)
   if (match) {
     try {

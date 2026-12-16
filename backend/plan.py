@@ -20,8 +20,11 @@ def read_week(path, day):
         rows = connection.execute("""
             SELECT p.id, p.day, p.title, p.activity, p.minutes, p.criterion, p.focus_id,
                    p.concept_id, p.status, p.original_day, p.original_focus_id,
+                   r.attempt_id AS source_attempt_id, a.task_id AS source_task_id, r.question_id AS source_question_id,
                    COALESCE(SUM(e.seconds), 0) AS actual_seconds
             FROM plan_items p
+            LEFT JOIN review_items r ON r.plan_item_id = p.id
+            LEFT JOIN attempts a ON a.id = r.attempt_id
             LEFT JOIN study_entries e ON e.plan_item_id = p.id AND e.seconds IS NOT NULL
             WHERE p.day BETWEEN ? AND ? OR (p.day < ? AND p.status = 'todo')
             GROUP BY p.id ORDER BY p.day, p.rowid

@@ -347,6 +347,21 @@ def _validate_anchor(source, start, end, quote):
             raise StoreError(422, "invalid_anchor", "批注范围不能截断图片占位符。")
 
 
+def record_contact(connection, task_id, question_id, *, assisted=False):
+    connection.execute("""
+        INSERT INTO question_contacts(question_key, task_id, question_id, assisted)
+        SELECT question_key, ?, id, ? FROM question_versions WHERE id = ?
+        ON CONFLICT(question_key) DO UPDATE SET assisted = 1
+        WHERE excluded.assisted = 1 AND question_contacts.task_id = excluded.task_id
+    """, (task_id, assisted, question_id))
+    if assisted:
+        connection.execute("""
+            UPDATE question_contacts SET exposed_elsewhere = 1
+            WHERE question_key = (SELECT question_key FROM question_versions WHERE id = ?)
+              AND task_id <> ? AND NOT EXISTS (SELECT 1 FROM attempts WHERE task_id = question_contacts.task_id)
+        """, (question_id, task_id))
+
+
 def put_annotation(path, task_id, annotation_id, body):
     with exam_transaction(path) as (connection, _):
         _check_annotation_task(connection, task_id, editing=True)
@@ -364,6 +379,7 @@ def put_annotation(path, task_id, annotation_id, body):
         """, {**body, "task": task_id, "id": annotation_id})
         if written.rowcount == 0:
             raise StoreError(409, "annotation_anchor_conflict", "这条批注已关联其他原文位置。")
+        record_contact(connection, task_id, body["question_id"])
         return {"id": annotation_id, **body}
 
 
@@ -507,6 +523,7 @@ def record_mock_time(path, attempt_id):
 
 
 def attempt(path, attempt_id):
+    from . import review
     from .performance import evidence, result_fields
 
     with exam_transaction(path) as (connection, _):
@@ -537,8 +554,7 @@ def attempt(path, attempt_id):
             "annotations": _annotations(connection, row["task_id"]),
             "score": row["score"],
             "max_score": row["max_score"],
-            "review_status": "not_started",
-            "review": None,
+            **review.state(connection, attempt_id, facts),
         }
 
 

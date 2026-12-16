@@ -1,7 +1,7 @@
 """Topic evidence, recall checks and new-question practice."""
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
 from functools import cache
 from pathlib import Path
@@ -95,13 +95,9 @@ def _question_evidence(connection, topics, concepts, by_concept, aliases):
                     excluded_ids.add(link["question_id"])
 
     unavailable = {row[0] for row in connection.execute("""
-        SELECT DISTINCT q.question_key FROM task_questions tq
-        JOIN question_versions q ON q.id = tq.question_id
-        LEFT JOIN attempts a ON a.task_id = tq.task_id
-        LEFT JOIN learning_practices p ON p.task_id = tq.task_id
-        LEFT JOIN task_decisions d ON d.task_id = tq.task_id AND d.question_id = tq.question_id
-        WHERE a.id IS NOT NULL OR p.task_id IS NOT NULL OR d.question_id IS NOT NULL
-           OR EXISTS (SELECT 1 FROM annotations n WHERE n.task_id = tq.task_id AND n.question_id = tq.question_id)
+        SELECT question_key FROM question_contacts
+        UNION SELECT q.question_key FROM learning_practices p
+              JOIN question_versions q ON q.id = p.question_id
     """)}
     assignments = defaultdict(set)
     available = defaultdict(list)
@@ -125,16 +121,31 @@ def _question_evidence(connection, topics, concepts, by_concept, aliases):
             for key in keys:
                 available[key].append(row)
 
+    # Rows are newest first. Keep lifetime counts, but retire reminders only
+    # for attempts strictly before a later independent success on a fresh question.
+    verified = {}
+    current = defaultdict(Counter)
     for row in performance.report_rows(connection):
         for key in assignments.get(row["question_key"], ()):
             topic = topics[key]
             if row["mode"] == "independent" and row["outcome"] in ("correct", "wrong"):
                 topic["attempted"] += 1
                 topic["correct"] += int(row["outcome"] == "correct")
+                if row["outcome"] == "correct":
+                    verified.setdefault(key, row["attempt_id"])
+            signals = []
             if row["outcome"] in ("wrong", "unanswered"):
-                topic[row["outcome"]] += 1
-            if row["mode"] in ("guess", "assisted"):
-                topic[row["mode"]] += 1
+                signals.append(row["outcome"])
+            if row["mode"] == "assisted" or row["hint_used"]:
+                signals.append("assisted")
+            elif row["mode"] == "guess":
+                signals.append("guess")
+            for signal in signals:
+                topic[signal] += 1
+            if key not in verified or verified[key] == row["attempt_id"]:
+                current[key].update(signals)
+    for key, topic in topics.items():
+        topic["active_signals"] = current[key]
     for key, candidates in available.items():
         topics[key]["available"] = len(candidates)
     return available
@@ -156,8 +167,8 @@ def _reasons(topic, today):
     if topic["unresolved"]:
         reasons.append("仍有未解决的疑问")
     for field, label in (("wrong", "答错"), ("unanswered", "漏答"), ("guess", "猜答"), ("assisted", "借助提示")):
-        if topic[field]:
-            reasons.append(f"{label} {topic[field]} 次")
+        if topic["active_signals"][field]:
+            reasons.append(f"{label} {topic['active_signals'][field]} 次")
     if topic["last_rating"] in ("again", "hard"):
         reasons.append("上次自检需要重学" if topic["last_rating"] == "again" else "上次自检较难")
     if topic["due_day"] and topic["due_day"] <= today.isoformat():

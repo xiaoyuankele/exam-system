@@ -5,7 +5,7 @@ from datetime import date
 
 from .bank_parser import IMAGE_MARKER
 from .bank_store import UNCLASSIFIED, _json, insert_practice
-from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction, exam_transaction
+from .exam_store import ATTEMPT_ORDER, StoreError, _outcome, _transaction, exam_transaction, record_contact
 
 
 def _decision(row):
@@ -66,14 +66,23 @@ def save_decision(path, task_id, question_id, body):
                     or body["choices"][:len(old["choices"])] != old["choices"]):
                 raise StoreError(409, "stale_decision", "保存的用时或选择记录已更新，请重新读取。")
         connection.execute("""
-            INSERT INTO task_decisions(task_id, question_id, payload, version) VALUES (?, ?, ?, ?)
-            ON CONFLICT(task_id, question_id) DO UPDATE SET payload=excluded.payload, version=excluded.version
-        """, (task_id, question_id, payload, version + 1))
+            INSERT INTO task_decisions(task_id, question_id, payload, version, hint_used) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(task_id, question_id) DO UPDATE SET payload=excluded.payload, version=excluded.version,
+                hint_used = max(task_decisions.hint_used, excluded.hint_used)
+        """, (task_id, question_id, payload, version + 1, body["confidence"] == "assisted"))
+        if (body["selected"] is not None or body["choices"] or body["excluded"] or body["uncertain"]
+                or body["note"].strip() or body["confidence"] != "unknown"):
+            record_contact(connection, task_id, question_id, assisted=body["confidence"] == "assisted")
         return {**body, "question_id": question_id, "version": version + 1}
 
 
-def _mode(row, decision):
-    if row["repeated"] or row["seen"] or row["learning_mode"] == "repeat":
+def _mode(row, decision, contact):
+    repeated = contact["task_id"] != row["task_id"] if contact else row["repeated"]
+    if repeated or row["seen"] or row["learning_mode"] == "repeat":
+        return "repeat"
+    if contact and contact["assisted"] and row["learning_mode"] != "unknown":
+        return "assisted"
+    if contact and contact.get("exposed_elsewhere"):
         return "repeat"
     if row["learning_mode"] is not None:
         return row["learning_mode"]
@@ -84,14 +93,20 @@ def evidence(connection, attempt_ids):
     """Batch-load the same per-question evidence for history and filtered reports."""
     if not attempt_ids or not connection.execute("SELECT 1 FROM schema_migrations WHERE version = 7").fetchone():
         return {}
+    contacts = {}
+    if connection.execute("SELECT 1 FROM schema_migrations WHERE version = 13").fetchone():
+        contacts = {row["question_key"]: dict(row) for row in connection.execute("SELECT * FROM question_contacts")}
+    hint_column = "d.hint_used" if connection.execute(
+        "SELECT 1 FROM schema_migrations WHERE version = 15"
+    ).fetchone() else "0"
     rows = connection.execute(f"""
         WITH ranked AS ({ATTEMPT_ORDER}), prior_examples AS (
             SELECT ref.value ->> 'paper' AS paper, ref.value ->> 'qid' AS qid, MIN(l.day) AS first_day
             FROM learning_current l, json_each(l.entry_json, '$.question_refs') ref
             WHERE ref.value ->> 'seen' = 1 GROUP BY paper, qid
         )
-        SELECT a.id AS attempt_id, r.question_id, b.number, c.module, c.category, c.topic,
-               d.payload, d.version, p.mode AS learning_mode, r.n > 1 AS repeated,
+        SELECT a.id AS attempt_id, a.task_id, r.question_id, r.question_key, b.number, c.module, c.category, c.topic,
+               d.payload, d.version, {hint_column} AS hint_used, p.mode AS learning_mode, r.n > 1 AS repeated,
                e.attempt_id IS NOT NULL OR x.first_day < date(a.submitted_at,'localtime') AS seen
         FROM ranked r JOIN attempts a ON a.id = r.id
         LEFT JOIN bank_versions b ON b.question_id = r.question_id
@@ -105,8 +120,11 @@ def evidence(connection, attempt_ids):
     facts = {}
     for row in rows:
         decision = _decision(row) if row["payload"] else None
+        contact = contacts.get(row["question_key"])
         facts[row["attempt_id"], row["question_id"]] = {
-            "number": row["number"], "decision": decision, "mode": _mode(row, decision),
+            "number": row["number"], "decision": decision, "mode": _mode(row, decision, contact),
+            "hint_used": bool(row["hint_used"] or row["learning_mode"] == "assisted"
+                              or (contact and contact["task_id"] == row["task_id"] and contact["assisted"])),
             "module": row["module"] or UNCLASSIFIED, "category": row["category"] or UNCLASSIFIED,
             "topic": row["topic"] or UNCLASSIFIED,
         }
@@ -156,6 +174,7 @@ def report_rows(connection, start=None, end=None):
                 **result_fields(fact), "outcome": outcome, "points": question["points"],
                 "earned": question["points"] if outcome == "correct" else 0,
                 "seconds": decision["seconds"] if decision else None, "changed": len(choices) > 1,
+                "hint_used": fact["hint_used"],
                 "kind": attempt["kind"],
             })
     return rows
