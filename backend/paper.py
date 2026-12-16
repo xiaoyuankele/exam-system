@@ -1,5 +1,6 @@
 """Original paper answer sheets and question regions."""
 
+import hashlib
 import json
 import re
 import shutil
@@ -61,8 +62,11 @@ def require_paper(connection, task_id, *, writable=False):
 
 
 def _page(row):
+    encoded = row["regions_json"]
+    regions = json.loads(encoded)
     return {
-        "id": row["id"], "filename": row["filename"], "regions": json.loads(row["regions_json"]),
+        "id": row["id"], "filename": row["filename"], "regions": regions,
+        "revision": hashlib.sha256(encoded.encode()).hexdigest()[:24] if regions else "0",
         "url": f"/api/tasks/{quote(row['task_id'], safe='')}/pages/{row['id']}",
     }
 
@@ -114,24 +118,31 @@ def save_page(path, task_id, page_id, raw, filename=None, *, session_valid=None)
         return _lookup(connection, task_id, page_id)
 
 
-def save_regions(path, task_id, page_id, regions):
+def _check_revision(page, base_revision):
+    if page["revision"] != base_revision:
+        raise StoreError(409, "stale_page", "答卷批注已更新，请保留草稿，重新核对后再操作。")
+
+
+def save_regions(path, task_id, page_id, regions, base_revision="0"):
     with _transaction(path, write=True) as connection:
         require_paper(connection, task_id, writable=True)
         page = _lookup(connection, task_id, page_id)
         ids = {r[0] for r in connection.execute("SELECT question_id FROM task_questions WHERE task_id = ?", (task_id,))}
         if any(region["question_id"] not in ids for region in regions):
             raise StoreError(422, "invalid_question", "选区关联的题目不属于这份纸卷。")
+        if page["regions"] == regions:
+            return page
+        _check_revision(page, base_revision)
         connection.execute("UPDATE paper_pages SET regions_json = ? WHERE task_id = ? AND id = ?",
                            (json.dumps(regions, ensure_ascii=False), task_id, page_id))
-        return {**page, "regions": regions}
+        return _lookup(connection, task_id, page_id)
 
 
-def delete_page(path, task_id, page_id):
+def delete_page(path, task_id, page_id, base_revision="0"):
     with _transaction(path, write=True) as connection:
         require_paper(connection, task_id, writable=True)
-        deleted = connection.execute("DELETE FROM paper_pages WHERE task_id = ? AND id = ?", (task_id, page_id))
-        if not deleted.rowcount:
-            raise StoreError(404, "page_not_found", "该任务下没有这张答卷。")
+        _check_revision(_lookup(connection, task_id, page_id), base_revision)
+        connection.execute("DELETE FROM paper_pages WHERE task_id = ? AND id = ?", (task_id, page_id))
 
 
 def recognize_text(raw):

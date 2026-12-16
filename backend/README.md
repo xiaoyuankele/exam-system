@@ -60,7 +60,7 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 
 作答详情的 `study_time_overlap` 表示本场与主动计时的运行区间或已登记的另一场模考有重叠。用户核对后可调用 `PUT /api/attempts/{id}/study-time` 将模考用时记入开始日，`study_time_recorded` 表示已登记。重复确认沿用原时间条目及其后续更正。两场模考时间重叠时只允许登记一场，另一场返回 `409 mock_time_overlap`。首尾相接的两场可分别登记。
 
-纸卷照片支持静态 JPEG、PNG、WebP，单张上限 15 MiB、5000 万像素、单边 12000 像素。每张原图使用独立 UUID。区域坐标按图宽高归一化，整页可用 `x=0, y=0, width=1, height=1`。交卷后仍可回看原图和区域。
+纸卷照片支持静态 JPEG、PNG、WebP，单张上限 15 MiB、5000 万像素、单边 12000 像素。每张原图使用独立 UUID。区域坐标按图宽高归一化，整页可用 `x=0, y=0, width=1, height=1`。保存区域时在请求体传入该页的字符串版本 `base_revision`，删除页时使用同名查询参数。省略时按空白页版本 `"0"` 处理。过时的改写或删除返回 `409 stale_page`。交卷后仍可回看原图和区域。
 
 手机传图由用户手动开启。后端在局域网私有地址的随机端口临时提供选图和上传页，主应用继续监听本机回环地址。一次只开放一份纸卷，有效期 5 分钟。手动关闭、切换传图会话或交卷会撤销旧链接。测试可显式设置 `EXAM_TRANSFER_HOST=127.0.0.1`。没有可用局域网地址时，可在电脑上直接上传。
 
@@ -104,6 +104,18 @@ backend/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 800
 点击读取本地归档时，`GET /api/learning/inbox` 从新到旧按条目过滤旧稿和已导入内容，最多返回 20 份待处理文件。默认库使用项目下的 `.local-data/learning/inbox/`。隔离库只读取 `EXAM_LEARNING_INBOX` 显式指定的目录。读取和确认均保留磁盘原件。
 
 从概念开始练习时，服务复用本概念未交卷的任务，或选一题未见过的现行版本。交卷后回到学习中心确认作答方式。判断首答时按稳定题目标识追溯已交卷的练习。补录例题按学习日和作答本地日比较，只有更早的学习日才会将已有首答改判为重做。
+
+## 课程与讲义
+
+向 `POST /api/materials` 发送原文件字节，查询参数为 `filename`、`module` 和可选的 `title`。同一文件的 SHA-256 摘要对应同一条记录。原件在 SQLite 文件旁的 `<数据库文件名>.materials/`，例如 `exam.sqlite3.materials/`。备份时请同时保留数据库和对应目录。原件遗失时，上传相同内容可恢复原件和已有进度。
+
+PDF 按真实页码保留空白页。TXT 和 Markdown 按非空行分段，页码和段落序号从 1 开始。音视频位置按秒记录，原件读取支持 HTTP Range。书签可关联学习概念，学习中心的 `material_bookmarks` 能查回资料和定位。
+
+音视频支持导入 SRT、VTT 和纯文本。纯文本缺少时间戳，默认链接到开头。字幕来源 `original`、`manual`、`machine` 分别代表原件提取、本人录入或导入、机器转写。保存时将读取到的 `transcript_revision` 作为整数 `base_revision` 传回。无字幕时版本为 0，手动校正和机器转写共用同一版本序列。当前相同内容可重试，过时改写返回 `409 stale_transcript`。
+
+已知音视频时长时，`duration_seconds` 用于校验进度、书签和字幕位置。片尾 1 毫秒以内的浮点或字幕舍入误差按片尾处理。只有基于码率的估算时，时长保留为 null。
+
+按需转写通过独立 Python 进程运行 faster-whisper。默认解释器为项目内的 `.local-data/ai-runtime/bin/python`，模型目录为 `.local-data/models/whisper-small`。可用 `EXAM_AI_PYTHON` 和 `EXAM_WHISPER_MODEL` 指定其他本地路径。服务仅使用本机模型，采用 CPU int8 和中文识别。未准备好运行环境时可以先导入字幕，或在准备好后重试失败任务。
 
 ## 契约与验证
 

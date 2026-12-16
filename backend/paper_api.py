@@ -28,12 +28,15 @@ class PaperRegion(BaseModel):
 class PageRegions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     regions: list[PaperRegion]
+    base_revision: str = "0"
 
 
-class PaperPage(PageRegions):
+class PaperPage(BaseModel):
     id: UUID
     url: str
     filename: str
+    regions: list[PaperRegion]
+    revision: str
 
 
 class PaperPages(BaseModel):
@@ -60,7 +63,7 @@ def paper_router(path: Path) -> APIRouter:
     router = APIRouter(prefix="/api/tasks/{task_id}", tags=["纸上作答"])
     errors = {
         404: {"model": ErrorResponse, "description": "任务或答卷页不存在"},
-        409: {"model": ErrorResponse, "description": "任务类型、交卷状态或图片内容冲突"},
+        409: {"model": ErrorResponse, "description": "任务类型、交卷状态、图片内容或批注版本冲突"},
         422: {"model": ErrorResponse, "description": "文件、区域或题目归属无效"},
     }
     optional = {**errors, 503: {"model": ErrorResponse, "description": "本机暂无法使用该功能"}}
@@ -90,12 +93,12 @@ def paper_router(path: Path) -> APIRouter:
     @router.put("/pages/{page_id}/regions", response_model=PaperPage, responses=errors,
                 operation_id="savePaperRegions")
     def save_regions(task_id: str, page_id: UUID, body: PageRegions):
-        return paper.save_regions(path, task_id, str(page_id), body.model_dump()["regions"])
+        return paper.save_regions(path, task_id, str(page_id), body.model_dump()["regions"], body.base_revision)
 
     @router.delete("/pages/{page_id}", status_code=204, response_class=Response,
                    responses=errors, operation_id="deletePaperPage")
-    def delete_page(task_id: str, page_id: UUID):
-        paper.delete_page(path, task_id, str(page_id))
+    def delete_page(task_id: str, page_id: UUID, base_revision: str = "0"):
+        paper.delete_page(path, task_id, str(page_id), base_revision)
 
     @router.post("/transfer", response_model=PaperTransfer, responses=optional, operation_id="startPaperTransfer")
     def start_transfer(task_id: str, request: Request):

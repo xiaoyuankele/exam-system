@@ -237,7 +237,7 @@ R-04 首个样本为 2026 国考地市级网友回忆版的资料分析模块，
 
 #### E · 知识地图、辨析自检和间隔复测（R-02、R-07、R-10 至 R-13）
 
-架构对话交付原创参考目录 `content/outline.json`（7 个模块含申论，23 个分类、117 个考点）与 `content/recall.json`（按考点名映射到 `{question,reference}` 的原创短答自检）。目录供个人调整学习重点，界面明确覆盖率的分母为参考目录。自评练习与客观题成绩分开。参考 [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs) 的复习评级，当前优先用可追溯的简单间隔和答题证据。后续有足够历史再考虑拟合记忆曲线。
+架构对话交付原创参考目录 `content/outline.json`（7 个模块含申论，23 个分类、120 个考点）与 `content/recall.json`（按考点名映射到 `{question,reference}` 的原创短答自检）。目录供个人调整学习重点，界面明确覆盖率的分母为参考目录。自评练习与客观题成绩分开。参考 [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs) 的复习评级，当前优先用可追溯的简单间隔和答题证据。后续有足够历史再考虑拟合记忆曲线。
 
 - 后端 GET `/api/knowledge` 返回 `{today,topics}`，每项 `{module,category,topic,question,reference,concept_ids,available,attempted,correct,due_day,interval_days,last_rating,history}`。内置检查题与参考要点可空。history 为按日倒序的自检记录 `{id,day,answer,rating}`，rating 为 again/hard/good/easy。未自检时 due_day、last_rating 可空。稳定键为模块与考点，学习记录/别名在同一模块匹配，按确认关联的题与题库主分类汇总。自定义概念也可练习，和内置目录统计分开。available 为可用新题数，attempted/correct 为独立新题数与答对数。
 - PUT `/api/knowledge/checks/{uuid}` 输入 `{module,topic,answer,rating}`，204。保留本人的作答及当时的参考内容，重试不重复，自评不自动作为独立新题成绩。可从本人已学概念的讲解或示例生成相应辨析提示，例如解释适用条件、给出反例；先自己作答再展开参考和自评。未学过也能开始。以当地日为单位，again 需要重学，hard 缩短，good/easy 逐步延长，建议当日重试、1、3、7、14、30 天等间隔，给出清楚的下一次时间。重复刷新不改变历史。

@@ -117,6 +117,15 @@ class LearningSuggestion(BaseModel):
     reason: str
 
 
+class MaterialReference(BaseModel):
+    id: str
+    material_id: str
+    title: str
+    kind: Literal["pdf", "text", "video", "audio"]
+    position: float
+    note: str
+
+
 class LearningConcept(BaseModel):
     id: str
     module: str
@@ -129,6 +138,7 @@ class LearningConcept(BaseModel):
     resolved: bool
     defer_until: date | None
     suggestion: LearningSuggestion
+    material_bookmarks: list[MaterialReference] = Field(default_factory=list)
 
 
 class LearningCenter(BaseModel):

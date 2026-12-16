@@ -7,14 +7,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from . import exam_store, learning
+from . import exam_store, learning, materials
 from .bank_api import bank_router
 from .learning_api import learning_router
+from .materials_api import materials_router
 from .plan_api import plan_router
 from .performance_api import performance_router
 from .paper_api import paper_router
 from .study_time_api import study_time_router
 from .transfer import TransferManager
+from .transcription import Transcriber
 from .models import (
     Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse, OpenTasks,
     Submission, SubmissionResult, TaskResponse, TodayResponse,
@@ -32,11 +34,14 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         exam_store.initialize(path, seed=seed_demo)
+        materials.backfill_durations(path)
         app.state.transfers = TransferManager(path)
+        app.state.transcriber = Transcriber(path)
         try:
             yield
         finally:
             app.state.transfers.stop()
+            app.state.transcriber.close()
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
     app.include_router(bank_router(path))
@@ -45,6 +50,7 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     if not inbox and path.absolute() == DEFAULT_DB.absolute():
         inbox_dir = DEFAULT_DB.parents[2] / ".local-data" / "learning" / "inbox"
     app.include_router(learning_router(path, inbox_dir))
+    app.include_router(materials_router(path))
     app.include_router(plan_router(path))
     app.include_router(performance_router(path))
     app.include_router(paper_router(path))

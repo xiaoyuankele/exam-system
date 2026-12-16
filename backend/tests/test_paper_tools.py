@@ -1,5 +1,6 @@
 import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -80,3 +81,38 @@ class PaperToolTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.create("practice") + "/transfer").status_code, 409)
         self.client.put(self.base + "/submission", json={"answers": {}}).raise_for_status()
         self.assertEqual(self.client.post(self.base + "/transfer").status_code, 409)
+
+    def test_regions_reject_stale_edit_and_delete_but_allow_identical_retry(self):
+        def read_page():
+            return self.client.get(self.base + "/pages").json()["pages"][0]
+
+        url = self.page + "/regions"
+        mark = {"question_id": self.ids[0], "x": 0, "y": 0, "width": 1, "height": 1, "note": "第一处"}
+        first = self.client.put(url, json={"regions": [mark]}).json()
+        stale = self.client.put(url, json={"regions": []})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.client.delete(self.page).status_code, 409)
+        self.assertEqual(self.client.put(url, json={"regions": [mark]}).json(), first)
+        second = {"base_revision": first["revision"], "regions": [{**mark, "note": "新批注"}]}
+        updated = self.client.put(url, json=second).json()
+        self.assertNotEqual(first["revision"], updated["revision"])
+        self.assertEqual(self.client.put(url, json=second).json(), updated)
+        with TestClient(create_app(self.path, False)) as other:
+            self.assertEqual(other.put(url, json={**second, "regions": [mark]}).status_code, 409)
+            self.assertEqual(other.delete(self.page, params={"base_revision": first["revision"]}).status_code, 409)
+        self.assertEqual(read_page(), updated)
+        self.assertEqual(self.client.delete(self.page, params={"base_revision": updated["revision"]}).status_code, 204)
+
+    def test_simultaneous_edits_from_the_same_page_have_one_winner(self):
+        mark = {"question_id": self.ids[0], "x": .5, "y": 0, "width": .5, "height": 1}
+        def write(note):
+            return self.client.put(self.page + "/regions", json={"regions": [{**mark, "note": note}]})
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(write, ["甲", "乙"]))
+        self.assertCountEqual([r.status_code for r in responses], [200, 409])
+        saved = next(r.json() for r in responses if r.status_code == 200)
+        self.assertEqual(self.client.get(self.base + "/pages").json()["pages"], [saved])
+        self.client.put(self.base + "/submission", json={"answers": {}}).raise_for_status()
+        self.assertEqual(self.client.put(self.page + "/regions", json={"regions": saved["regions"]}).status_code, 409)
+        self.assertEqual(self.client.delete(self.page, params={"base_revision": saved["revision"]}).status_code, 409)

@@ -125,7 +125,17 @@ def _concepts(connection):
 
 def center(path):
     with exam_transaction(path) as (connection, _):
-        return {"today": date.today(), "concepts": list(_concepts(connection).values())}
+        concepts = _concepts(connection)
+        rows = connection.execute("""
+            SELECT b.concept_id, b.id, b.material_id, b.position, b.note, m.title, m.kind
+            FROM material_bookmarks b JOIN materials m ON m.id = b.material_id
+            WHERE b.concept_id IS NOT NULL ORDER BY m.updated_at DESC, b.position
+        """)
+        for row in rows:
+            concept = concepts.get(row["concept_id"])
+            if concept:
+                concept.setdefault("material_bookmarks", []).append(dict(row))
+        return {"today": date.today(), "concepts": list(concepts.values())}
 
 
 def today_hint(path):

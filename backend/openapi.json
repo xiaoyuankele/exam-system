@@ -635,6 +635,571 @@
         }
       }
     },
+    "/api/materials": {
+      "get": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "List Materials",
+        "operationId": "listMaterials",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Upload",
+        "operationId": "uploadMaterial",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Filename"
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "未分类",
+              "title": "Module"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Title"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "保存失败，请检查本机存储空间与权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "不支持的资料格式",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/materials/{id}": {
+      "get": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Detail",
+        "operationId": "getMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/materials/{id}/file": {
+      "get": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "File",
+        "operationId": "getMaterialFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "206": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": "Partial Content"
+          },
+          "416": {
+            "description": "请求的文件范围无效"
+          }
+        }
+      }
+    },
+    "/api/materials/{id}/position": {
+      "put": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Position",
+        "operationId": "saveMaterialPosition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialPosition"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/materials/{id}/bookmarks/{uuid}": {
+      "put": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Bookmark",
+        "operationId": "saveMaterialBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialBookmarkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "操作与资料类型或当前状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Delete Bookmark",
+        "operationId": "deleteMaterialBookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "uuid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/materials/{id}/transcript": {
+      "put": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Transcript",
+        "operationId": "saveMaterialTranscript",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "操作与资料类型或当前状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "保存失败，请检查本机存储空间与权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/materials/{id}/transcribe": {
+      "post": {
+        "tags": [
+          "课程与讲义"
+        ],
+        "summary": "Transcribe",
+        "operationId": "transcribeMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "文件、定位或字幕格式无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资料、原件、书签或概念不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "操作与资料类型或当前状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/plan": {
       "get": {
         "tags": [
@@ -1250,7 +1815,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1335,7 +1900,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1421,7 +1986,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1500,6 +2065,16 @@
               "format": "uuid",
               "title": "Page Id"
             }
+          },
+          {
+            "name": "base_revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "0",
+              "title": "Base Revision"
+            }
           }
         ],
         "responses": {
@@ -1517,7 +2092,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1599,7 +2174,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1661,7 +2236,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1724,7 +2299,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -1796,7 +2371,7 @@
             }
           },
           "409": {
-            "description": "任务类型、交卷状态或图片内容冲突",
+            "description": "任务类型、交卷状态、图片内容或批注版本冲突",
             "content": {
               "application/json": {
                 "schema": {
@@ -3479,6 +4054,13 @@
           },
           "suggestion": {
             "$ref": "#/components/schemas/LearningSuggestion"
+          },
+          "material_bookmarks": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialReference"
+            },
+            "type": "array",
+            "title": "Material Bookmarks"
           }
         },
         "type": "object",
@@ -4070,6 +4652,316 @@
         ],
         "title": "Material"
       },
+      "MaterialBookmark": {
+        "properties": {
+          "position": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Position"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "note",
+          "id"
+        ],
+        "title": "MaterialBookmark"
+      },
+      "MaterialBookmarkInput": {
+        "properties": {
+          "position": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Position"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "note"
+        ],
+        "title": "MaterialBookmarkInput"
+      },
+      "MaterialDetail": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialInfo"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialSegment"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "bookmarks": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialBookmark"
+            },
+            "type": "array",
+            "title": "Bookmarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "segments",
+          "bookmarks"
+        ],
+        "title": "MaterialDetail"
+      },
+      "MaterialInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "text",
+              "video",
+              "audio"
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "transcript_status": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "running",
+              "ready",
+              "failed"
+            ],
+            "title": "Transcript Status"
+          },
+          "transcript_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "original",
+                  "manual",
+                  "machine"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Source"
+          },
+          "transcript_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Transcript Revision"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "segment_count": {
+            "type": "integer",
+            "title": "Segment Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "module",
+          "filename",
+          "kind",
+          "url",
+          "size",
+          "position",
+          "updated_at",
+          "transcript_status",
+          "transcript_revision",
+          "duration_seconds",
+          "error",
+          "segment_count"
+        ],
+        "title": "MaterialInfo"
+      },
+      "MaterialList": {
+        "properties": {
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialInfo"
+            },
+            "type": "array",
+            "title": "Materials"
+          }
+        },
+        "type": "object",
+        "required": [
+          "materials"
+        ],
+        "title": "MaterialList"
+      },
+      "MaterialPosition": {
+        "properties": {
+          "position": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position"
+        ],
+        "title": "MaterialPosition"
+      },
+      "MaterialReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "material_id": {
+            "type": "string",
+            "title": "Material Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "text",
+              "video",
+              "audio"
+            ],
+            "title": "Kind"
+          },
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "material_id",
+          "title",
+          "kind",
+          "position",
+          "note"
+        ],
+        "title": "MaterialReference"
+      },
+      "MaterialSegment": {
+        "properties": {
+          "position": {
+            "type": "number",
+            "title": "Position"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "text"
+        ],
+        "title": "MaterialSegment"
+      },
       "OpenTask": {
         "properties": {
           "id": {
@@ -4225,6 +5117,11 @@
             },
             "type": "array",
             "title": "Regions"
+          },
+          "base_revision": {
+            "type": "string",
+            "title": "Base Revision",
+            "default": "0"
           }
         },
         "additionalProperties": false,
@@ -4236,13 +5133,6 @@
       },
       "PaperPage": {
         "properties": {
-          "regions": {
-            "items": {
-              "$ref": "#/components/schemas/PaperRegion"
-            },
-            "type": "array",
-            "title": "Regions"
-          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -4255,15 +5145,26 @@
           "filename": {
             "type": "string",
             "title": "Filename"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/PaperRegion"
+            },
+            "type": "array",
+            "title": "Regions"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
-          "regions",
           "id",
           "url",
-          "filename"
+          "filename",
+          "regions",
+          "revision"
         ],
         "title": "PaperPage"
       },
@@ -5691,6 +6592,27 @@
           "task"
         ],
         "title": "TodayResponse"
+      },
+      "TranscriptInput": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text"
+          },
+          "base_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Base Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "base_revision"
+        ],
+        "title": "TranscriptInput"
       },
       "WeekPlan": {
         "properties": {
