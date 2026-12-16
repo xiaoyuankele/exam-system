@@ -4,7 +4,7 @@
 
 | 字段 | 实录 |
 | --- | --- |
-| 素材标识 | `study-landscape`，用于[首页 V1.0](../versions/home-v1.md) |
+| 素材标识 | `study-landscape`，用于[首页 V1.0](../versions/home-v1.md) 和[宋韵 V2](../versions/song-v2.md) |
 | 来源与状态 | 依据上轮开发对话，这幅横幅由图像生成工具为本项目创作。Git 可核对已采用的 JPEG，仓库中未找到可核实的原始生成提示词和未压缩母版。 |
 | 已留存文件 | [网页用 JPEG](../../frontend/public/study-landscape.jpg)，2172 × 724 像素，3∶1。桌面和手机共用，分别通过 CSS 确定可见区域。 |
 | 版本 | 首次加入 `d7c2d1d`，交付 `c0ce208`。两次的 Git 文件对象均为 `85a76fc1dcb28867493745ec074fa33033d57537`。 |

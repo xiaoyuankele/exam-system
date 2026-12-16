@@ -1,14 +1,16 @@
 # 备考手记 · 设计档案
 
-**当前方向**　以宋代美学为界面基础，以青绿山水与东方幻想为视觉艺术方向。桌面首页山景及图文关系获得认可，现有白绿配色和其他模块仍需调整。新色值、字体和内页插画均未定稿。
+**当前版本**　[宋韵 V2](versions/song-v2.md) 已实现。保留桌面首页原画，使用黛色导航、浅绢纸面与朱砂标记。用户已肯定 V1 的山景和图文关系。新版配色、裁切、字形与各模块体验仍待本人评价。
+
+同一组演示数据的两版截图保存在本机 `.local-data/design/2026-12-16/song-v2/` 下的 `desktop.html` 和 `mobile.html` 回看页中。每页可打开 17 组原图。截图与回看页需要保留相对路径。
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 确认哪些原则可以复用 | [视觉规范与待定项](system/direction.md) |
-| 收录一份参考 | [《雾山五行》带来的联想](references/wushan.md) |
-| 找画作、创作依据和文件 | [首页山水图](originals/study-landscape.md) |
-| 确认页面版本、裁切和截图 | [首页 V1.0 与同批页面](versions/home-v1.md) |
-| 回看具体取舍和原因 | [2026-12-16 分项评审](reviews/2026-12-16-home.md) |
+| 收录一份参考 | [宋画与开源字形](references/song-v2.md) · [《雾山五行》带来的联想](references/wushan.md) |
+| 找画作、创作依据和文件 | [内页插画和字库](originals/song-v2.md) · [首页山水图](originals/study-landscape.md) |
+| 确认页面版本、裁切和截图 | [宋韵 V2](versions/song-v2.md) · [首页 V1.0 与同批页面](versions/home-v1.md) |
+| 回看具体取舍和原因 | [V2 设计对照与复验](reviews/2026-12-16-song-v2.md) · [V1 分项评审](reviews/2026-12-16-home.md) |
 | 开始下一条记录 | [按需复制模板](templates.md) · [项目技能](../skills/exam-visual-design/SKILL.md) · [需求台账](../REQUIREMENTS.md) |
 
 ## 怎样接着迭代
