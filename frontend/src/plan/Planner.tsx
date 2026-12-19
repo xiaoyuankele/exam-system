@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
-  ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronLeft, ChevronRight, Clock3, Compass, CornerDownRight,
+  ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronDown, ChevronLeft, ChevronRight, Clock3, Compass, CornerDownRight,
   FilePenLine, ListChecks, NotebookPen, Pause, Pencil, Play, Plus, RotateCcw, Square, Target,
 } from 'lucide-react'
 import {
@@ -18,6 +18,13 @@ import { shiftDay, duration } from '../studyTime'
 import { errorMessage, useRead } from '../useRead'
 import { itemInput, PlanEditor, type Editor } from './PlanEditor'
 import './plan.css'
+import './daily.css'
+
+const desktop = window.matchMedia('(min-width: 941px)')
+function watchDesktop(update: () => void) {
+  desktop.addEventListener('change', update)
+  return () => desktop.removeEventListener('change', update)
+}
 
 const dateLabel = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'long',
@@ -106,6 +113,9 @@ function activeStage(week: PlanWeek) {
 }
 
 export function Planner({ home = false }: { home?: boolean }) {
+  const wide = useSyncExternalStore(watchDesktop, () => home && desktop.matches)
+  const [expandedDay, setExpandedDay] = useState('')
+  const pendingTarget = useRef<HTMLElement | null>(null)
   const params = new URLSearchParams(location.search)
   const [picked, setPicked] = useState(home ? '' : params.get('day') || '')
   const requestedDay = home ? undefined : picked || undefined
@@ -136,12 +146,32 @@ export function Planner({ home = false }: { home?: boolean }) {
   } : null)
 
   useEffect(() => {
-    if (week && /^#(focus|item)-/.test(location.hash)) {
+    if (!week) return
+    function locate() {
+      if (!/^#(focus|item)-/.test(location.hash)) return
       const target = document.getElementById(location.hash.slice(1))
+      if (target?.closest('#more-tasks[hidden]')) {
+        pendingTarget.current = target
+        setExpandedDay(selected)
+        return
+      }
+      const earlier = target?.closest('details')
+      if (earlier) earlier.open = true
       target?.focus({ preventScroll: true })
       target?.scrollIntoView({ block: 'center' })
     }
-  }, [week])
+    locate()
+    window.addEventListener('hashchange', locate)
+    return () => window.removeEventListener('hashchange', locate)
+  }, [week, selected, wide])
+
+  useEffect(() => {
+    const target = pendingTarget.current
+    if (!target || expandedDay !== selected) return
+    pendingTarget.current = null
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'center' })
+  }, [expandedDay, selected])
 
   useEffect(() => {
     if (edit || busy) return
@@ -162,6 +192,7 @@ export function Planner({ home = false }: { home?: boolean }) {
   }, [edit, busy, plan.refresh, study.refresh, daily.refresh, learning.refresh])
 
   function selectDay(day: string) {
+    if (day !== selected) setExpandedDay('')
     setPicked(day)
     if (!home) window.history.replaceState(null, '', '/plan?day=' + day)
     if (weekOf(day).start !== week?.week_start) plan.retry()
@@ -181,6 +212,7 @@ export function Planner({ home = false }: { home?: boolean }) {
       return
     }
     selectDay(day)
+    if (home && edit?.kind === 'item') setExpandedDay(day)
     plan.retry()
   }
 
@@ -229,6 +261,9 @@ export function Planner({ home = false }: { home?: boolean }) {
   const scheduled = week.items.filter(item => item.day === selected)
   const open = scheduled.filter(item => item.status === 'todo')
   const completed = scheduled.filter(item => item.status === 'done')
+  const tasks = [...open, ...completed, ...scheduled.filter(item => item.status === 'cancelled')]
+  const extra = wide ? tasks.slice(2) : []
+  const expanded = expandedDay === selected
   const stage = activeStage(week)
   const primary = week.items.find(item => item.day === week.today && item.status === 'todo')
   const active = all.find(item => item.id === timer?.plan_item_id)
@@ -286,7 +321,19 @@ export function Planner({ home = false }: { home?: boolean }) {
     </li>
   }
 
-  return <div className={home ? 'planner daily' : 'planner'}>
+  const weekly = <a href="/stats?view=week"><ChartNoAxesCombined /><span>每周回顾<small>时间、任务与学习产出</small></span><ChevronRight /></a>
+  const resume = <section className="panel resume-links">
+    <h2>接着学</h2>
+    {home && <><DueSummary /><RecentCourse concise={wide} /></>}
+    {home && !wide && weekly}
+    {continuation && <a href={conceptUrl(continuation.concept_id)} title={continuation.reason}><Compass /><span>继续学习 · {continuation.concept}<small>{continuation.reason}</small></span><ChevronRight /></a>}
+    {original && <a href="/today" aria-label="进入今日练习"><FilePenLine /><span>{original.attempt_id ? '回看今日练习' : '进入今日练习'}<small>{original.title} · {original.questions.length} 题</small></span><ChevronRight /></a>}
+    {!continuation && <a href="/learning?quick=1"><NotebookPen /><span>写一条学习速记</span><ChevronRight /></a>}
+    {!stage && home && <a href="/plan"><Target /><span>制定阶段目标</span><ChevronRight /></a>}
+    {wide && weekly}
+  </section>
+
+  return <div className={home ? (wide ? 'planner daily desktop' : 'planner daily') : 'planner'}>
     {home ? <section className="landscape">
       <div className="home-date"><CalendarDays size={16} />{week.today.slice(0, 4)}年{dateLabel.format(new Date(week.today))}</div>
       <h1 className={shortCaption ? 'brush-title' : undefined}>{title}</h1>
@@ -317,7 +364,14 @@ export function Planner({ home = false }: { home?: boolean }) {
           </div>
           {!scheduled.length && <div className="empty-checklist"><ListChecks size={28} />
             <strong>{dayLabel}暂无任务</strong><p>添加一项安排，或从学习中心挑一个概念继续。</p></div>}
-          <ul className="plan-items">{open.map(row)}{completed.map(row)}{scheduled.filter(i => i.status === 'cancelled').map(row)}</ul>
+          <ul className="plan-items">{(wide ? tasks.slice(0, 2) : tasks).map(row)}</ul>
+          {extra.length > 0 && <>
+            <button className="more-tasks" type="button" aria-expanded={expanded} aria-controls="more-tasks"
+              onClick={() => setExpandedDay(expanded ? '' : selected)}>
+              {expanded ? '收起其余' : '展开其余'} {extra.length} 项 <ChevronDown aria-hidden />
+            </button>
+            <ul id="more-tasks" className="plan-items" hidden={!expanded}>{extra.map(row)}</ul>
+          </>}
         </section>
         {overdue.length > 0 && <details className="panel earlier-tasks">
           <summary>之前未完成的任务（{overdue.length}）</summary>
@@ -327,9 +381,11 @@ export function Planner({ home = false }: { home?: boolean }) {
       <aside className="planner-side">
         {time && <section className="panel quick-timer" id="quick-timer">
           <div className="plan-heading"><h2>学习计时</h2><a href="/time">明细<ChevronRight /></a></div>
-          {timer ? <p>{activeTitle} · {timer.state === 'running' ? '计时中' : '已暂停'}</p>
-            : <ActivitySelect value={activity} onChange={setActivity} disabled={busy} />}
-          <TimerClock timer={time.timer} receivedAt={time.receivedAt} />
+          {timer && <p>{activeTitle} · {timer.state === 'running' ? '计时中' : '已暂停'}</p>}
+          <div className="timer-readout">
+            {!timer && <ActivitySelect value={activity} onChange={setActivity} disabled={busy} />}
+            <TimerClock timer={time.timer} receivedAt={time.receivedAt} />
+          </div>
           <div className="timer-actions">
             {!timer ? <button className="primary" disabled={busy} onClick={() => changeTimer('start')}><Play />开始计时</button> : <>
               {timer.state === 'running'
@@ -348,21 +404,15 @@ export function Planner({ home = false }: { home?: boolean }) {
             <a className="time-target" href="/time">本周目标 {duration(time.planned_minutes * 60)}<ChevronRight /></a>
           </> : <a className="time-target" href="/time">设置本周时间目标 <ChevronRight /></a>}
         </section>}
-        {home && stage && <section className="panel current-stage"><div className="plan-heading"><h2>当前目标</h2>
-          <a href="/plan">调整 <ChevronRight /></a></div>
-          <strong>{stage.title}</strong><p>{stage.goal}</p>
-          {week.focuses.filter(f => f.stage_id === stage.id).map(f => <p key={f.id}>本周 · {f.title}</p>)}
-        </section>}
-        {home && <OpenPractices compact />}
-        <section className="panel resume-links">
-          <h2>接着学</h2>
-          {home && <><DueSummary /><RecentCourse /></>}
-          {home && <a href="/stats?view=week"><ChartNoAxesCombined /><span>每周回顾<small>时间、任务与学习产出</small></span><ChevronRight /></a>}
-          {continuation && <a href={conceptUrl(continuation.concept_id)}><Compass /><span>继续学习 · {continuation.concept}<small>{continuation.reason}</small></span><ChevronRight /></a>}
-          {original && <a href="/today" aria-label="进入今日练习"><FilePenLine /><span>{original.attempt_id ? '回看今日练习' : '进入今日练习'}<small>{original.title} · {original.questions.length} 题</small></span><ChevronRight /></a>}
-          {!continuation && <a href="/learning?quick=1"><NotebookPen /><span>写一条学习速记</span><ChevronRight /></a>}
-          {!stage && home && <a href="/plan"><Target /><span>制定阶段目标</span><ChevronRight /></a>}
-        </section>
+        {home ? <div className="follow">
+          {stage && <section className="panel current-stage"><div className="plan-heading"><h2>当前目标</h2>
+            <a href="/plan">调整 <ChevronRight /></a></div>
+            <strong>{stage.title}</strong><p>{stage.goal}</p>
+            {week.focuses.filter(f => f.stage_id === stage.id).map(f => <p key={f.id}>本周 · {f.title}</p>)}
+          </section>}
+          <OpenPractices compact showProgress={wide} />
+          {resume}
+        </div> : resume}
         {[study, daily, learning].map(({ state, retry }, index) => state.status === 'error' &&
           <div key={index} className="panel plan-failure" role="alert">{errorMessage(state.error)}
             <button className="secondary" onClick={retry}>重试</button></div>)}

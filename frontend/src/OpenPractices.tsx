@@ -9,7 +9,7 @@ const localTime = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
 
-export function OpenPractices({ compact = false }: { compact?: boolean }) {
+export function OpenPractices({ compact = false, showProgress = false }: { compact?: boolean, showProgress?: boolean }) {
   const load = useCallback((signal: AbortSignal) => getOpenTasks(signal, !compact), [compact])
   const { state, refresh, retry } = useRead(load)
   const [all, setAll] = useState(false)
@@ -44,9 +44,11 @@ export function OpenPractices({ compact = false }: { compact?: boolean }) {
   if (state.status !== 'ready' || !state.data.tasks.length) return null
   const tasks = state.data.tasks.filter(t => !t.hidden || t.kind === 'mock')
   const hidden = state.data.tasks.filter(t => t.hidden && t.kind !== 'mock')
+  if (compact && !tasks.length) return null
   const limit = compact ? 2 : 3
   return <section className="panel open-practices" aria-label="未交练习">
-    <header><h2><History size={19} />未交练习</h2>
+    <header><h2>{!showProgress && <History size={19} />}未交练习</h2>
+      {showProgress && tasks.length <= limit && <span>{tasks.length} 份</span>}
       {tasks.length > limit && <button onClick={() => setAll(!all)} aria-expanded={all}>
         {all ? '收起' : '全部 ' + tasks.length + ' 份'}</button>}
     </header>
@@ -54,7 +56,7 @@ export function OpenPractices({ compact = false }: { compact?: boolean }) {
     {tasks.slice(0, all ? tasks.length : limit).map(task => <div className="open-row" key={task.id}>
       <a href={'/practice/' + encodeURIComponent(task.id)}>
       <span><strong>{task.title}</strong>
-        <small>{kinds[task.kind ?? 'practice']} · 已答 {task.answered} / {task.total}
+        <small><span className={showProgress && (task.kind ?? 'practice') === 'practice' ? 'daily-sr' : undefined}>{kinds[task.kind ?? 'practice']} · </span>已答 {task.answered} / {task.total}
           {task.deadline && ' · ' + localTime.format(new Date(task.deadline)) + ' 截止'}
           {!task.deadline && task.started_at && ' · ' + localTime.format(new Date(task.started_at)) + ' 开始'}
         </small>
@@ -63,6 +65,7 @@ export function OpenPractices({ compact = false }: { compact?: boolean }) {
       </a>
       {task.kind !== 'mock' && <button className="learn-link" disabled={busy} aria-label={'收起练习 ' + task.title}
         onClick={() => change(task.id, true)}>收起</button>}
+      {showProgress && task.total > 0 && <progress aria-label={task.title + ' 作答进度'} max={task.total} value={task.answered} />}
     </div>)}
     {!compact && hidden.length > 0 && <details>
       <summary>已收起 · {hidden.length} 份</summary>

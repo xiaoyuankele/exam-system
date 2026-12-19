@@ -320,3 +320,141 @@ test('手建同名任务不认领复习来源，改过标题的计划仍能回�
   expect(source.searchParams.get('question')).toBe('q-3')
   expect(source.searchParams.get('attempt')).toBe('old')
 })
+
+function dailyTasks(count: number, day = today): PlanItem[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: day + '-' + i, day, original_day: day, title: '学习任务 ' + (i + 1), activity: 'practice', minutes: 25,
+    criterion: '独立完成并核对依据', status: 'todo', actual_seconds: 0, focus_id: null, concept_id: null,
+  }))
+}
+
+test('桌面首页只预览两项，可用键盘展开、操作和收起，切日后清单和总数正确', async ({ page }) => {
+  const { plan, commands } = await setup(page)
+  const items = dailyTasks(8)
+  items[6].status = 'done'
+  items[7].status = 'cancelled'
+  plan.items.push(...items, ...dailyTasks(3, '2026-12-17'))
+  plan.carryover.push(...dailyTasks(1, '2026-12-08'))
+  await page.goto('/')
+  const rows = page.locator('.schedule .plan-item:visible')
+  const toggle = page.getByRole('button', { name: '展开其余 6 项' })
+  await expect(rows).toHaveCount(2, { timeout: 2000 })
+  await expect(page.getByRole('heading', { name: /今日清单/ })).toContainText('1 / 7')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.press('Enter')
+  await expect(rows).toHaveCount(8)
+  const collapse = page.getByRole('button', { name: /收起.*6 项/ })
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Tab')
+  await expect(rows.nth(2).locator('input')).toBeFocused()
+  await expect(rows.last().getByRole('button', { name: '恢复任务' })).toBeVisible()
+  await rows.nth(3).getByRole('button', { name: /计时/ }).click()
+  await expect(page.getByRole('button', { name: '暂停计时' })).toBeVisible()
+  expect(commands[0].plan_item_id).toBe(items[3].id)
+  await expect(rows).toHaveCount(8)
+  await collapse.press('Space')
+  await expect(rows).toHaveCount(2)
+  await page.getByRole('button', { name: /12月17日/ }).click()
+  await page.getByRole('button', { name: '展开其余 1 项' }).click()
+  await expect(rows).toHaveCount(3)
+  await page.getByRole('button', { name: /12月16日/ }).click()
+  await expect(rows).toHaveCount(2)
+  await page.getByText(/之前未完成的任务/).click()
+  await expect(page.locator('.earlier-tasks .plan-item')).toBeVisible()
+  await page.goto('/#item-' + items[5].id)
+  await page.reload()
+  await expect(page.locator('#item-' + items[5].id)).toBeFocused()
+  await expect(rows).toHaveCount(8)
+})
+
+test('桌面工作台按内容排布，未交练习进度可读，计时与活动选择同行，窄屏和备考计划显示完整清单', async ({ page }) => {
+  const { plan, api } = await setup(page)
+  plan.stages.push({ id: 'stage', title: '阶段目标'.repeat(15), goal: '拆解知识点'.repeat(24),
+    start_day: monday, end_day: '2026-12-31', archived: false })
+  const tasks = [{ id: 'trial', kind: 'practice', title: '练习'.repeat(20), total: 13, answered: 5, hidden: false }]
+  await page.route('**/api/tasks/open', route => route.fulfill({ json: { tasks } }))
+  await page.goto('/')
+  const clock = page.getByRole('timer')
+  const activity = page.getByRole('combobox', { name: '活动', exact: true })
+  const progress = page.getByRole('region', { name: '未交练习' }).getByRole('progressbar')
+  await expect(progress).toHaveAttribute('value', '5', { timeout: 2000 })
+  await expect(progress).toHaveAttribute('max', '13')
+  await expect(page.getByText('今日暂无任务')).toBeVisible()
+  const footer = page.locator('.current-stage, .open-practices, .resume-links')
+  for (const width of [1440, 1280, 1024, 941]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.evaluate(() => document.fonts.ready)
+    const tops = await footer.evaluateAll(els => els.map(el => el.getBoundingClientRect().top))
+    expect(new Set(tops).size).toBe(1)
+    const digits = (await clock.boundingBox())!
+    const picker = (await activity.boundingBox())!
+    expect(digits.x + digits.width).toBeLessThan(picker.x)
+    expect(Math.abs((digits.y + digits.height / 2) - (picker.y + picker.height / 2))).toBeLessThan(2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await activity.selectOption('review')
+  await expect(activity).toHaveValue('review')
+  plan.items.push(...dailyTasks(6))
+  plan.stages = []
+  tasks.length = 0
+  await page.reload()
+  await expect(page.getByRole('button', { name: '展开其余 4 项' })).toBeVisible()
+  await expect(page.locator('.resume-links')).toBeVisible()
+  await expect(page.locator('.current-stage, .open-practices')).toHaveCount(0)
+  for (const width of [940, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(page.locator('.schedule .plan-item:visible')).toHaveCount(6)
+    await expect(page.getByRole('button', { name: /展开其余/ })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/plan?day=' + today)
+  await expect(page.locator('.schedule .plan-item:visible')).toHaveCount(6)
+  await expect(page.getByRole('button', { name: /展开其余/ })).toHaveCount(0)
+  expect(api.unexpected).toEqual([])
+})
+
+test('桌面计时下拉框的样式仅在计时区生效，首页的添加任务表单与计划页一致', async ({ page }) => {
+  await setup(page)
+  const styles = async (path: string) => {
+    await page.goto(path)
+    await page.getByRole('button', { name: '添加任务' }).click()
+    const controls = page.getByRole('dialog').getByRole('combobox')
+    await expect(controls).toHaveCount(3)
+    return controls.evaluateAll(elements => elements.map(element => {
+      const style = getComputedStyle(element)
+      return [style.font, style.padding, style.backgroundColor, style.border, style.borderRadius, style.height]
+    }))
+  }
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 860 })
+    const plan = await styles('/plan')
+    expect(await styles('/')).toEqual(plan)
+  }
+})
+
+test('未交练习区能在无目标时重试和展开，进度跟随收起操作，保留模考截止提示', async ({ page }) => {
+  const { api } = await setup(page)
+  const tasks = ['普通', '纸卷', '限时'].map((title, i) => ({
+    id: 'p' + i, title, kind: ['practice', 'paper', 'mock'][i], total: 10, answered: i,
+    deadline: i === 2 ? '2026-12-16T06:00:00Z' : null,
+  }))
+  await page.route('**/api/tasks/open', route => route.fulfill({ json: { tasks } }))
+  await page.route('**/api/tasks/open', route => route.fulfill({ status: 503, json: { message: '稍后再试' } }), { times: 1 })
+  await page.route('**/api/tasks/p0/visibility', route => {
+    expect(route.request().postDataJSON()).toEqual({ hidden: true })
+    tasks.shift()
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '重试读取练习' }).click()
+  const area = page.getByRole('region', { name: '未交练习' })
+  await area.getByRole('button', { name: '全部 3 份' }).click()
+  await expect(area.getByRole('progressbar')).toHaveCount(3)
+  await expect(area.getByRole('link', { name: /限时.*截止/ })).toBeVisible()
+  await area.getByRole('button', { name: '收起练习 普通' }).click()
+  await expect(area.getByRole('progressbar')).toHaveCount(2)
+  await expect(area.getByText('2 份')).toBeVisible()
+  await expect(area.getByRole('button', { name: '收起练习 限时' })).toHaveCount(0)
+  expect(api.unexpected).toEqual([])
+})

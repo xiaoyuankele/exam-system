@@ -18,7 +18,7 @@ export function ActivitySelect({ value, onChange, disabled }: {
 }) {
   return (
     <label className="time-form-field">
-      活动
+      <span>活动</span>
       <select value={value} disabled={disabled} onChange={event => onChange(event.target.value as Activity)}>
         {Object.entries(activityLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>

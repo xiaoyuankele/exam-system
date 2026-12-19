@@ -52,13 +52,18 @@ function progress(info: MaterialInfo) {
   return locationText(info.kind, position) + ' / 共 ' + info.segment_count + (info.kind === 'pdf' ? ' 页' : ' 段')
 }
 
-export function RecentCourse() {
+export function RecentCourse({ concise = false }: { concise?: boolean }) {
   const { state } = useRead(getMaterials)
   const material = state.status === 'ready' && state.data.materials[0]
   if (!material) return null
   const Icon = icons[material.kind]
-  return <a href={materialUrl(material.id)}><Icon /><span>{material.title}
-    <small>继续学习 · {progress(material)}</small></span><ArrowRight /></a>
+  const position = progress(material)
+  const description = '继续学习 · ' + position
+  const short = isMedia(material) ? position :
+    resumePosition(material) + ' / ' + material.segment_count + (material.kind === 'pdf' ? ' 页' : ' 段')
+  return <a href={materialUrl(material.id)} className="recent-course" title={description}
+    aria-label={concise ? material.title + ' · ' + description : undefined}><Icon /><span>{material.title}
+    <small>{concise ? short : description}</small></span><ArrowRight /></a>
 }
 
 export function Library() {
