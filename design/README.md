@@ -2,9 +2,9 @@
 
 **对话入口**　全站风格与单页、组件、某个状态的视觉问题都可以直接提给「前端视觉设计」。该对话使用[项目技能](../skills/exam-visual-design/SKILL.md)维护本档案，与[需求台账](../REQUIREMENTS.md)共用编号。确定要实施的部分按[交接模板](templates.md#前端视觉交接)交给前端开发，设计对话再对照实际页面复核。
 
-**当前版本**　[宋韵 V2](versions/song-v2.md) 已实现。保留用户肯定的桌面首页原画，使用黛色导航、浅绢纸面与朱砂标记。本人认为原朱砂比靛蓝候选更协调，仍需减少日常红字的压力并统一字体。见[分项反馈](reviews/2026-12-16-song-v2.md#本人反馈)（Q-35、Q-36）。
+**当前版本**　[宋韵 V2.2 · 松烟朱印](versions/song-ink.md) 的「配色与字体」联合稿已在本机使用。保留首页山水，短题签用书法字，阅读与数字用宋体。字体视觉层次的进一步细分暂缓。见[实机复验](reviews/2026-12-19-song-ink.md)。
 
-**已选定，尚未实施**　[松烟朱印 V2.2](versions/song-ink.md) 采用「配色与字体」联合稿。字体视觉层次的进一步细分暂缓。原始评审页保存在本机 `.local-data/design/2026-12-19/song-ink/index.html`，选定稿对应 `views/ink-*.png`。
+**本机对照**　打开 `.local-data/design/2026-12-19/song-ink/` 中的 `release-desktop.html`、`release-phone.html` 或 `release-small.html` 比较选定稿与实机。原始评审页 `index.html` 仍保留当时的版本标记与选项。
 
 同一组演示数据的两版截图保存在本机 `.local-data/design/2026-12-16/song-v2/` 下的 `desktop.html` 和 `mobile.html` 回看页中。每页可打开 17 组原图。截图与回看页需要保留相对路径。
 
@@ -14,7 +14,7 @@
 | 收录一份参考 | [宋画与开源字形](references/song-v2.md) · [《雾山五行》带来的联想](references/wushan.md) |
 | 找画作、创作依据和文件 | [内页插画和字库](originals/song-v2.md) · [首页山水图](originals/study-landscape.md) |
 | 确认页面版本、裁切和截图 | [松烟朱印 V2.2](versions/song-ink.md) · [宋韵 V2](versions/song-v2.md) · [首页 V1.0 与同批页面](versions/home-v1.md) |
-| 回看具体取舍和原因 | [V2 设计对照与复验](reviews/2026-12-16-song-v2.md) · [V1 分项评审](reviews/2026-12-16-home.md) |
+| 回看具体取舍和原因 | [V2.2 复验](reviews/2026-12-19-song-ink.md) · [V2 设计对照与复验](reviews/2026-12-16-song-v2.md) · [V1 分项评审](reviews/2026-12-16-home.md) |
 | 开始下一条记录 | [按需复制模板](templates.md) · [项目技能](../skills/exam-visual-design/SKILL.md) · [需求台账](../REQUIREMENTS.md) |
 
 ## 怎样接着迭代

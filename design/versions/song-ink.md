@@ -1,8 +1,8 @@
-# 宋韵 V2.2 · 松烟朱印（已选定，尚未实施）
+# 宋韵 V2.2 · 松烟朱印（已实施）
 
-2026-12-19 · P-11、P-12、R-14、Q-35、Q-36 · 基于[宋韵 V2](song-v2.md) 的 `e93e989`。本轮只做设计评审，未改变正式界面、字体文件或个人数据。[本人反馈与评审](../reviews/2026-12-16-song-v2.md#本人反馈)
+2026-12-19 · P-11、P-12、R-14、Q-35、Q-36 · 基于[宋韵 V2](song-v2.md) 的 `e93e989`。前端提交 `5815a17`。[本人选稿](../reviews/2026-12-16-song-v2.md#本人反馈) · [实施复核](../reviews/2026-12-19-song-ink.md)
 
-**本人采纳范围**　2026-12-19 选定对照页的「配色与字体」联合稿，以 `views/ink-*.png` 为准。保留样稿已有的配色与字体搭配。进一步划分字体视觉层次的工作留待后续考虑。本轮只记录，正式页面仍沿用 V2。
+**本人采纳范围**　2026-12-19 选定对照页的「配色与字体」联合稿，以 `views/ink-*.png` 为准。先记录选择，随后按本人要求应用到正式页面。进一步划分字体视觉层次的工作仍暂缓。
 
 ## 取舍
 
@@ -19,7 +19,11 @@
 
 - 现版的 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) 从字标延伸到短题签。首页标题在 1440 像素的样稿中约 55 像素，手机约 30 像素。建议长任务名和混排标题回到宋体。样稿使用完整字体，现版的 133 字子集不能覆盖全部动态标题。
 - [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 用于内容标题、材料、题干、选项、日期和计时。样稿使用 `@fontsource-variable/noto-serif-sc` 5.3.2 本地字形分片。桌面材料和选项 18 像素、字重 455，题干约 21 像素、字重 600。小屏材料和选项 16 像素。计时数字逐位定宽。
-- 筛选、小按钮、提示等用系统黑体，Mac 优先苹方。两款试排字体采用 OFL 1.1，未向生产环境添加依赖。后续如实施，需再验证动态标题、字形覆盖和离线加载开销。
+- 筛选、小按钮、提示等用系统黑体，Mac 优先苹方。两款试排字体采用 OFL 1.1。
+
+## 正式实现
+
+[主题](../../frontend/src/theme.css)使用 [Fontsource](https://github.com/fontsource/font-files) 的 `@fontsource/ma-shan-zheng` 和 `@fontsource-variable/noto-serif-sc`，版本均为 5.3.2。按字形范围从本机加载，[构建脚本](../../frontend/scripts/static-resources.mjs)保留两份授权。[首页](../../frontend/src/plan/Planner.tsx)用书法字展示 1 至 10 个纯汉字的短标题，较长或混排标题使用宋体。学习计时和模考倒计时共用[定宽读数](../../frontend/src/ClockDigits.tsx)。V2 字库保存在[原件档案](../originals/song-v2.md)。
 
 ## 本机对照
 
