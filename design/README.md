@@ -4,6 +4,8 @@
 
 **当前版本**　[宋韵 V2.2 · 松烟朱印](versions/song-ink.md) 的「配色与字体」联合稿已在本机使用。保留首页山水，短题签用书法字，阅读与数字用宋体。字体视觉层次的进一步细分暂缓。见[实机复验](reviews/2026-12-19-song-ink.md)。
 
+**局部采纳**　[今日任务 · 桌面 C2](versions/today-c.md#前端视觉交接)（Q-37）已采纳并交前端实施，待复核。本机打开 `.local-data/design/2026-12-19/today-c2/index.html` 对比 C 初稿与 C2 的整页、山水过渡和下方三栏。原 `today-c/index.html` 保留正式版与 C 初稿的对照。
+
 **本机对照**　打开 `.local-data/design/2026-12-19/song-ink/` 中的 `release-desktop.html`、`release-phone.html` 或 `release-small.html` 比较选定稿与实机。原始评审页 `index.html` 仍保留当时的版本标记与选项。
 
 同一组演示数据的两版截图保存在本机 `.local-data/design/2026-12-16/song-v2/` 下的 `desktop.html` 和 `mobile.html` 回看页中。每页可打开 17 组原图。截图与回看页需要保留相对路径。
