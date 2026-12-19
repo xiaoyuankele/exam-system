@@ -3,13 +3,13 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.study-time h1 { font: 700 clamp(32px, 3.25vw, 46px)/1.35 var(--serif); letter-spacing: .045em; }
+.study-time h1 { font: 400 clamp(38px, 3.9vw, 55px)/1.28 var(--brush); letter-spacing: .03em; }
 .study-time h2 {
   display: flex;
   align-items: center;
   gap: 12px;
-  font: 700 clamp(21px,1.8vw,26px)/1.4 var(--serif);
-  letter-spacing: .045em;
+  font: 680 clamp(21px,1.65vw,26px)/1.45 var(--serif);
+  letter-spacing: .06em;
 }
 .study-time svg { width: 18px; height: 18px; flex: none; }
 .study-time h2 svg { display: none; }
@@ -77,14 +77,14 @@
 }
 .time-stats dt { color: var(--muted); font-size: 15px; }
 .time-stats dd { margin: 7px 0 0; color: var(--ink); font: 700 clamp(19px,1.75vw,26px)/1.45 var(--serif); text-wrap: balance; }
-.time-stats > div:nth-child(2) dd { color: var(--accent); }
 .study-plan progress { height: 8px; margin: 0; }
 .study-today { margin-top: 16px; color: var(--muted); font-size: 15px; }
 .study-today strong { margin-left: 6px; color: var(--ink); }
 .study-timer {
   color: var(--paper);
-  background: linear-gradient(115deg, #172636, #172839a1), url('/art/night.jpg') center 77% / cover, var(--navy);
-  border-color: var(--navy);
+  background: linear-gradient(115deg, var(--charcoal), #292b28a1), url('/art/night.jpg') center 77% / cover, var(--charcoal);
+  background-blend-mode: normal, luminosity;
+  border-color: var(--charcoal);
   padding: var(--panel-inset);
 }
 .study-time .study-timer h2 { font-size: clamp(20px, 1.7vw, 24px); }
@@ -101,20 +101,19 @@
   min-height: 36px;
   font-size: 14px;
   color: var(--paper);
-  background: #203244ca;
+  background: #292b28ca;
   border: 1px solid #a89f92;
   border-radius: 6px;
   text-overflow: ellipsis;
 }
-.timer-clock {
+.study-timer .timer-clock {
   display: block;
   margin-block: 14px 19px;
   font: 500 clamp(42px, 4.2vw, 60px)/1.18 var(--figures);
-  font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: .02em;
 }
 .timer-actions button { flex: 1; gap: 5px; min-height: 46px; padding-inline: 10px; }
-.study-timer .primary { background: var(--paper); color: var(--navy); border-color: var(--paper); }
+.study-timer .primary { background: var(--paper); color: var(--charcoal); border-color: var(--paper); }
 .study-timer .primary:not(:disabled):hover { background: var(--wash); color: var(--ink); }
 .study-timer .secondary { color: var(--paper); background: transparent; border-color: #b6ac9b; }
 .study-timer .secondary:not(:disabled):hover { background: #ffffff16; }
@@ -149,8 +148,8 @@
 .study-breakdown dd { margin: 0; text-align: right; }
 .activity-meter { grid-column: 1 / -1; }
 .activity-meter progress { margin: 0; height: 6px; }
-.activity-meter progress::-webkit-progress-value { background: var(--navy); }
-.activity-meter progress::-moz-progress-bar { background: var(--navy); }
+.activity-meter progress::-webkit-progress-value { background: var(--charcoal); }
+.activity-meter progress::-moz-progress-bar { background: var(--charcoal); }
 
 @media (max-width: 1130px) {
   .study-entries li { grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; }
@@ -167,6 +166,7 @@
   .study-timer { grid-row: 1; }
   .study-time-heading { align-items: flex-start; }
   .week-picker { width: 100%; justify-content: space-between; gap: 10px; }
+  .study-time h1 { font-size: 34px; }
   .study-time h2 { font-size: 21px; gap: 8px; }
   .time-stats { margin: 16px 0; }
 }
@@ -180,7 +180,7 @@
   .time-stats dd { margin-top: 0; text-align: right; }
   .study-timer .time-form-field { gap: 5px; font-size: 13px; }
   .study-timer .time-form-field select { padding-inline: 4px; }
-  .timer-clock { font-size: clamp(37px, 11vw, 46px); }
+  .study-timer .timer-clock { font-size: clamp(37px, 11vw, 46px); }
   .study-entries li { font-size: 14px; }
   .study-entries li strong { font-size: 15px; }
 }

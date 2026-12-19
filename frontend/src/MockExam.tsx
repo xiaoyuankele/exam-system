@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlarmClock } from 'lucide-react'
 import { getAttempt, recordMockTime, type Attempt } from './api'
+import { ClockDigits } from './ClockDigits'
 import { errorMessage } from './useRead'
 import { duration } from './studyTime'
 
@@ -13,11 +14,9 @@ export function MockCountdown({ expiresAt, saving, issue, recovering }: {
     return () => clearInterval(interval)
   }, [])
   const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000))
-  const clock = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map(value => String(value).padStart(2, '0')).join(':')
   const status = recovering ? '正在恢复 ' + recovering + ' 题草稿' : issue ? '有记录未同步' : saving ? '答案保存中…' : '答案自动保存'
   return <div className={'exam-clock' + (seconds <= 60 ? ' urgent' : '')}>
-    <strong><AlarmClock size={19} />剩余 <span role="timer">{clock}</span></strong>
+    <strong><AlarmClock size={19} />剩余 <ClockDigits seconds={seconds} /></strong>
     <span role="status">{status} · 到期按服务端已保存的选择收卷</span>
   </div>
 }

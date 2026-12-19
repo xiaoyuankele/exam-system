@@ -233,6 +233,8 @@ export function Planner({ home = false }: { home?: boolean }) {
   const primary = week.items.find(item => item.day === week.today && item.status === 'todo')
   const active = all.find(item => item.id === timer?.plan_item_id)
   const activeTitle = active?.title || (timer ? activityLabels[timer.activity] : '')
+  const title = timer ? activeTitle : primary?.title || stage?.title || original?.title || '安排今天的学习'
+  const shortCaption = /^\p{Script=Han}{1,10}$/u.test(title)
   const continuation = today?.learning ?? recentLearning(concepts)
   const dayLabel = selected === week.today ? '今日' : Number(selected.slice(5, 7)) + '月' + Number(selected.slice(8)) + '日'
   const canStart = Boolean(time && !timer && !busy)
@@ -287,7 +289,7 @@ export function Planner({ home = false }: { home?: boolean }) {
   return <div className={home ? 'planner daily' : 'planner'}>
     {home ? <section className="landscape">
       <div className="home-date"><CalendarDays size={16} />{week.today.slice(0, 4)}年{dateLabel.format(new Date(week.today))}</div>
-      <h1>{timer ? activeTitle : primary?.title || stage?.title || original?.title || '安排今天的学习'}</h1>
+      <h1 className={shortCaption ? 'brush-title' : undefined}>{title}</h1>
       <p>{timer ? '当前计时' + (timer.state === 'paused' ? '已暂停' : '进行中')
         : primary?.criterion || stage?.goal || (original ? '共 ' + original.questions.length + ' 题 · ' + (original.attempt_id ? '已交卷' : '单项选择') : '从一项具体的小任务开始。')}</p>
       <div className="hero-actions">

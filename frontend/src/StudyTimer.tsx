@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, updateStudyTimer, type StudyTimer, type TimerCommand, type StudyEntry } from './api'
+import { ClockDigits } from './ClockDigits'
 
 export function TimerClock({ timer, receivedAt }: { timer: StudyTimer | null, receivedAt: number }) {
   const [now, setNow] = useState(Date.now)
@@ -10,11 +11,7 @@ export function TimerClock({ timer, receivedAt }: { timer: StudyTimer | null, re
     return () => window.clearInterval(interval)
   }, [receivedAt, running])
   const sinceRead = running ? Math.max(0, Math.floor((now - receivedAt) / 1000)) : 0
-  const seconds = (timer?.elapsed_seconds ?? 0) + sinceRead
-  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-  return <time role="timer" dateTime={'PT' + seconds + 'S'} className="timer-clock">
-    {parts.map(value => String(value).padStart(2, '0')).join(':')}
-  </time>
+  return <ClockDigits seconds={(timer?.elapsed_seconds ?? 0) + sinceRead} />
 }
 
 // Reuse the ID when the previous start request may have reached the server.

@@ -12,7 +12,7 @@
 .sidebar-search {
   margin: 22px 6px 0;
   padding: 8px 13px;
-  background: #ffffff0d;
+  background: #ede0c709;
   border: 1px solid #dbd3c680;
   transition: background-color .15s, border-color .15s;
 }
@@ -32,9 +32,9 @@
   max-height: 83dvh;
   overflow: auto;
   padding: 22px 26px;
-  box-shadow: 0 24px 90px #0d1d3236;
+  box-shadow: 0 24px 90px #2b282336;
 }
-.workspace-search::backdrop { background: rgb(14 25 40 / 47%); }
+.workspace-search::backdrop { background: rgb(38 35 30 / 47%); }
 .workspace-search header, .search-controls, .search-controls label, .search-group, #search-matches strong {
   display: flex;
   gap: 10px;
@@ -90,7 +90,7 @@
 .search-group small { color: var(--muted); font-size: 13px; font-weight: 400; }
 #search-matches a { display: block; padding: 12px 15px; overflow-wrap: anywhere; border-radius: 5px; text-decoration: none; color: var(--ink); }
 #search-matches a:hover { background: var(--canvas); }
-#search-matches a[aria-selected="true"] { background: var(--wash); box-shadow: inset 3px 0 var(--accent); }
+#search-matches a[aria-selected="true"] { background: var(--wash); box-shadow: inset 3px 0 var(--seal); }
 #search-matches strong { font-weight: 600; }
 #search-matches svg { color: var(--accent); flex: none; }
 #search-matches a span { display: block; margin-top: 5px; font-size: 14px; color: var(--muted); white-space: pre-wrap; }

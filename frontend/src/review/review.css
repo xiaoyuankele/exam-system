@@ -7,7 +7,7 @@
   gap: 8px 14px;
 }
 .review-row { justify-content: space-between; }
-.review-bar h2 { font: 700 20px/1.45 var(--serif); color: var(--navy); gap: 8px; }
+.review-bar h2 { font: 700 20px/1.45 var(--serif); color: var(--charcoal); gap: 8px; }
 .review-bar h2 svg { color: var(--accent); }
 .review-bar p, .review-local, .review-actions, .review-detail .review-row span { font-size: 14px; line-height: 1.75; color: var(--muted); }
 .review-bar p { margin-top: 4px; }
@@ -28,8 +28,8 @@
 .review-local span { flex: 1 1 235px; }
 .review-detail { padding-top: 21px; scroll-margin-top: 18px; margin-top: 24px; border-top: 1px solid var(--line); }
 .review-detail h3 { margin: 0; font: 700 24px/1.5 var(--serif); }
-.review-detail h3::before { content: ""; display: inline-block; margin-right: 11px; height: .88em; width: 4px; background: var(--accent); border-radius: 4px; vertical-align: -.05em; }
-.review-detail h4 { margin: 15px 0 6px; font: 700 17px/1.5 var(--serif); color: var(--navy); gap: 6px; }
+.review-detail h3::before { content: ""; display: inline-block; margin-right: 11px; height: .88em; width: 4px; background: var(--seal); border-radius: 4px; vertical-align: -.05em; }
+.review-detail h4 { margin: 15px 0 6px; font: 700 17px/1.5 var(--serif); color: var(--charcoal); gap: 6px; }
 .review-detail p, .review-detail li { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.85; font-size: 16px; }
 .review-detail ul { margin: 6px 0 15px; padding-left: 1.35em; }
 .review-detail li::marker { color: #9e7343; }

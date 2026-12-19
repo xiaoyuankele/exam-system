@@ -1,37 +1,32 @@
-/* Both fonts are local OFL subsets. Body copy uses full Chinese system fonts. */
-@font-face {
-  font-family: "Study Brush";
-  src: url("/art/study-brush.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Study Figures";
-  src: url("/art/study-figures.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
+/* Local unicode-range subsets let the browser load just the scripts in use. */
+@import "@fontsource-variable/noto-serif-sc";
+@import "@fontsource/ma-shan-zheng";
 
 :root {
-  --ink: #1c2a36;
-  --navy: #1c2b3b;
-  --accent: #a33c26;
-  --accent-strong: #852e20;
-  --rust: var(--accent);
-  --muted: #655e56;
+  --ink: #2b2823;
+  --charcoal: #292b28;
+  --muted: #655e54;
+  --accent: #6c4e35;
+  --accent-strong: #483625;
+  /* Keep decorative vermilion separate from feedback and corrections. */
+  --seal: #a33c26;
+  --rust: #963837;
+  --red-bg: #f9ebe5;
+  --flag: #78551f;
+  --bronze: #957046;
+  --ready: #48483d;
+  --subtle: #efe8d8;
+  --hint: #f5e7c9;
   --paper: #fffcf6;
   --canvas: #faf6ee;
-  --line: #dacdb9;
-  --line-strong: #bba98e;
-  --wash: #f2e9d9;
-  --tint: #f7e7db;
-  --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
-  --brush: "Study Brush", var(--serif);
-  --figures: "Study Figures", var(--serif);
+  --line: #dcd0bb;
+  --line-strong: #b9a58a;
+  --wash: #f3ebdc;
+  --tint: #f0e6d5;
+  --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --serif: "Noto Serif SC Variable", "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  --brush: "Ma Shan Zheng", var(--serif);
+  --figures: var(--serif);
   color-scheme: light;
   font: 16px/1.55 var(--sans);
   color: var(--ink);
@@ -44,7 +39,7 @@ body {
   min-height: 100dvh;
 }
 
-::selection { color: var(--ink); background: #f2d4bc; }
+::selection { color: var(--ink); background: #ead7b3; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

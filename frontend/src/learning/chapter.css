@@ -7,8 +7,8 @@
   min-height: 74px;
 }
 .chapter-heading h1 {
-  font: 700 clamp(32px, 3.2vw, 46px)/1.35 var(--serif);
-  letter-spacing: .035em;
+  font: 400 clamp(38px, 3.9vw, 55px)/1.28 var(--brush);
+  letter-spacing: .03em;
 }
 .chapter-heading::before {
   content: "";
@@ -33,16 +33,18 @@
   inset: .25em auto auto 0;
   width: .16em;
   height: .95em;
-  background: var(--accent);
+  background: var(--seal);
   border-radius: 30% 55% 45% 40%;
 }
 @media (max-width: 960px) {
   .chapter-heading { min-height: 55px; }
   .chapter-heading::before { height: 100px; margin-block: -22px; }
 }
+@media (max-width: 760px) {
+  .chapter-heading h1 { font-size: 34px; }
+}
 @media (max-width: 660px) {
   .chapter-heading { min-height: 44px; gap: 10px; justify-content: space-between; }
-  .chapter-heading h1 { font-size: 29px; }
   .chapter-heading::before { height: 64px; margin-block: -10px; }
 }
 @media (max-width: 360px) {

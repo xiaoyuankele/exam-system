@@ -9,16 +9,16 @@
 .km-top { --chapter-art: url('/art/cranes.jpg'); }
 .km-coverage { color: var(--ink); max-width: 21rem; font-size: 15px; }
 .km-coverage small { text-wrap: balance; }
-.km-coverage progress { display: block; width: 100%; height: 5px; margin: 6px 0; background: var(--line); accent-color: var(--accent); border: 0; }
+.km-coverage progress { display: block; width: 100%; height: 5px; margin: 6px 0; background: var(--line); accent-color: var(--bronze); border: 0; }
 .km-coverage progress::-webkit-progress-bar { background: var(--line); border-radius: 6px; }
-.km-coverage progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; }
-.km-coverage progress::-moz-progress-bar { background: var(--accent); border-radius: 6px; }
+.km-coverage progress::-webkit-progress-value { background: var(--bronze); border-radius: 6px; }
+.km-coverage progress::-moz-progress-bar { background: var(--bronze); border-radius: 6px; }
 .km-groups { margin: 16px 0 24px; border-bottom: 1px solid var(--line-strong); gap: clamp(15px,3vw,42px); }
 .km-groups button, .km-arrows button, .km-list button { border: 0; background: transparent; color: var(--muted); }
-.km-groups button { padding: 10px 2px 9px; font: 600 18px/1.5 var(--serif); gap: 8px; color: var(--ink); border-bottom: 3px solid transparent; margin-bottom: -1px; }
-.km-groups button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; font-weight: 700; }
+.km-groups button { padding: 10px 2px 9px; font: 560 17px/1.5 var(--serif); gap: 8px; color: var(--ink); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.km-groups button[aria-pressed="true"] { border-color: var(--seal); font-weight: 700; }
 .km-groups button:hover, .knowledge a:hover { color: var(--accent-strong); }
-.km-groups span { font: 500 16px/1.5 var(--figures); }
+.km-groups span { font: 520 16px/1.5 var(--figures); }
 .km-notice { padding: 0 0 16px; color: var(--accent); font-size: 14px; }
 .km-choose { display: none; }
 .km-layout { display: grid; grid-template-columns: minmax(286px, 32.5%) minmax(0,1fr); gap: clamp(16px,1.6vw,24px); align-items: start; }
@@ -33,12 +33,12 @@
 .knowledge small { display: block; color: var(--muted); font-size: 13px; }
 .km-list { position: relative; overflow-y: auto; max-height: min(var(--catalog-height, 52dvh), 638px); padding: 3px 14px 12px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .km-list h3 { font: 700 21px/1.5 var(--serif); margin: 18px 12px 0; }
-.km-list h4 { margin: 10px 12px 5px; font: 700 17px/1.55 var(--serif); color: #734c2f; }
-.km-list button { width: 100%; justify-content: space-between; border-radius: 5px; text-align: left; padding: 8px 12px 8px 20px; font-size: 15px; line-height: 1.5; color: var(--ink); gap: 4px; }
+.km-list h4 { margin: 10px 12px 5px; font: 650 17px/1.55 var(--serif); color: var(--flag); }
+.km-list button { width: 100%; justify-content: space-between; border-radius: 5px; text-align: left; padding: 8px 12px 8px 20px; font: 510 15px/1.5 var(--serif); color: var(--ink); gap: 4px; }
 .km-list button:focus-visible { outline-offset: -3px; }
 .km-list button:hover, .km-arrows button:enabled:hover { background: var(--wash); }
-.km-list button[aria-current] { background: #ecdfcaa6; font-weight: 650; box-shadow: inset 3px 0 var(--accent); }
-.km-list button small { color: var(--accent); }
+.km-list button[aria-current] { background: var(--tint); font-weight: 685; box-shadow: inset 3px 0 var(--seal); }
+.km-list button small { color: var(--flag); }
 .km-list button small:last-child:not(:nth-child(2)) { width: 100%; }
 .km-list p, .km-empty { padding: 28px; line-height: 1.8; }
 .km-empty p { margin: 10px 0; }
@@ -49,12 +49,13 @@
 .km-arrows { gap: 10px; }
 .km-arrows button { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line-strong); padding: 6px 13px; min-height: 36px; border-radius: 22px; color: var(--ink); font-size: 14px; }
 .km-arrows button:disabled { opacity: .42; }
-.km-sheet h2 { margin: 9px 0 5px; font: 700 clamp(25px,2.6vw,37px)/1.45 var(--serif); scroll-margin-top: 60px; }
+.km-sheet h2 { margin: 9px 0 5px; font: 670 clamp(24px,2.36vw,34px)/1.45 var(--serif); letter-spacing: .02em; scroll-margin-top: 60px; }
 .km-evidence, .km-past, .km-reasons, .km-rating-caption, .km-attempt { font-size: 15px; color: var(--muted); }
-.km-reasons, .knowledge [role="alert"] { color: var(--accent); margin-top: 7px; }
-.km-sheet h3 { font: 700 21px/1.45 var(--serif); margin-block: 0; }
+.km-reasons { color: var(--flag); margin-top: 7px; }
+.knowledge [role="alert"] { color: var(--rust); margin-top: 7px; }
+.km-sheet h3 { font: 650 21px/1.45 var(--serif); margin-block: 0; }
 .km-check, .km-practice, .km-history, .km-sources, .km-tomorrow { border-top: 1px solid var(--line-strong); margin-top: 24px; padding-top: 20px; }
-.km-question { margin: 11px 0 15px; font: 600 clamp(18px,1.65vw,22px)/1.8 var(--serif); }
+.km-question { margin: 11px 0 15px; font: 600 clamp(19px,1.45vw,22px)/1.76 var(--serif); letter-spacing: .015em; text-wrap: balance; }
 .km-check label { font-size: 15px; color: var(--muted); }
 .km-check textarea {
   display: block;
@@ -65,19 +66,18 @@
   width: 100%;
   padding: 10px 15px;
   resize: vertical;
-  font: 17px/30px var(--serif);
+  font: 450 17px/30px var(--serif);
   color: var(--ink);
 }
 .km-check textarea::placeholder { color: var(--muted); }
 .km-actions, .km-rating-caption, .km-past { margin-top: 12px; }
-.km-reference, .km-result, .km-attempt { padding: 12px 18px; background: #eddfc881; border-radius: 3px 8px 8px 3px; border-left: 3px solid var(--accent); margin-top: 18px; }
-.km-reference strong { color: var(--accent); font: 700 18px/1.4 var(--serif); }
-.km-reference p { font-size: 16px; }
+.km-reference, .km-result, .km-attempt { padding: 12px 18px; background: #f3ecdf; border-radius: 3px 8px 8px 3px; border-left: 3px solid var(--bronze); margin-top: 18px; }
+.km-reference strong { font: 650 18px/1.4 var(--serif); }
 .km-sheet p { line-height: 1.75; white-space: pre-wrap; }
+.km-reference p { font: 460 16.5px/1.85 var(--serif); letter-spacing: .012em; text-wrap: balance; }
 .km-reference p, .km-result p, .km-practice small, .km-tomorrow small { margin-top: 6px; }
 .km-ratings { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
-.km-ratings button { min-width: 0; padding-inline: 6px; color: var(--ink); background: transparent; border-color: var(--line-strong); font-family: var(--serif); font-size: 17px; }
-.km-ratings button:first-child { color: var(--accent); border-color: var(--accent); }
+.km-ratings button { min-width: 0; padding-inline: 6px; color: var(--ink); background: transparent; border-color: var(--line-strong); font-family: var(--serif); font-size: 16px; font-weight: 510; }
 .km-ratings button:enabled:hover { background: var(--tint); color: var(--accent-strong); border-color: var(--accent); }
 .km-history summary { color: var(--accent); font-size: 15px; cursor: pointer; }
 .km-history article { padding: 14px 0 0 16px; border-left: 2px solid var(--line-strong); margin-top: 12px; }
@@ -99,15 +99,21 @@
   .km-top .km-coverage { order: 3; flex-basis: 100%; max-width: none; }
   .km-top::before { background-position: 60% center; }
 }
+@media (max-width: 760px) {
+  .km-groups button, .km-groups span { font-size: 14px; }
+  .km-question { font-size: 18px; }
+  .km-check textarea { font-size: 16px; }
+  .km-reference p { font-size: 16px; text-wrap: pretty; }
+  .km-ratings button { font-size: 15px; }
+}
 @media (max-width: 560px) {
   .km-top { gap: 10px; }
-  .km-top h1 { font-size: 28px; }
   .km-groups { margin: 12px 0; justify-content: space-between; gap: 0; }
-  .km-groups button { flex: 1; font-size: 14px; padding: 6px 0; flex-direction: column; gap: 1px; }
+  .km-groups button { flex: 1; padding: 6px 0; flex-direction: column; gap: 1px; }
   .km-top .secondary { font-size: 13px; gap: 4px; }
   .km-sheet { padding: 15px; }
   .km-sheet h3 { font-size: 18px; }
-  .km-question { font-size: 18px; margin: 9px 0; }
+  .km-question { margin: 9px 0; }
   .km-check, .km-practice, .km-history, .km-tomorrow, .km-sources { margin-top: 14px; padding-top: 14px; }
   .km-ratings { gap: 6px; }
   .km-breadcrumbs { gap: 4px; }
@@ -115,6 +121,14 @@
   .km-arrows span { display: none; }
   .km-arrows { gap: 5px; }
   .km-evidence, .km-coverage, .km-reasons { font-size: 14px; }
-  .km-ratings button { font-size: 16px; }
   .km-result, .km-attempt, .km-reference { padding: 13px; }
+}
+@media (max-width: 465px) {
+  .km-question { text-wrap: pretty; }
+}
+@media (max-width: 360px) {
+  .km-groups button, .km-groups span { font-size: 13px; }
+}
+@media (max-width: 352px) {
+  .km-question { font-size: 17px; }
 }

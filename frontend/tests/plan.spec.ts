@@ -145,6 +145,55 @@ test('采纳建议后可延期、取消和恢复，保存失败保留同一任�
   expect(api.unexpected).toEqual([])
 })
 
+test('首页短题签使用本地书法字，长题名和数字混排回到宋体，窄屏完整显示', async ({ page }) => {
+  const { plan } = await setup(page)
+  const item: PlanItem = { id: 'one', day: today, title: '弄清两期比重的变化', activity: 'theory',
+    minutes: 25, criterion: '', focus_id: null, concept_id: null, status: 'todo', original_day: today, actual_seconds: 0 }
+  plan.items.push(item)
+  await page.setViewportSize({ width: 320, height: 680 })
+  for (const [title, font] of [
+    [item.title, 'Ma Shan Zheng'],
+    ['计算 15% 的增长率', 'Noto Serif SC Variable'],
+    ['比较两期比重时如何判断分子和分母的变化方向', 'Noto Serif SC Variable'],
+  ]) {
+    item.title = title
+    await page.goto('/')
+    const heading = page.getByRole('heading', { level: 1, name: title })
+    await expect(heading).toBeVisible()
+    const family = await heading.evaluate(async element => {
+      await document.fonts.ready
+      const first = getComputedStyle(element).fontFamily.split(',')[0].replace(/["']/g, '')
+      return [...document.fonts].some(face => face.family.replace(/["']/g, '') === first && face.status === 'loaded')
+        ? first : ''
+    })
+    expect(family).toBe(font)
+    expect(await heading.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
+
+test('计时数字换位时读数宽度稳定，仍保留可读时长', async ({ page }) => {
+  const { time } = await setup(page)
+  const positions: number[][] = []
+  for (const [elapsed, label] of [[0, '00:00:00'], [40271, '11:11:11'], [86388, '23:59:48']] as const) {
+    time.timer = { id: 'timer', day: today, activity: 'theory', state: 'paused', elapsed_seconds: elapsed,
+      version: 1, plan_item_id: null }
+    await page.goto('/')
+    const clock = page.getByRole('timer')
+    await expect(clock).toHaveText(label)
+    await expect(clock).toHaveAttribute('datetime', 'PT' + elapsed + 'S')
+    positions.push(await clock.evaluate(async el => {
+      await document.fonts.ready
+      // Measure the digit slots. A text range also includes glyph overhang.
+      const origin = el.getBoundingClientRect().left
+      return Array.from(el.children, digit => digit.getBoundingClientRect().right - origin)
+    }))
+  }
+  expect(positions[0]).toHaveLength(8)
+  expect(positions[1]).toEqual(positions[0])
+  expect(positions[2]).toEqual(positions[0])
+})
+
 test('窄屏按周查看安排与待办，键盘可以选择日期', async ({ page }, info) => {
   const { plan } = await setup(page)
   const item: PlanItem = { id: 'one', day: '2026-12-17', title: name, activity: 'practice', minutes: 25,

@@ -1,6 +1,6 @@
 .review-history { min-width: 0; }
 .review-history-heading::before { background-image: url('/art/bamboo.jpg'); }
-.review-history-heading > span, .history-date, .history-counts { color: var(--muted); font-size: 13px; }
+.review-history-heading > span, .history-date { color: var(--muted); font-size: 13px; }
 .history-list { margin: 0; padding: 0; list-style: none; }
 .history-list:empty { display: none; }
 .history-list.panel { overflow: clip; }
@@ -10,11 +10,9 @@
 .history-tools button { min-height: 42px; padding-inline: 15px; }
 .history-record:hover { background: var(--wash); }
 .history-bar { display: flex; gap: 2px; flex: 0 1 156px; border-radius: 5px; overflow: hidden; }
-.history-bar i { height: 6px; background: #435b73; }
-.history-bar i:nth-child(2) { background: #b45437; }
+.history-bar i { height: 6px; background: var(--ready); }
+.history-bar i:nth-child(2) { background: var(--rust); }
 .history-bar i:last-child { background: var(--line); }
-.history-counts span:first-child { color: #385575; }
-.history-counts span:nth-child(2) { color: var(--rust); }
 .history-status a { margin-top: 15px; }
 .history-list > li + li { border-top: 1px solid var(--line); }
 .history-record {
@@ -31,13 +29,13 @@
 .history-info { min-width: 0; flex: 1; }
 .history-info h2, .history-status h2 { font: 700 21px/1.45 var(--serif); overflow-wrap: anywhere; }
 .history-date { margin-top: 5px; font-variant-numeric: tabular-nums; }
-.history-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; }
+.history-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 13px; }
 .history-counts span { white-space: nowrap; }
 .history-score {
   display: flex;
   align-items: baseline;
   gap: 5px;
-  color: var(--navy);
+  color: var(--charcoal);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

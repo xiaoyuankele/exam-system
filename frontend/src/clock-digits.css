@@ -1,0 +1,4 @@
+/* Noto Serif SC has proportional figures. Reserve a fixed slot for every digit. */
+.timer-clock { white-space: nowrap; }
+.timer-clock > span { display: inline-block; width: .57em; text-align: center; font-variant-numeric: normal; }
+.timer-clock > .sep { width: .32em; }
