@@ -144,7 +144,9 @@ backend/.venv/bin/python scripts/verify_workspace.py
 
 例如提到“纸卷做完后补记两小时”，先从 R-08 查到已有的补记入口。若反馈“更正后总时长多算了一次”，沿用 R-08 记录复现步骤，交相关端排查。复验时核对原明细、周合计及刷新后的结果。
 
-讨论界面时，可以直接说“保留桌面首页的山水画，只比较知识地图的两种配色”。[视觉设计技能](skills/exam-visual-design/SKILL.md)会从[设计档案](design/README.md)查回原图、页面版本与本人评价。重要改版先看候选方案，明确采纳的部分后交给前端开发。查阅或讨论不会自动替换素材和页面。
+**全站和局部的视觉问题都可以直接提给「前端视觉设计」。** 该对话用[视觉设计技能](skills/exam-visual-design/SKILL.md)维护[设计档案](design/README.md)，与功能开发共用需求编号。可以说“全站统一字号，先看首页、答题和复盘”，也可以说“只比较手机题干的两种字重，保留其他样式”。查阅、讨论和收录不会自动改动正式界面。
+
+重要改版先看候选。确定采纳范围并要求实施后，前端开发按[交接说明](design/templates.md#前端视觉交接)改正式页面，前端视觉设计对照实机复核。若同时涉及功能和数据，架构对话统筹跨端部分。
 
 ```mermaid
 flowchart TB
@@ -153,7 +155,8 @@ flowchart TB
     subgraph Design["需求与统筹"]
         Requirements["exam-requirements · 收录、修订与查询"]
         Product["exam-product-design · 产品范围与验收"]
-        Visual["exam-visual-design · 素材、方案与审美反馈"]
+        Visual["前端视觉设计 · exam-visual-design"]
+        Portfolio[("设计档案 · design/")]
         Manager["exam-project-manager · 拆分、协调与跟进"]
     end
     subgraph Dev["开发分工"]
@@ -175,11 +178,16 @@ flowchart TB
         Walk["exam-code-walkthrough · 沿操作读代码"]
     end
     Entry --> Requirements
+    Entry -->|全站或局部视觉问题| Visual
     Requirements <--> Ledger
     Requirements -->|需要设计| Product
     Requirements -->|视觉偏好| Visual
     Product -->|使用场景| Visual
-    Visual -->|采纳范围与版本| Manager
+    Visual <-->|版本和本人评价| Portfolio
+    Visual <-->|反馈和采纳范围| Ledger
+    Visual -->|已明确实施范围| Front
+    Front -->|实机对照| Visual
+    Visual -->|涉及跨端功能| Manager
     Product --> Manager
     Entry -->|推进开发| Manager
     Manager <-->|契约与进度| Ledger
@@ -201,6 +209,7 @@ flowchart TB
 - [项目规则和技能入口](AGENTS.md)
 - [需求台账和首版联调约定](REQUIREMENTS.md)
 - [跨对话统筹与交接](skills/exam-project-manager/SKILL.md)
+- [前端视觉设计与版本记录](design/README.md)
 - [质量审查与验证命令](skills/exam-quality-review/SKILL.md)
 - [开发代码导读技能](skills/exam-code-walkthrough/SKILL.md)
 

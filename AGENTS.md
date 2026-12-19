@@ -13,7 +13,7 @@
 | 收录、修订需求，查询功能清单和进度 | [exam-requirements](skills/exam-requirements/SKILL.md) |
 | 整理考公学习对话，生成学习中心导入文件与笔记 | [exam-learning-archive](skills/exam-learning-archive/SKILL.md) |
 | 设计使用流程、划分版本、决定优先级 | [exam-product-design](skills/exam-product-design/SKILL.md) |
-| 收集视觉参考、创作素材、比较界面方案、追踪审美反馈与版本 | [exam-visual-design](skills/exam-visual-design/SKILL.md) |
+| 前端视觉设计对话，负责全站风格、局部优化、素材、版本和还原度复核 | [exam-visual-design](skills/exam-visual-design/SKILL.md) |
 | 实现阶段目标、周重点、每日任务和进度 | [exam-plan-dev](skills/exam-plan-dev/SKILL.md) |
 | 实现题库、练习、计时、交卷和作答记录 | [exam-attempt-dev](skills/exam-attempt-dev/SKILL.md) |
 | 实现 AI 复盘、错因、复测和提分统计 | [exam-feedback-dev](skills/exam-feedback-dev/SKILL.md) |
@@ -25,7 +25,8 @@
 
 - **架构设计（功能）** 是跨端功能的统一入口。使用项目统筹技能，负责范围、契约、调度、联调、验收结论和版本记录。
 - **工作流** 负责项目技能、分工规则、入口及架构图的一致性。调整协作规则后运行 `python3 skills/exam-quality-review/scripts/check_workflow.py`。
-- 视觉设计沿用现有对话。接手对话按需查阅[设计档案](design/README.md)，区分用户认可的局部与仍待讨论的部分。重要视觉改版先展示候选方案，明确采用范围后由 **前端开发** 实现。
+- **前端视觉设计** 是全站和局部视觉问题的独立入口。由该对话收录反馈、维护[设计档案](design/README.md)、制作与比较样稿、记录采纳范围、跟进落地和复核还原度。局部优化保留未点名区域。重要改版先展示候选，明确采用范围并收到实施要求后，由 **前端开发** 修改正式页面。涉及跨端流程、接口或数据的部分交 **架构设计（功能）** 统筹。
+- 其他对话收到视觉反馈时，按同一需求编号记录或引用，保留页面、状态与本人原话，避免用户重复描述。只讨论或收录时不启动开发。
 - **前端开发** 和 **后端开发** 分别负责 `frontend/` 与 `backend/`，软件内 Agent 归后端。跨端并行时各端向架构对话回报，架构对话统一写入该条契约、状态与证据。单端任务由接手对话直接更新台账。
 - **前端原理** 和 **后端原理** 按需深入讲解，开发交付时沿本次改动给出简短导读。
 - 重要变更由独立审查者按质量审查技能只读核验，问题退回负责端，架构对话跟进复验。审查按任务临时安排。
