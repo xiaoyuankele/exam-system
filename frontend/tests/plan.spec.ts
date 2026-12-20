@@ -458,3 +458,209 @@ test('未交练习区能在无目标时重试和展开，进度跟随收起操�
   await expect(area.getByRole('button', { name: '收起练习 限时' })).toHaveCount(0)
   expect(api.unexpected).toEqual([])
 })
+
+test('桌面山形按所在周预计用时定高，排除取消，今天和完成勾可同时辨认', async ({ page }) => {
+  const { plan, api } = await setup(page)
+  const requests: string[] = []
+  page.on('request', req => {
+    if (new URL(req.url()).pathname === '/api/plan') requests.push(req.url())
+  })
+  const [one, two, cancelled] = dailyTasks(3)
+  plan.items.push({ ...one, minutes: 30, status: 'done', actual_seconds: 3600 },
+    { ...two, minutes: 15, status: 'done' }, { ...cancelled, minutes: 1440, status: 'cancelled' },
+    { ...dailyTasks(1, monday)[0], minutes: 90 }, { ...dailyTasks(1, '2026-12-18')[0], minutes: 10, status: 'cancelled' })
+  plan.carryover.push({ ...one, id: 'earlier', day: '2026-12-01', status: 'todo', minutes: 300 })
+  await page.goto('/plan')
+  const week = page.locator('.week-strip')
+  const days = week.getByRole('group', { name: '选择日期' }).getByRole('button')
+  await expect(week).toContainText('2 小时 15 分', { timeout: 1800 })
+  await expect(week).toContainText(/已完成\s*2\s*\/\s*3\s*项/)
+  await expect(days).toHaveCount(7)
+  await expect(days.nth(2)).toHaveAttribute('aria-current', 'date')
+  await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(days.nth(2)).toHaveAccessibleName(/今天.*2 项.*45 分钟.*完成 2/)
+  await expect(days.nth(2).locator('sup')).toHaveText('今')
+  await expect(days.nth(2).locator('svg')).toHaveCount(1)
+  await expect(days.nth(4)).toHaveAccessibleName(/未安排/)
+  await expect(days.nth(4).locator('svg')).toHaveCount(0)
+  const coords = await days.evaluateAll(buttons => buttons.map(button => {
+    const dot = button.querySelector('.dot')!.getBoundingClientRect()
+    const col = button.getBoundingClientRect()
+    return { delta: Math.abs(dot.x + dot.width / 2 - col.x - col.width / 2), y: dot.y + dot.height / 2 }
+  }))
+  expect(coords.every(p => p.delta < 1)).toBeTruthy()
+  expect(coords[0].y).toBeLessThan(coords[2].y)
+  expect((coords[0].y + coords[4].y) / 2).toBeCloseTo(coords[2].y, 0)
+  await days.nth(4).press('Enter')
+  await expect(days.nth(4)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('查看日期')).toHaveValue('2026-12-18')
+  await expect(page.getByRole('button', { name: '恢复任务' })).toBeVisible()
+  expect(requests).toHaveLength(1)
+  await page.getByRole('button', { name: '恢复任务' }).click()
+  await expect(days.nth(4)).toContainText('1 项 · 10 分钟')
+  await expect(week).toContainText('2 小时 25 分')
+  await days.first().press('Space')
+  await page.locator('.schedule input[type=checkbox]').check()
+  await expect(days.first().locator('svg')).toHaveCount(1)
+  await expect(week).toContainText(/已完成\s*3\s*\/\s*4/)
+  await page.getByRole('button', { name: '回到本周' }).click()
+  await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText(/之前未完成的任务/)).toBeVisible()
+  expect(api.unexpected).toEqual([])
+})
+
+test('空周山线平直，能用日期输入和翻周跨年，新增、改期及取消会重算七天', async ({ page }) => {
+  const { plan } = await setup(page)
+  await page.route(url => url.pathname === '/api/plan', route => {
+    const day = new URL(route.request().url()).searchParams.get('day') || today
+    const week_start = day >= '2027-01-04' ? '2027-01-04' : day >= '2026-12-28' ? '2026-12-28' : monday
+    return route.fulfill({ json: { ...plan, week_start } })
+  })
+  await page.goto('/plan')
+  const week = page.locator('.week-strip')
+  const line = week.locator('.terrain svg path')
+  const date = page.getByLabel('查看日期')
+  await expect(week.getByText('未安排', { exact: true })).toHaveCount(7, { timeout: 1800 })
+  await expect(line).toHaveCount(1)
+  expect(await line.evaluate(el => (el as SVGPathElement).getBBox().height)).toBe(0)
+  await date.fill('2027-01-01')
+  await expect(week).toContainText('2026 年 12 月 28 — 2027 年 1 月 3 日')
+  await expect(week.getByRole('button', { pressed: true })).toHaveAccessibleName(/1月1日/)
+  await expect(week.locator('[aria-current=date]')).toHaveCount(0)
+  await week.getByRole('button', { name: '下一周' }).click()
+  await expect(date).toHaveValue('2027-01-08')
+  await week.getByRole('button', { name: '上一周' }).click()
+  await expect(date).toHaveValue('2027-01-01')
+  await page.getByRole('button', { name: '添加任务' }).click()
+  const editor = page.getByRole('dialog')
+  await editor.getByLabel('任务名称').fill('月末回顾')
+  await editor.getByLabel('预计分钟').fill('50')
+  await editor.getByRole('button', { name: '保存任务' }).click()
+  await expect(week.getByRole('button', { pressed: true })).toContainText('1 项 · 50 分钟')
+  await page.getByRole('button', { name: '编辑任务 月末回顾' }).click()
+  await editor.getByLabel('安排日期').fill('2026-12-31')
+  await editor.getByLabel('预计分钟').fill('70')
+  await editor.getByRole('button', { name: '保存任务' }).click()
+  await expect(week.getByRole('button', { pressed: true })).toContainText('1 项 · 70 分钟')
+  await expect(week.getByRole('button', { name: /1月1日/ })).toContainText('未安排')
+  await page.getByRole('button', { name: '编辑任务 月末回顾' }).click()
+  await editor.getByRole('button', { name: '取消任务' }).click()
+  await expect(week.getByText('未安排', { exact: true })).toHaveCount(7)
+  await expect(line).toHaveCount(1)
+  await expect(week).toContainText('0 分钟')
+})
+
+test('长阶段与多重点保留编辑和拆分，桌面整行周历与窄屏、首页互不影响', async ({ page }) => {
+  const { plan } = await setup(page)
+  for (let i = 0; i < 3; i++) {
+    plan.stages.push({ id: 's' + i, title: '阶段' + i + 'A'.repeat(60), goal: '梳理方法'.repeat(14),
+      start_day: monday, end_day: '2026-12-31', archived: i === 2 })
+    plan.focuses.push({ id: 'f' + i, stage_id: 's' + i, week_start: monday, title: '第' + i + '组资料分析'.repeat(10) })
+  }
+  plan.items.push(...dailyTasks(8).map(t => ({ ...t, minutes: 1440 })))
+  await page.goto('/plan')
+  const week = page.locator('.week-strip')
+  await expect(week.locator('.terrain')).toBeVisible({timeout: 1800})
+  await expect(page.getByRole('button', {name:'拆为任务'})).toHaveCount(2)
+  await expect(page.getByRole('button', {name:/编辑阶段/})).toHaveCount(2)
+  await expect(page.getByRole('button', {name:/编辑周重点/})).toHaveCount(2)
+  await page.getByText(/已归档阶段/).click()
+  await expect(page.getByRole('button', {name:/编辑与恢复/})).toBeVisible()
+  await expect(page.locator('.schedule .plan-item:visible')).toHaveCount(8)
+  for (const width of [1440, 1280, 1131, 1024, 941, 940, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 820 })
+    await expect(week.locator('.terrain')).toHaveCount(width >= 941 ? 1 : 0)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (width >= 941) {
+      expect((await week.boundingBox())!.width).toBeCloseTo((await page.locator('.planning-grid').boundingBox())!.width, 0)
+      expect(await week.locator('button, em').evaluateAll(els => els.every(e => e.scrollWidth <= e.clientWidth + 1))).toBe(true)
+    }
+    await expect(page.getByLabel('查看日期')).toHaveValue(today)
+    await expect(page.getByRole('timer')).toBeVisible()
+  }
+  await page.setViewportSize({width:1280,height:800})
+  await page.goto('/')
+  await expect(page.getByRole('button',{name:'展开其余 6 项'})).toBeVisible()
+  await expect(week.locator('.terrain')).toHaveCount(0)
+})
+
+test('桌面跨周后可连续按键，日期框保留焦点，等待期间移到其他控件则不抢焦点', async ({ page }) => {
+  const { plan } = await setup(page)
+  let pause = false
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  await page.route(url => url.pathname === '/api/plan', async route => {
+    const day = new URL(route.request().url()).searchParams.get('day') || today
+    if (pause) await hold
+    const week_start = day >= '2026-12-28' ? '2026-12-28' : day >= '2026-12-21' ? '2026-12-21' : monday
+    await route.fulfill({ json: { ...plan, week_start } })
+  })
+  await page.goto('/plan')
+  const next = page.getByRole('button', { name: '下一周' })
+  const previous = page.getByRole('button', { name: '上一周' })
+  const current = page.getByRole('button', { name: '回到本周' })
+  const input = page.getByLabel('查看日期')
+  await next.press('Enter')
+  await expect(input).toHaveValue('2026-12-23')
+  await expect(next).toBeFocused({ timeout: 1500 })
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveValue('2026-12-30')
+  await expect(next).toBeFocused()
+  await previous.press('Space')
+  await expect(input).toHaveValue('2026-12-23')
+  await expect(previous).toBeFocused()
+  await current.press('Enter')
+  await expect(input).toHaveValue(today)
+  await expect(current).toBeFocused()
+  await input.fill('2026-12-25')
+  await expect(page.getByRole('button', { name: /12月25日/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(input).toBeFocused()
+  pause = true
+  const request = page.waitForRequest(r => r.url().includes('/api/plan?day=2026-12-18'))
+  await previous.press('Enter')
+  await request
+  const search = page.getByRole('button', { name: '查找', exact: true })
+  await search.focus()
+  release()
+  await expect(page.getByRole('button', { name: /12月18日/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(search).toBeFocused()
+})
+
+test('跨周读取中切到窄屏，旧周任务和目标不可操作，响应后日期与清单保持一致', async ({ page }) => {
+  const { plan, writes } = await setup(page)
+  plan.stages.push({ id: 's', title: '基础阶段', goal: '', archived: false,
+    start_day: monday, end_day: '2026-12-31' })
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  let loads = 0
+  await page.route('**/api/plan?day=2026-12-23', async route => {
+    loads++
+    await hold
+    await route.fulfill({ json: { ...plan, week_start: '2026-12-21', items: dailyTasks(1, '2026-12-23') } })
+  })
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/plan')
+  const next = page.getByRole('button', { name: '下一周' })
+  await next.click()
+  try {
+    await expect.poll(() => loads).toBe(1)
+    for (const width of [1440, 900]) {
+      await page.setViewportSize({ width, height: 850 })
+      await expect(page.getByRole('status').filter({ hasText: /读取/ })).toBeVisible()
+      for (const name of [/12月14日/, /新增阶段/, /添加任务/, /新增周重点/]) {
+        await expect(page.getByRole('button', { name })).toHaveCount(0, { timeout: 900 })
+      }
+    }
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('button', { name: /12月23日/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('.mountain-week button[aria-pressed=true]')).toHaveAccessibleName(/12月23日/)
+  await expect(page.getByLabel('查看日期')).toHaveValue('2026-12-23')
+  await expect(page).toHaveURL(/plan\?day=2026-12-23$/)
+  await expect(page.locator('.schedule .plan-item')).toHaveCount(1)
+  expect(loads).toBe(1)
+  expect(writes).toEqual([])
+})

@@ -1,0 +1,228 @@
+/* The goal pair supplies the gap below the original page title. */
+.plan-desktop .planner-title { margin-bottom: 0; }
+.planner.plan-desktop .goals {
+  --gutter-stage: 36px;
+  padding: 22px 0 25px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.plan-desktop .goals > div:first-child { padding-right: var(--gutter-stage); }
+.plan-desktop .goals > div + div { padding-left: var(--gutter-stage); border-left: 1px solid var(--line); }
+.plan-desktop .goals .weekly-focus, .plan-desktop .goals article { margin: 0; border: 0; padding: 0; }
+.plan-desktop .goals .plan-heading:has(h2) { min-height: 32px; }
+.plan-desktop .goals h2 { font-size: 20px; gap: 11px; }
+.plan-desktop .goals h2::before { height: 18px; width: 4px; }
+.plan-desktop .goals .text-action { min-height: 30px; font-size: 14px; font-weight: 500; padding: 2px 0; }
+.plan-desktop .goals .icon-action { min-height: 28px; min-width: 30px; margin-left: auto; }
+.plan-desktop .goals .icon-action svg { width: 16px; height: 16px; }
+.plan-desktop .goals article, .plan-desktop .goals details { margin: 11px 0 0 15px; }
+.plan-desktop .goals article .plan-heading { justify-content: flex-start; gap: 5px 15px; }
+.plan-desktop .goals strong { font-weight: 600; letter-spacing: .035em; }
+.plan-desktop .goals article small { letter-spacing: .02em; }
+.plan-desktop .goals article p, .plan-desktop .goals article .text-action {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 26px;
+}
+.plan-desktop .goals article .text-action { padding: 0; min-height: 26px; }
+.plan-desktop .planning-grid { margin-top: 26px; }
+.plan-desktop .checklist-title { border-top: 0; padding-top: 0; }
+.plan-desktop[data-changing-week] :is(.goals, .day-strip, .planning-grid) { visibility: hidden; }
+
+.mountain-week {
+  --days-height: clamp(158px, 8.535vw + 65.6px, 204px);
+  padding: 18px 0;
+  border-block: 1px solid var(--line-strong);
+}
+.mountain-week[role=status] { height: calc(98px + var(--days-height)); color: var(--muted); }
+.mountain-week .plan-heading { min-height: 43px; justify-content: flex-start; gap: 8px 0; }
+.mountain-week .plan-heading h2 {
+  font: 650 25px/1.4 var(--serif);
+  letter-spacing: .09em;
+  gap: 12px;
+}
+.mountain-week h2::before { height: 22px; width: 4px; }
+.mountain-week .week-controls { gap: 0; margin-left: 24px; }
+.mountain-week .week-controls button { min-width: 30px; font-weight: 400; }
+.mountain-week .week-controls .jump {
+  font-size: 14px;
+  min-height: 20px;
+  margin-left: 9px;
+  padding-left: 18px;
+  border-radius: 0;
+  border-left: 1px solid var(--line);
+}
+.week-range {
+  position: relative;
+  font: 520 17px var(--serif);
+  letter-spacing: .025em;
+  color: var(--ink);
+}
+.week-range:hover { text-decoration: underline; text-underline-offset: 5px; }
+.week-range input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: var(--canvas);
+  opacity: 0;
+  cursor: pointer;
+}
+.week-range input:focus-visible { opacity: 1; }
+.week-range input:not(:focus-visible)::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.mountain-week .totals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+}
+.mountain-week .totals b { font: 600 17px var(--serif); color: var(--ink); margin: 0 2px; }
+.mountain-week .totals i { height: 12px; width: 1px; background: var(--line); }
+
+.mountain-week .day-strip {
+  position: relative;
+  margin: 17px 0 0;
+  height: var(--days-height);
+  --plot-top: 38px;
+  --plot-bottom: 26px;
+}
+.mountain-week .day-strip button {
+  z-index: 1;
+  flex-flow: row;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  gap: 0;
+  color: var(--ink);
+}
+.mountain-week .day-strip button strong {
+  font: 540 31px/1.1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  -webkit-text-stroke: 0;
+  box-shadow: none;
+  aspect-ratio: auto;
+  padding: 0;
+  width: auto;
+  margin-right: 10px;
+  background: transparent;
+  transition: none;
+}
+.mountain-week .weekday {
+  display: flex;
+  align-items: center;
+  position: relative;
+  margin-top: 9px;
+  font: 500 15px/1.5 var(--serif);
+  color: var(--muted);
+  letter-spacing: .07em;
+}
+.mountain-week .day-strip button em {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  width: 100%;
+  font: 450 14px/1.4 var(--sans);
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.mountain-week .day-strip .nodata em { color: #756b5b; }
+.mountain-week .day-strip .nodata strong { color: #766e62; }
+.mountain-week .day-strip button[aria-pressed=true] strong { font-weight: 630; color: var(--seal); }
+.mountain-week .day-strip button[aria-pressed=true] em { color: var(--ink); font-weight: 550; }
+.mountain-week button[aria-pressed=true] .weekday { color: var(--ink); }
+.mountain-week .day-strip button:hover em { text-decoration: underline; text-underline-offset: 4px; }
+.mountain-week .week-check, .mountain-week sup {
+  position: absolute;
+  left: calc(100% + 2px);
+}
+.mountain-week .week-check { width: 16px; height: 16px; top: 4px; color: var(--accent); }
+.mountain-week sup {
+  top: 3px;
+  font: 500 12px/1.25 var(--serif);
+  letter-spacing: 0;
+  color: var(--seal);
+  border: 1px solid #ad5948;
+  border-radius: 3px;
+  padding: 0 1px 1px;
+}
+.mountain-week sup + .week-check { top: 22px; }
+
+/* The seven button tracks and the SVG share the same vertical interval. */
+.mountain-week .point-track, .mountain-week .terrain {
+  position: absolute;
+  inset: var(--plot-top) 0 var(--plot-bottom);
+  pointer-events: none;
+}
+.mountain-week .dot {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4c6359;
+  box-shadow: 0 0 0 1.75px #fff9ec;
+}
+.mountain-week button[aria-pressed=true] .dot {
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 0 2px #fff9ec, 0 0 0 5px #b4512e21;
+  background: var(--seal);
+}
+.mountain-week .nodata:not([aria-pressed=true]) .dot { border: 1.5px solid #756b5b; background: var(--canvas); }
+.mountain-week .terrain {
+  inset-inline: -1%;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to right, transparent, #000 7.7%, #000 92.3%, transparent),
+    linear-gradient(#000 59%, #000b 75%, #0005 89%, transparent);
+  mask-composite: intersect;
+}
+.mountain-week .terrain svg { display: block; width: 100%; height: 100%; }
+.mountain-week .terrain:not(.empty)::before, .mountain-week .terrain:not(.empty)::after {
+  content: "";
+  position: absolute;
+  bottom: -7%;
+  left: 46%;
+  height: 100%;
+  width: 33%;
+  background: url('/art/ridges.jpg') 50% 49% / contain no-repeat;
+  mix-blend-mode: multiply;
+  mask-image: radial-gradient(ellipse 52% 63% at 50% 55%, black 48%, transparent);
+  opacity: .95;
+}
+.mountain-week .terrain:not(.empty)::after {
+  left: 21%;
+  width: 24%;
+  background-position: center;
+  bottom: -18%;
+  transform: scaleX(-1);
+  opacity: .75;
+}
+
+@media (max-width: 1350px) {
+  .planner.plan-desktop .goals { --gutter-stage: 26px; }
+  .plan-desktop .goals article small { font-size: 13px; }
+  .mountain-week .week-controls { margin-left: 15px; }
+  .mountain-week .week-controls .jump { margin-left: 4px; padding-left: 12px; }
+  .mountain-week .week-range, .mountain-week .totals b { font-size: 16px; }
+  .mountain-week .totals { gap: 10px; }
+}
+@media (max-width: 1160px) {
+  .mountain-week .day-strip { --plot-bottom: 40px; }
+  .mountain-week .day-strip button em { font-size: 13px; }
+  .mountain-week .day-strip button strong { margin-right: 5px; font-size: 27px; }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronDown, ChevronLeft, ChevronRight, Clock3, Compass, CornerDownRight,
   FilePenLine, ListChecks, NotebookPen, Pause, Pencil, Play, Plus, RotateCcw, Square, Target,
@@ -19,8 +19,10 @@ import { errorMessage, useRead } from '../useRead'
 import { itemInput, PlanEditor, type Editor } from './PlanEditor'
 import './plan.css'
 import './daily.css'
+import './mountain-week.css'
 
 const desktop = window.matchMedia('(min-width: 941px)')
+const MountainWeek = lazy(() => import('./MountainWeek'))
 function watchDesktop(update: () => void) {
   desktop.addEventListener('change', update)
   return () => desktop.removeEventListener('change', update)
@@ -62,11 +64,11 @@ function WeekStrip({ week, selected, choose, home }: {
   </div>
 }
 
-function Goals({ week, open }: { week: PlanWeek, open: (editor: Editor) => void }) {
+function Goals({ week, open, split = false }: { week: PlanWeek, open: (editor: Editor) => void, split?: boolean }) {
   const current = week.stages.filter(stage => !stage.archived)
   const archived = week.stages.filter(stage => stage.archived)
   const canAdd = current.some(stage => stage.start_day <= shiftDay(week.week_start, 6) && stage.end_day >= week.week_start)
-  return <section className="panel goals">
+  const stages = <>
     <div className="plan-heading">
       <h2>阶段目标</h2>
       <button className="text-action" onClick={() => open({ kind: 'stage' })}><Plus />新增阶段</button>
@@ -74,15 +76,18 @@ function Goals({ week, open }: { week: PlanWeek, open: (editor: Editor) => void 
     {!current.length && <p className="plan-muted">先定一个阶段目标，再为每周安排重点。</p>}
     {current.map(stage => <article key={stage.id}>
       <div className="plan-heading"><strong>{stage.title}</strong>
+        {split && <small>{stage.start_day.replaceAll('-', '.')} — {stage.end_day.replaceAll('-', '.')}</small>}
         <button className="icon-action" aria-label={'编辑阶段 ' + stage.title} onClick={() => open({ kind: 'stage', stage })}><Pencil /></button>
       </div>
-      <small>{stage.start_day} 至 {stage.end_day}</small>
+      {!split && <small>{stage.start_day} 至 {stage.end_day}</small>}
       {stage.goal && <p>{stage.goal}</p>}
     </article>)}
     {archived.length > 0 && <details><summary>已归档阶段（{archived.length}）</summary>
       {archived.map(stage => <button key={stage.id} className="text-action" onClick={() => open({ kind: 'stage', stage })}>
         {stage.title} · 编辑与恢复</button>)}
     </details>}
+  </>
+  const focuses = <>
     <div className="plan-heading weekly-focus">
       <h2>周重点</h2>
       <button className="text-action" disabled={!canAdd} onClick={() => open({ kind: 'focus' })}><Plus />新增周重点</button>
@@ -90,8 +95,8 @@ function Goals({ week, open }: { week: PlanWeek, open: (editor: Editor) => void 
     {!week.focuses.length && <p className="plan-muted">{canAdd ? '这周还没有重点。' : '请先添加覆盖本周的阶段。'}</p>}
     {week.focuses.map(focus => {
       const stage = week.stages.find(stage => stage.id === focus.stage_id)
-      return <article key={focus.id} id={'focus-' + focus.id}>
-        <small>{stage?.title}{stage?.archived && ' · 已归档'}</small>
+      return <article key={focus.id} id={'focus-' + focus.id} tabIndex={-1}>
+        {(!split || current.length !== 1 || stage?.archived) && <small>{stage?.title}{stage?.archived && ' · 已归档'}</small>}
         <div className="plan-heading"><strong>{focus.title}</strong>
           {!stage?.archived && <button className="icon-action" aria-label={'编辑周重点 ' + focus.title}
             onClick={() => open({ kind: 'focus', focus })}><Pencil /></button>}
@@ -100,6 +105,9 @@ function Goals({ week, open }: { week: PlanWeek, open: (editor: Editor) => void 
           <CornerDownRight />拆为任务</button>}
       </article>
     })}
+  </>
+  return <section className="panel goals">
+    {split ? <><div>{stages}</div><div>{focuses}</div></> : <>{stages}{focuses}</>}
   </section>
 }
 
@@ -113,13 +121,19 @@ function activeStage(week: PlanWeek) {
 }
 
 export function Planner({ home = false }: { home?: boolean }) {
-  const wide = useSyncExternalStore(watchDesktop, () => home && desktop.matches)
+  const isDesktop = useSyncExternalStore(watchDesktop, () => desktop.matches)
+  const wide = home && isDesktop
+  const mountain = !home && isDesktop
   const [expandedDay, setExpandedDay] = useState('')
   const pendingTarget = useRef<HTMLElement | null>(null)
   const params = new URLSearchParams(location.search)
   const [picked, setPicked] = useState(home ? '' : params.get('day') || '')
-  const requestedDay = home ? undefined : picked || undefined
-  const load = useCallback((signal: AbortSignal) => getPlan(requestedDay, signal), [requestedDay])
+  // The data belongs to a week, independent of the viewport. selectDay pins
+  // the current date in the URL before a new read or a later focus refresh.
+  const load = useCallback((signal: AbortSignal) => {
+    const day = home ? null : new URLSearchParams(location.search).get('day')
+    return getPlan(day || undefined, signal)
+  }, [home])
   const plan = useRead(load)
   const study = useRead(readTime)
   const learning = useRead(getLearning)
@@ -138,6 +152,7 @@ export function Planner({ home = false }: { home?: boolean }) {
   const timer = time?.timer
   const selected = home && week && (!picked || weekOf(picked).start !== week.week_start)
     ? week.today : picked || week?.today || ''
+  const changingWeek = Boolean(!home && week && weekOf(selected).start !== week.week_start)
   const [suggestionId, setSuggestionId] = useState(params.get('concept'))
   const suggestion = concepts.find(topic => topic.id === suggestionId)
   const edit = editor ?? (suggestion && week ? {
@@ -163,7 +178,7 @@ export function Planner({ home = false }: { home?: boolean }) {
     locate()
     window.addEventListener('hashchange', locate)
     return () => window.removeEventListener('hashchange', locate)
-  }, [week, selected, wide])
+  }, [week, selected, isDesktop])
 
   useEffect(() => {
     const target = pendingTarget.current
@@ -195,7 +210,12 @@ export function Planner({ home = false }: { home?: boolean }) {
     if (day !== selected) setExpandedDay('')
     setPicked(day)
     if (!home) window.history.replaceState(null, '', '/plan?day=' + day)
-    if (weekOf(day).start !== week?.week_start) plan.retry()
+    // Keep the desktop controls mounted so focus stays with the user while
+    // loading. A quick return to the displayed week supersedes a pending read.
+    if (weekOf(day).start !== week?.week_start || changingWeek) {
+      if (mountain) plan.refresh()
+      else plan.retry()
+    }
   }
 
   function closeEditor() {
@@ -248,7 +268,7 @@ export function Planner({ home = false }: { home?: boolean }) {
     }
   }
 
-  if (!week) return plan.state.status === 'error'
+  if (!week || (changingWeek && !mountain)) return plan.state.status === 'error'
     ? <div className="panel plan-failure" role="alert">计划读取失败。{errorMessage(plan.state.error)}
         <button className="secondary" onClick={plan.retry}>重试</button>
         {original && <a href="/today">进入今日练习</a>}
@@ -333,7 +353,9 @@ export function Planner({ home = false }: { home?: boolean }) {
     {wide && weekly}
   </section>
 
-  return <div className={home ? (wide ? 'planner daily desktop' : 'planner daily') : 'planner'}>
+  const plannerClass = home ? (wide ? 'planner daily desktop' : 'planner daily')
+    : mountain ? 'planner plan-desktop' : 'planner'
+  return <div className={plannerClass} data-changing-week={changingWeek || undefined}>
     {home ? <section className="landscape">
       <div className="home-date"><CalendarDays size={16} />{week.today.slice(0, 4)}年{dateLabel.format(new Date(week.today))}</div>
       <h1 className={shortCaption ? 'brush-title' : undefined}>{title}</h1>
@@ -348,15 +370,21 @@ export function Planner({ home = false }: { home?: boolean }) {
       </div>
     </section> : <header className="planner-title">
       <h1>备考计划</h1>
-      <label>查看日期<input type="date" value={selected} onChange={event => event.target.value && selectDay(event.target.value)} /></label>
+      {!mountain && <label>查看日期<input type="date" value={selected} onChange={event => event.target.value && selectDay(event.target.value)} /></label>}
     </header>}
 
     {error && <p role="alert" className="plan-error">{error}</p>}
+    {mountain && <>
+      <Goals week={week} open={setEditor} split />
+      <Suspense fallback={<div className="mountain-week" role="status">正在绘制周历…</div>}>
+        <MountainWeek week={week} selected={selected} choose={selectDay} loading={changingWeek} />
+      </Suspense>
+    </>}
     <div className="planning-grid">
       <div className="schedule-stack">
-        {!home && <Goals week={week} open={setEditor} />}
+        {!home && !mountain && <Goals week={week} open={setEditor} />}
         <section className="panel schedule">
-          <WeekStrip week={week} selected={selected} choose={selectDay} home={home} />
+          {!mountain && <WeekStrip week={week} selected={selected} choose={selectDay} home={home} />}
           <div className="plan-heading checklist-title">
             <h2>{dayLabel}清单{(open.length > 0 || completed.length > 0) &&
               <small>{completed.length} / {open.length + completed.length}</small>}</h2>
@@ -418,7 +446,7 @@ export function Planner({ home = false }: { home?: boolean }) {
             <button className="secondary" onClick={retry}>重试</button></div>)}
       </aside>
     </div>
-    {edit && <PlanEditor editor={edit} week={week} day={selected} concepts={concepts} runningId={timer?.state === 'running' ? timer.plan_item_id : null}
+    {!changingWeek && edit && <PlanEditor editor={edit} week={week} day={selected} concepts={concepts} runningId={timer?.state === 'running' ? timer.plan_item_id : null}
       onClose={closeEditor} onSaved={onSaved} />}
   </div>
 }
