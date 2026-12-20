@@ -14,6 +14,7 @@ import { kinds } from './performance'
 import { ReviewBar } from './review/ReviewBar'
 import { ReviewDetail } from './review/ReviewDetail'
 import { questionLabel } from './review/markdown'
+import { useCapture } from './capture/CaptureProvider'
 import { useReview } from './review/useReview'
 import './exam.css'
 import { ArrowLeft, ArrowRight, BookOpenText, Grid2X2, Maximize2, Minimize2, Type } from 'lucide-react'
@@ -78,12 +79,12 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   const [photoId, setPhotoId] = useState<string>()
   const [paper, setPaper] = useState<string[]>([])
   const [photoError, setPhotoError] = useState(false)
-  const [tab, setTab] = useState<PaperTab>(kind === 'paper' && !attempt ? 'sheet' : 'questions')
+  const requested = new URLSearchParams(location.search).get('question')
+  const [tab, setTab] = useState<PaperTab>(kind === 'paper' && !attempt && !requested ? 'sheet' : 'questions')
   const [blocked, setBlocked] = useState(false)
   const pageKey = 'exam.question:' + task.id
   const [page, setPage] = useState(() => {
-    if (attempt) {
-      const requested = new URLSearchParams(location.search).get('question')
+    if (attempt || requested) {
       return Math.max(0, task.questions.findIndex(question => question.id === requested))
     }
     try {
@@ -133,6 +134,14 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   const readOnly = busy || finished || Boolean(issue?.stale && issue.id === question?.id)
   const notes = attempt?.annotations ?? annotationControls?.items ?? []
   const editingQuestion = annotationControls?.editor?.question_id
+  const openCapture = useCapture(() => {
+    const current = tab === 'questions' && question ? question : undefined
+    return {
+      label: current ? task.title + ' · ' + questionLabel(current, index) : task.title,
+      context: { kind: finished ? 'review' : 'practice', task_id: task.id, title: task.title, question_id: current?.id,
+        quote: current && editingQuestion === current.id ? annotationControls?.editor?.quote || undefined : undefined },
+    }
+  })
   const notesReady = !annotationControls || annotationControls.ready
   const canSubmit = !busy && !blocked && !issue && notesReady && !annotationControls?.busy && !annotationControls?.error
 
@@ -157,12 +166,12 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
   }, [decisions, question, tab])
 
   useEffect(() => {
-    if (!finished || !question) return
+    if ((!finished && !requested) || !question) return
     const url = new URL(location.href)
     if (url.searchParams.get('question') === question.id) return
     url.searchParams.set('question', question.id)
     history.replaceState(null, '', url)
-  }, [finished, question])
+  }, [finished, question, requested])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -299,6 +308,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
           </div>
         </div>
         {tab === 'questions' && <div className="reading-tools">
+          {question && <button className="secondary" data-capture disabled={busy || blocked} onClick={() => openCapture()}>本题速记</button>}
           <button className="secondary" aria-pressed={large} onClick={() => setLarge(!large)}><Type size={17} />大字</button>
           <button className="secondary" aria-pressed={reading} onClick={() => setReading(!reading)}>
             {reading ? <Minimize2 size={16} /> : <Maximize2 size={16} />}

@@ -1,0 +1,39 @@
+.capture-inbox .learn-back, .capture-filters, .capture-batch, .capture-card header, .capture-card footer {
+  display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap;
+}
+.capture-inbox .learn-back { width: fit-content; gap: 6px; }
+.capture-inbox .review-tabs { flex-wrap: wrap; }
+.capture-filters { margin: 18px 0 15px; }
+.capture-filters .catalog-search { min-width: 0; flex: 1 1 245px; }
+.capture-filters .catalog-search input[type=search] { border: 0; background: transparent; padding: 5px 0; }
+.capture-batch { position: sticky; top: 0; z-index: 1; padding: 10px; background: var(--canvas); font-size: 14px; }
+.capture-batch span, .capture-card footer .learn-link { margin-right: auto; }
+.capture-empty { text-align: center; padding: 48px 15px; }
+.capture-card { padding: 22px 4px; border-top: 1px solid var(--line-strong); }
+.capture-card header { font-size: 14px; color: var(--muted); }
+.capture-card header input { accent-color: var(--charcoal); width: 19px; height: 19px; margin: 0; }
+.capture-card header small { margin-left: auto; }
+.capture-card p.capture-raw { font: 520 19px/1.85 var(--serif); color: var(--ink); white-space: pre-wrap; }
+.capture-card .capture-warning, .capture-group .capture-warning { color: var(--flag); }
+.capture-card footer { margin-top: 14px; font-size: 15px; }
+.capture-hints p { font-size: 14px; }
+.capture-hints b { color: var(--accent); }
+.capture-attachment audio, .capture-attachment img { max-width: 100%; max-height: 220px; margin: 10px 0; }
+.capture-group { min-width: 0; padding: 14px 0; border-top: 1px solid var(--line); }
+.capture-group .capture-raw { white-space: pre-wrap; }
+.capture-part { margin-top: 13px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; }
+.capture-part > label { margin-top: 8px; }
+.capture-part small { margin: 5px 0 9px; }
+.capture-submit { position: sticky; bottom: -4px; padding: 12px 0; background: var(--paper); border-top: 1px solid var(--line); }
+.capture-conflict .learn-link { margin: 6px; }
+@media(max-width: 520px) {
+  .capture-inbox .review-tabs { gap: 3px; justify-content: space-between; }
+  .capture-inbox .review-tabs button { font-size: 14px; padding-inline: 1px; }
+  .capture-card footer, .capture-batch { gap: 6px; }
+  .capture-batch span { flex-basis: 100%; }
+  .capture-card footer button:not(.learn-link) { padding-inline: 10px; }
+}
+.capture-inbox .filed-entries { background: #f2ebdd; border-radius: 8px; padding: 15px; margin: 15px 0; }
+.capture-inbox .filed-entries h2 { font-size: 18px; }
+.filed-entries > div { margin-top: 12px; }
+.filed-entries p { white-space: pre-wrap; }

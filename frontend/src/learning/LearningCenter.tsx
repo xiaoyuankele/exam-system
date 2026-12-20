@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { inboxUrl, useCapture } from '../capture/CaptureProvider'
 import { getLearning, type LearningConcept } from '../api'
 import { errorMessage, useRead } from '../useRead'
 import { shiftDay } from '../studyTime'
@@ -10,6 +11,8 @@ import { ReportDialog } from './ReportDialog'
 import { actions, conceptUrl, localDay, logSummary, modeNames, practiceUrl, searchable, statistics, tomorrowPlan } from './summary'
 import './chapter.css'
 import './learning.css'
+
+const CaptureInbox = lazy(() => import('../capture/CaptureInbox'))
 
 function ConceptIndex({ topics, today }: { topics: LearningConcept[], today: string }) {
   const [module, setModule] = useState('')
@@ -64,6 +67,14 @@ function Tomorrow({ topics, today }: { topics: LearningConcept[], today: string 
 }
 
 export function LearningCenter() {
+  const params = new URLSearchParams(location.search)
+  if (params.get('view') === 'captures' || params.get('capture')) {
+    return <Suspense fallback={<p role="status">正在打开速记收件箱…</p>}><CaptureInbox /></Suspense>
+  }
+  return <LearningLog />
+}
+
+function LearningLog() {
   const { state, retry } = useRead(getLearning)
   const params = new URLSearchParams(window.location.search)
   const conceptId = params.get('concept')
@@ -71,8 +82,21 @@ export function LearningCenter() {
     const value = params.get('day') ?? ''
     return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : ''
   })
-  const [dialog, setDialog] = useState<'quick' | 'import' | 'report' | null>(params.get('quick') === '1' ? 'quick' : null)
+  const [dialog, setDialog] = useState<'quick' | 'import' | 'report' | null>(null)
   const [notice, setNotice] = useState('')
+  const openCapture = useCapture(() => {
+    if (state.status !== 'ready') return
+    const concept = state.data.concepts.find(topic => topic.id === conceptId)
+    if (concept) return { day: state.data.today, context: { kind: 'knowledge', module: concept.module, concept: concept.concept,
+      concept_id: concept.id }, label: concept.module + ' · ' + concept.concept }
+    return { day: picked || state.data.today, context: { kind: 'manual' }, detail: () => setDialog('quick') }
+  })
+  useEffect(() => {
+    if (state.status === 'ready' && new URLSearchParams(location.search).get('quick') === '1') {
+      history.replaceState(null, '', '/learning')
+      openCapture()
+    }
+  }, [state, openCapture])
   function closeDialog() {
     setDialog(null)
     if (params.has('quick')) window.history.replaceState(null, '', '/learning')
@@ -133,9 +157,14 @@ export function LearningCenter() {
           <FileDown size={16} /><span>导出<span className="export-format"> Markdown</span></span>
         </button>}
         <button className="secondary" onClick={() => setDialog('import')}><FileInput size={17} />导入归档</button>
-        <button className="primary" onClick={() => setDialog('quick')}><PenLine size={17} />写速记</button>
+        <button className="primary" data-capture onClick={() => openCapture()}><PenLine size={17} />写速记</button>
       </div>
     </header>
+    <div className="capture-entry">
+      <a href={inboxUrl}>速记收件箱</a>
+      <span>先记一句原话，之后再整理。</span>
+      <button className="learn-link" onClick={() => setDialog('quick')}>详细录入</button>
+    </div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {!concepts.length ? <section className="panel learn-panel learn-welcome">
       <h2>从一个没想通的问题开始</h2>

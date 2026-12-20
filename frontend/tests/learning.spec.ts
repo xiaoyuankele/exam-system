@@ -139,6 +139,7 @@ test('速记可重试同一预览，模块与别名组合检索，日报和阶�
   await page.goto('/learning')
   await page.getByRole('button', { name: '写速记' }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: '详细录入' }).click()
   await dialog.getByLabel('模块', { exact: true }).fill('数量关系')
   await dialog.getByLabel('概念', { exact: true }).fill('比例')
   await dialog.getByLabel('待解疑问').fill('基数怎么找？')

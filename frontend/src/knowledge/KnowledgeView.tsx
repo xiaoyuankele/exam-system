@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ListFilter, Plus, X } from 'lucide-react'
 import { getLearning, type KnowledgeMap, type KnowledgeTopic } from '../api'
 import { RecordDialog } from '../learning/RecordDialog'
+import { useCapture } from '../capture/CaptureProvider'
 import { RecentCourse } from '../materials/Library'
 import { errorMessage } from '../useRead'
 import { Catalog, emptyFilters, filterTopics } from './Catalog'
@@ -55,6 +56,11 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
   const linked = conceptId && topics.find(t => t.concept_ids.includes(conceptId))
   const selected = linked || topics.find(t => topicKey(t) === key) || items[0]
   const identity = selected && topicKey(selected)
+  const openCapture = useCapture(() => selected ? {
+    context: { kind: 'knowledge', module: selected.module, concept: selected.topic,
+      concept_id: selected.concept_ids.length === 1 ? selected.concept_ids[0] : undefined },
+    day: today, label: selected.module + ' · ' + selected.topic,
+  } : undefined)
   const results = filterTopics(items, filters)
   const index = results.findIndex(t => t === selected)
   const next = results[index + 1]
@@ -151,6 +157,7 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
           <article className="panel km-sheet">
             <div className="km-row km-breadcrumbs">
               <span>{selected.module}　/　{selected.category}</span>
+              <button className="learn-link" data-capture onClick={() => openCapture()}>考点速记</button>
               <div className="km-arrows">
                 <button aria-label="上一考点" disabled={!previous} onClick={() => choose(previous)}><ChevronLeft size={16} /><span>上一个</span></button>
                 <button aria-label="下一考点" disabled={!next} onClick={() => choose(next)}><span>下一个</span><ChevronRight size={16} /></button>

@@ -13,6 +13,7 @@ import { OpenPractices } from '../OpenPractices'
 import { RecentCourse } from '../materials/Library'
 import { DueSummary } from '../knowledge/DueSummary'
 import { mapUrl } from '../knowledge/topics'
+import { useCapture, type CaptureSource } from '../capture/CaptureProvider'
 import { activityLabels, ActivitySelect } from '../TimeForms'
 import { shiftDay, duration } from '../studyTime'
 import { errorMessage, useRead } from '../useRead'
@@ -120,6 +121,10 @@ function activeStage(week: PlanWeek) {
   return week.stages.find(stage => !stage.archived && stage.start_day <= week.today && week.today <= stage.end_day)
 }
 
+function taskSource(item: PlanItem): CaptureSource {
+  return { context: { kind: 'plan', plan_item_id: item.id, title: item.title }, day: item.day, label: '计划 · ' + item.title }
+}
+
 export function Planner({ home = false }: { home?: boolean }) {
   const isDesktop = useSyncExternalStore(watchDesktop, () => desktop.matches)
   const wide = home && isDesktop
@@ -153,6 +158,11 @@ export function Planner({ home = false }: { home?: boolean }) {
   const selected = home && week && (!picked || weekOf(picked).start !== week.week_start)
     ? week.today : picked || week?.today || ''
   const changingWeek = Boolean(!home && week && weekOf(selected).start !== week.week_start)
+  const openCapture = useCapture(() => {
+    const current = week?.items.find(item => item.id === timer?.plan_item_id) ??
+      week?.items.find(item => item.day === selected && item.status === 'todo')
+    return !changingWeek && current ? taskSource(current) : undefined
+  })
   const [suggestionId, setSuggestionId] = useState(params.get('concept'))
   const suggestion = concepts.find(topic => topic.id === suggestionId)
   const edit = editor ?? (suggestion && week ? {
@@ -313,6 +323,8 @@ export function Planner({ home = false }: { home?: boolean }) {
         <div className="item-meta">
           <span className={'kind-' + item.activity}>{activityLabels[item.activity]}</span>
           <span><Clock3 size={13} />{item.minutes} 分钟</span>
+          <button className="task-capture" data-capture aria-label={'速记 ' + item.title}
+            onClick={() => openCapture(taskSource(item))}><NotebookPen size={14} />速记</button>
           {item.actual_seconds > 0 && <span>实记 {duration(item.actual_seconds)}</span>}
           {item.day !== selected && <span>{item.day}</span>}
           {item.day !== item.original_day && <a href={'/plan?day=' + item.original_day + (item.original_focus_id ? '#focus-' + item.original_focus_id : '')}>

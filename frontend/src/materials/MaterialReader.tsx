@@ -8,6 +8,7 @@ import {
   type MaterialBookmark, type MaterialDetail, type MaterialSegment,
 } from '../api'
 import { RecordDialog } from '../learning/RecordDialog'
+import { useCapture } from '../capture/CaptureProvider'
 import { conceptUrl, localDay } from '../learning/summary'
 import { errorMessage, useRead } from '../useRead'
 import { BookmarkDialog, Bookmarks } from './Bookmarks'
@@ -216,6 +217,15 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     return limitPosition(material, element.currentTime)
   }
 
+  const openCapture = useCapture(() => {
+    const position = capture()
+    return {
+      context: { kind: 'material', material_id: material.id, title: material.title, module: material.module, position },
+      label: material.title + ' · ' + locationText(material.kind, position),
+      detail: pending || busy ? undefined : point => setQuick(point ?? position),
+    }
+  })
+
   function addMark(mark: MaterialBookmark) {
     setDetail(previous => ({
       ...previous, bookmarks: [...previous.bookmarks.filter(item => item.id !== mark.id), mark].sort((a,b) => a.position - b.position),
@@ -311,7 +321,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
           <div className="reader-actions">
             <button disabled={busy} onClick={() => setBookmark({ id: crypto.randomUUID(), position: capture(), note: '', concept_id: null })}>
               <BookmarkPlus size={17} />记书签</button>
-            <button className="primary" disabled={busy || Boolean(pending)} onClick={() => setQuick(capture())}>
+            <button className="primary" data-capture disabled={busy || Boolean(pending)} onClick={() => openCapture()}>
               <FilePenLine size={16} />课段速记</button>
           </div>
         </footer>

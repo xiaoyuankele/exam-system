@@ -45,6 +45,12 @@ export type PlanFocus = Schemas['PlanFocus']
 export type PlanItem = Schemas['PlanItem']
 export type PlanItemInput = Schemas['PlanItemInput']
 export type LearningConcept = Schemas['LearningConcept']
+export type Capture = Schemas['Capture']
+export type CaptureInput = Schemas['CaptureInput']
+export type CaptureContext = Schemas['CaptureContext']
+export type CaptureAttachment = Schemas['CaptureAttachment']
+export type CaptureEntry = Schemas['CaptureEntry']
+export type CaptureResolveItem = Schemas['CaptureResolveItem']
 export type KnowledgeMap = Schemas['KnowledgeMap']
 export type KnowledgeTopic = Schemas['KnowledgeTopic']
 export type KnowledgeCheck = Schemas['KnowledgeCheck']
@@ -347,6 +353,39 @@ export function updateStudyTimer(command: TimerCommand): Promise<void> {
 
 export function getLearning(signal?: AbortSignal) {
   return request<Schemas['LearningCenter']>('/api/learning', { signal })
+}
+
+const captures = '/api/learning/captures'
+const capturePath = (id: string) => captures + '/' + encodeURIComponent(id)
+
+export function listCaptures(filters: { day?: string, q?: string, status?: Capture['status'] | '' }, signal: AbortSignal) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
+  return request<Schemas['CaptureList']>(captures + (params.size ? '?' + params : ''), { signal })
+}
+
+export function getCapture(id: string, signal?: AbortSignal) {
+  return request<Capture>(capturePath(id), { signal })
+}
+
+export function attachmentUrl(id: string) {
+  return capturePath(id) + '/attachment'
+}
+
+function writeCapture<T>(path: string, method: 'PUT' | 'POST', body: object) {
+  return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+}
+
+export function saveCapture(id: string, input: CaptureInput) {
+  return writeCapture<Capture>(capturePath(id), 'PUT', input)
+}
+
+export function analyzeCapture({ id, version }: Capture) {
+  return writeCapture<Capture>(capturePath(id) + '/analyze', 'POST', { version } satisfies Schemas['CaptureAnalyze'])
+}
+
+export function resolveCaptures(items: CaptureResolveItem[]) {
+  return writeCapture<Schemas['CaptureList']>(captures + '/resolve', 'POST', { items } satisfies Schemas['CaptureResolve'])
 }
 
 export function getKnowledge(signal?: AbortSignal) {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { WorkspaceSearch } from './WorkspaceSearch'
-import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, Map, NotebookPen, Presentation, Search } from 'lucide-react'
+import { CaptureProvider, QuickNoteButton } from './capture/CaptureProvider'
+import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, Map, Presentation, Search } from 'lucide-react'
 import './shell.css'
 
 const pages = {
@@ -64,7 +65,7 @@ export function Shell({ section, children }: { section: Section, children: React
     document.title = pages[section] + ' · 备考手记'
   }, [section])
   return (
-    <div className="study-shell">
+    <CaptureProvider><div className="study-shell">
       <a className="skip-link" href="#workspace">跳到正文</a>
       <header className="side-rail">
         <a href="/" className="wordmark">
@@ -92,16 +93,16 @@ export function Shell({ section, children }: { section: Section, children: React
             <a href="/materials" aria-current={active === 'materials' ? 'page' : undefined}><Presentation size={17} />课程与讲义</a>
             <a href="/time" aria-current={active === 'time' ? 'page' : undefined}><Clock3 size={17} />备考时间</a>
             <a href="/stats" aria-current={active === 'stats' ? 'page' : undefined}><ChartNoAxesCombined size={17} />学习统计</a>
-            <a href="/learning?quick=1"><NotebookPen size={17} />随手记</a>
+            <QuickNoteButton mobile />
           </div>
         </nav>
-        <a href="/learning?quick=1" className="sidebar-note"><NotebookPen size={17} aria-hidden />随手记</a>
+        <QuickNoteButton />
       </header>
       <main id="workspace" className="workspace">
         {['today', 'practice', 'mock', 'paper', 'submitted'].includes(section) && <div className="page-caption">{pages[section]}</div>}
         {children}
       </main>
       {search && <WorkspaceSearch close={close} />}
-    </div>
+    </div></CaptureProvider>
   )
 }

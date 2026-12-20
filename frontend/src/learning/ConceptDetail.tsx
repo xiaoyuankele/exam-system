@@ -7,6 +7,7 @@ import { shiftDay } from '../studyTime'
 import { EntryContent, LearningDialog } from './RecordDialog'
 import { actions, localDay, modeNames, practiceUrl, sourceText } from './summary'
 import { typeNames } from '../objective'
+import { originalUrl } from '../capture/SourceLink'
 import { locationText, materialUrl } from '../materials/format'
 
 function LinkDialog({ topic, onClose, onSaved }: {
@@ -143,6 +144,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
         {topic.records.map(record => <details key={JSON.stringify([record.day, record.source_id, record.id])} open={record.day === expandedDay}>
           <summary>{sourceText(record)}</summary>
           <EntryContent entry={record} />
+          {originalUrl(record.source_id) && <a href={originalUrl(record.source_id)!}>回看速记原话与出处</a>}
         </details>)}
       </section>
       <div className="learn-side">

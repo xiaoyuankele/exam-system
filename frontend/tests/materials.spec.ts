@@ -283,6 +283,7 @@ test('速记已入库但课段关联失败，校正字幕和刷新后仍可重�
   const quick = page.getByRole('button', { name: '课段速记' })
   await quick.click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: '详细录入' }).click()
   await dialog.getByLabel('概念', { exact: true }).fill('估算')
   await dialog.getByLabel('待解疑问').fill('能否用分数？')
   await dialog.getByLabel('本人复述').fill('我先约分')
