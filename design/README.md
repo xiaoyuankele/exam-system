@@ -6,7 +6,7 @@
 
 **首页正式布局**　[今日任务 · 桌面 C2](versions/today-c.md#前端视觉交接)（Q-37）已在本机实施并通过[落地复核](reviews/2026-12-19-today-c2.md)。本机打开 `.local-data/design/2026-12-19/today-c2/release/index.html` 回看选定稿与实现。
 
-**备考计划局部采纳**　[每周安排 · A 山形曲线](versions/plan-c.md#前端视觉交接)（Q-38）已交前端实施，待复核。B 稿保留供回看。本机对照页为 `.local-data/design/2026-12-19/plan-week/index.html`。保留[计时区反馈](versions/plan-c.md#首轮反馈)和同级 `plan-c/index.html` 的 C 原稿与正式版对照。
+**备考计划桌面周历**　[每周安排 · A 山形曲线](versions/plan-c.md#前端视觉交接)（Q-38）已在本机实施并通过[落地复核](reviews/2026-12-20-plan-week.md)。打开 `.local-data/design/2026-12-20/plan-week-review/index.html` 对比选定稿与实现。B 稿保留供回看。本机对照页为 `.local-data/design/2026-12-19/plan-week/index.html`。保留[计时区反馈](versions/plan-c.md#首轮反馈)和同级 `plan-c/index.html` 的 C 原稿与正式版对照。
 
 **首页设计历程**　本机打开 `.local-data/design/2026-12-19/today-c2/index.html` 对比 C 初稿与 C2 的整页、山水过渡和下方三栏。原 `today-c/index.html` 保留正式版与 C 初稿的对照。
 
