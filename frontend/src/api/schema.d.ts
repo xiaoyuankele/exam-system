@@ -979,6 +979,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/learning/outlines/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["previewOutline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/outlines/previews/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit */
+        post: operations["commitOutline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/outlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listOutlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/outlines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["getOutlineDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/outlines/{id}/nodes/{node_id}/concept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link */
+        put: operations["linkOutlineConcept"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Network */
+        get: operations["getLearningNetwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/network/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Link */
+        post: operations["addNetworkLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/network/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Link */
+        delete: operations["deleteNetworkLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recommendations */
+        get: operations["getLearningStrategy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/today": {
         parameters: {
             query?: never;
@@ -1796,6 +1949,12 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** Concept Id */
+            concept_id?: string | null;
+            /** Action */
+            action?: ("clarify" | "link" | "practice" | "continue" | "verify" | "retest" | "done") | null;
+            /** Minutes */
+            minutes?: number | null;
         };
         /** KnowledgeScheduleResult */
         KnowledgeScheduleResult: {
@@ -2015,6 +2174,15 @@ export interface components {
         LearningLinks: {
             /** Question Ids */
             question_ids: string[];
+        };
+        /** LearningNetwork */
+        LearningNetwork: {
+            /** Nodes */
+            nodes: components["schemas"]["NetworkNode"][];
+            /** Edges */
+            edges: components["schemas"]["NetworkEdge"][];
+            /** Sources */
+            sources: components["schemas"]["NetworkSource"][];
         };
         /** LearningPractice */
         LearningPractice: {
@@ -2264,6 +2432,57 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** NetworkEdge */
+        NetworkEdge: {
+            /** Id */
+            id: string;
+            /** From Id */
+            from_id: string;
+            /** To Id */
+            to_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "manual" | "outline" | "evidence";
+            /** Reason */
+            reason: string;
+        };
+        /** NetworkLinkInput */
+        NetworkLinkInput: {
+            /** From Id */
+            from_id: string;
+            /** To Id */
+            to_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /** NetworkNode */
+        NetworkNode: {
+            /** Id */
+            id: string;
+            /** Module */
+            module: string;
+            /** Concept */
+            concept: string;
+        };
+        /** NetworkSource */
+        NetworkSource: {
+            /** Concept Id */
+            concept_id: string;
+            /** Document Id */
+            document_id: string;
+            /** Node Id */
+            node_id: string;
+            /** Version */
+            version: number;
+            /** Title */
+            title: string;
+            /** Path */
+            path: string;
+            /** Archived */
+            archived: boolean;
+        };
         /** OpenTask */
         OpenTask: {
             /** Id */
@@ -2305,6 +2524,56 @@ export interface components {
             /** Groups */
             groups: components["schemas"]["OutlineGroup"][];
         };
+        /** OutlineChange */
+        OutlineChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "modified" | "moved" | "deleted" | "unchanged";
+            /** Node Id */
+            node_id: string;
+            /** Title */
+            title: string;
+            /** Path */
+            path: string;
+            /** Note */
+            note: string;
+            /** Position */
+            position: number;
+            /** Old Title */
+            old_title?: string | null;
+            /** Old Path */
+            old_path?: string | null;
+            /** Old Note */
+            old_note?: string | null;
+            /** Old Position */
+            old_position?: number | null;
+        };
+        /** OutlineDetail */
+        OutlineDetail: {
+            document: components["schemas"]["OutlineDoc"];
+            /** Versions */
+            versions: number[];
+            /** Nodes */
+            nodes: components["schemas"]["OutlineNode"][];
+        };
+        /** OutlineDoc */
+        OutlineDoc: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Node Count */
+            node_count: number;
+        };
         /** OutlineGroup */
         OutlineGroup: {
             /** Module */
@@ -2313,6 +2582,68 @@ export interface components {
             category: string;
             /** Topics */
             topics: string[];
+        };
+        /** OutlineLinkInput */
+        OutlineLinkInput: {
+            /** Version */
+            version: number;
+            /**
+             * Expected Concept Id
+             * @description 编辑时的关联，未关联传 null。省略兼容旧调用。
+             */
+            expected_concept_id?: string | null;
+            /** Concept Id */
+            concept_id?: string | null;
+            /** Module */
+            module?: string | null;
+            /** Concept */
+            concept?: string | null;
+        };
+        /** OutlineList */
+        OutlineList: {
+            /** Items */
+            items: components["schemas"]["OutlineDoc"][];
+        };
+        /** OutlineNode */
+        OutlineNode: {
+            /** Id */
+            id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+            /** Path */
+            path: string;
+            /** Depth */
+            depth: number;
+            /** Position */
+            position: number;
+            /** Concept Id */
+            concept_id: string | null;
+        };
+        /** OutlinePreview */
+        OutlinePreview: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "choose" | "update" | "duplicate" | "historical";
+            /** Document Id */
+            document_id: string | null;
+            /** Base Version */
+            base_version: number;
+            /** Candidates */
+            candidates: components["schemas"]["OutlineDoc"][];
+            /** Changes */
+            changes: components["schemas"]["OutlineChange"][];
+            /** Issues */
+            issues: string[];
         };
         /** PageRegions */
         PageRegions: {
@@ -2956,6 +3287,30 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** StrategyItem */
+        StrategyItem: {
+            /** Concept Id */
+            concept_id: string | null;
+            /** Module */
+            module: string;
+            /** Concept */
+            concept: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "clarify" | "link" | "practice" | "continue" | "verify" | "retest" | "done";
+            /** Reason */
+            reason: string;
+            /** Minutes */
+            minutes: number;
+            /** Correct */
+            correct: number;
+            /** Total */
+            total: number;
+            /** Plan Item Id */
+            plan_item_id: string | null;
+        };
         /** StudyEntry */
         StudyEntry: {
             /**
@@ -2999,6 +3354,20 @@ export interface components {
             seconds: number;
             /** Plan Item Id */
             plan_item_id?: string | null;
+        };
+        /** StudyStrategy */
+        StudyStrategy: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Budget */
+            budget: number;
+            /** Used */
+            used: number;
+            /** Items */
+            items: components["schemas"]["StrategyItem"][];
         };
         /** StudyTime */
         StudyTime: {
@@ -6070,6 +6439,537 @@ export interface operations {
                 };
             };
             /** @description 输入、来源或媒体无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewOutline: {
+        parameters: {
+            query: {
+                /** @description 幕布导出的 FreeMind（.mm）、OPML 或 Markdown 文件名 */
+                filename: string;
+                document_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlinePreview"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    commitOutline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineDoc"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listOutlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineList"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getOutlineDocument: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineDetail"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    linkOutlineConcept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutlineLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineNode"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getLearningNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningNetwork"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    addNetworkLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkEdge"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNetworkLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getLearningStrategy: {
+        parameters: {
+            query?: {
+                minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyStrategy"];
+                };
+            };
+            /** @description 找不到对应记录 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或文档归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件过大或大纲过深 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入或大纲格式无效 */
             422: {
                 headers: {
                     [name: string]: unknown;

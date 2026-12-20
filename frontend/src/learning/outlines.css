@@ -1,0 +1,35 @@
+.outline-intro { font-size:14px; color:var(--muted); margin:0 0 24px; }
+.learning .import-picker.primary { cursor:pointer; position:relative; max-width:100%; }
+.learning .import-picker.primary:focus-within { outline:2px solid var(--seal); outline-offset:3px; }
+.outline-library a { display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; padding:19px 4px; border-bottom:1px solid var(--line); text-decoration:none; }
+.outline-library strong { color:var(--ink); font:650 21px/1.5 var(--serif); flex:1 1 40%; }
+.outline-library a:hover strong { text-decoration:underline; }
+.outline-library span { font-size:14px; }
+.outline-import .outline-warning { color:var(--rust); }
+.outline-commit { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:16px 0; padding:14px; color:var(--accent); background:var(--wash); font-size:14px; }
+.outline-diff .learn-actions { gap:8px; margin:18px 0; }
+.outline-diff button.secondary { padding:6px 12px; font-size:14px; min-height:38px; }
+.outline-diff button[aria-pressed=true] { color:var(--paper); background:var(--charcoal); }
+.outline-diff article { display:grid; grid-template-columns:52px repeat(2,minmax(0,1fr)); gap:12px; padding:16px 0; border-top:1px solid var(--line); }
+.outline-diff article > span { color:var(--accent); font-weight:600; font-size:14px; }
+.outline-diff article > div:only-of-type { grid-column:2/-1; }
+.outline-diff strong { display:block; margin-top:6px; }
+.outline-diff p, .outline-tree p { white-space:pre-wrap; }
+.outline-diff .change-deleted > span { color:var(--rust); }
+.outline-tree { list-style:none; padding:0; margin:10px 0 20px; }
+.outline-tree li { display:grid; grid-template-columns:34px minmax(0,1fr) auto; gap:0 6px; align-items:start; border-top:1px solid var(--line); padding-block:12px; }
+.outline-tree li[aria-current] { background:var(--wash); box-shadow:inset 3px 0 var(--seal); }
+.outline-tree strong { display:block; font:650 18px/1.55 var(--serif); padding:4px 0; }
+.outline-tree p { margin-top:2px; }
+.outline-tree small { margin-top:5px; }
+.outline-tree .learn-actions { font-size:14px; gap:4px 14px; }
+.outline-toggle, .outline-leaf { display:grid; place-items:center; width:34px; height:36px; border:none; color:var(--accent); background:none; font-size:24px; }
+.outline-toggle:hover { background:var(--wash); }
+@media(max-width:680px) {
+  .outline-tree .learn-actions { grid-column:2/-1; }
+  .outline-tree .learn-link { min-height:39px; }
+  .outline-tree li { grid-template-columns:30px minmax(0,1fr); }
+  .outline-diff article { grid-template-columns:1fr; }
+  .outline-diff article > div:only-of-type { grid-column:auto; }
+  .outline-library strong { flex-basis:75%; }
+}

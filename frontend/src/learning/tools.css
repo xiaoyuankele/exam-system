@@ -1,0 +1,38 @@
+.study-tools { display:flex; align-items:center; flex-wrap:wrap; gap:4px 25px; margin-bottom:22px; border-block:1px solid var(--line); }
+.study-tools a { display:inline-flex; align-items:center; gap:7px; padding:10px 0; font-size:15px; text-decoration:none; }
+.study-tools a:hover { text-decoration:underline; }
+.study-tools a[aria-current] { color:var(--seal); font-weight:600; box-shadow:inset 0 -2px currentColor; }
+.study-tools a[href="/learning"] { margin-right:auto; }
+.study-tools + .chapter-heading { margin-block:24px; }
+.study-controls { display:flex; gap:12px 20px; flex-wrap:wrap; align-items:end; padding:14px 0 18px; }
+.study-controls label { display:grid; gap:6px; font-size:14px; color:var(--muted); min-width:0; max-width:100%; }
+.study-controls .grow { flex:1 1 200px; }
+.study-controls input, .study-controls select { width:100%; }
+.study-controls .secondary { min-height:41px; }
+.strategy-budget { padding-top:0; }
+.strategy-budget label { flex:0 1 auto; }
+.strategy-budget input { max-width:100%; }
+.strategy-summary { background:var(--wash); padding:20px 24px; border-radius:8px; margin-bottom:8px; }
+.strategy-summary strong { color:var(--ink); font:650 23px var(--figures); }
+.strategy-items { list-style:none; padding:0; counter-reset:suggestion; margin:0 0 20px; }
+.strategy-items li { display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; padding:24px 8px; border-bottom:1px solid var(--line); counter-increment:suggestion; }
+.strategy-items li::before { content:counter(suggestion,decimal-leading-zero); font:400 28px var(--serif); color:var(--seal); align-self:start; }
+.strategy-items h3 { margin:4px 0; font:650 23px/1.5 var(--serif); }
+.strategy-items h3 a { color:var(--ink); }
+.strategy-items .learn-actions { margin-top:12px; font-size:14px; }
+@media(max-width:640px) {
+  .strategy-summary { padding:16px; }
+  .learning .strategy-summary h2 { font-size:clamp(18px,6vw,22px); }
+  .strategy-items li { grid-template-columns:auto minmax(0,1fr); }
+  .strategy-items li > :last-child { grid-column:2; justify-self:start; }
+}
+@media(max-width:620px) {
+  .study-tools { gap:0 9px; justify-content:space-between; }
+  .study-tools a { font-size:14px; gap:4px; }
+  .study-tools a[href="/learning"] { flex-basis:100%; padding-bottom:5px; }
+  .study-controls { gap:10px; }
+  .study-controls label { flex:1 1 125px; }
+}
+@media(max-width:365px) {
+  .study-tools a svg { display:none; }
+}

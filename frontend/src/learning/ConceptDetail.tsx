@@ -8,6 +8,7 @@ import { EntryContent, LearningDialog } from './RecordDialog'
 import { actions, localDay, modeNames, practiceUrl, sourceText } from './summary'
 import { typeNames } from '../objective'
 import { originalUrl } from '../capture/SourceLink'
+import { networkUrl } from './tools'
 import { locationText, materialUrl } from '../materials/format'
 
 function LinkDialog({ topic, onClose, onSaved }: {
@@ -114,6 +115,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
     <a className="learn-back" href={selectedDay ? '/learning?day=' + selectedDay : '/learning'}>返回学习中心</a>
     <header className="learn-title">
       <div><h1>{topic.concept}</h1><p>{[topic.module, ...topic.aliases].join(' · ')}</p></div>
+      {!edit && <a href={networkUrl(topic.id)}>知识网络与大纲出处</a>}
     </header>
     <section className="learn-next panel" aria-label="下一步建议">
       <div>
@@ -166,7 +168,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
             </div>
           </form>
         </section>
-        <section className="panel learn-panel">
+        <section className="panel learn-panel" id="linked-questions" tabIndex={-1}>
           <h2 className="chapter-title">关联题目</h2>
           {!topic.links.length && <p>待补题。可以从题库选择一道还没做过的题。</p>}
           {topic.links.map(link => <div className="learn-reference" key={JSON.stringify([link.paper, link.qid])}>
@@ -177,7 +179,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
           </div>)}
         </section>
       </div>
-      {topic.practices.length > 0 && <section id="practices" className="panel learn-panel learn-practices">
+      {topic.practices.length > 0 && <section id="practices" tabIndex={-1} className="panel learn-panel learn-practices">
         <h2 className="chapter-title">练习与回看</h2>
         {topic.practices.map(practice => {
           const link = topic.links.find(item => item.question_id === practice.question_id)

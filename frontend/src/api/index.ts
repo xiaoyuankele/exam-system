@@ -51,6 +51,13 @@ export type CaptureContext = Schemas['CaptureContext']
 export type CaptureAttachment = Schemas['CaptureAttachment']
 export type CaptureEntry = Schemas['CaptureEntry']
 export type CaptureResolveItem = Schemas['CaptureResolveItem']
+export type OutlineDoc = Schemas['OutlineDoc']
+export type OutlineNode = Schemas['OutlineNode']
+export type OutlinePreview = Schemas['OutlinePreview']
+export type LearningNetwork = Schemas['LearningNetwork']
+export type NetworkNode = Schemas['NetworkNode']
+export type NetworkEdge = Schemas['NetworkEdge']
+export type StrategyItem = Schemas['StrategyItem']
 export type KnowledgeMap = Schemas['KnowledgeMap']
 export type KnowledgeTopic = Schemas['KnowledgeTopic']
 export type KnowledgeCheck = Schemas['KnowledgeCheck']
@@ -72,7 +79,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requestResponse(url: string, init: RequestInit): Promise<Response> {
+export async function requestResponse(url: string, init: RequestInit): Promise<Response> {
   let response: Response
   try {
     response = await fetch(url, { cache: 'no-store', ...init })
@@ -92,7 +99,7 @@ async function requestResponse(url: string, init: RequestInit): Promise<Response
   return response
 }
 
-async function request<T>(url: string, init: RequestInit): Promise<T> {
+export async function request<T>(url: string, init: RequestInit): Promise<T> {
   const response = await requestResponse(url, init)
   try {
     return await response.json()
@@ -372,20 +379,20 @@ export function attachmentUrl(id: string) {
   return capturePath(id) + '/attachment'
 }
 
-function writeCapture<T>(path: string, method: 'PUT' | 'POST', body: object) {
+export function writeJson<T>(path: string, method: 'PUT' | 'POST', body: object) {
   return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 }
 
 export function saveCapture(id: string, input: CaptureInput) {
-  return writeCapture<Capture>(capturePath(id), 'PUT', input)
+  return writeJson<Capture>(capturePath(id), 'PUT', input)
 }
 
 export function analyzeCapture({ id, version }: Capture) {
-  return writeCapture<Capture>(capturePath(id) + '/analyze', 'POST', { version } satisfies Schemas['CaptureAnalyze'])
+  return writeJson<Capture>(capturePath(id) + '/analyze', 'POST', { version } satisfies Schemas['CaptureAnalyze'])
 }
 
 export function resolveCaptures(items: CaptureResolveItem[]) {
-  return writeCapture<Schemas['CaptureList']>(captures + '/resolve', 'POST', { items } satisfies Schemas['CaptureResolve'])
+  return writeJson<Schemas['CaptureList']>(captures + '/resolve', 'POST', { items } satisfies Schemas['CaptureResolve'])
 }
 
 export function getKnowledge(signal?: AbortSignal) {

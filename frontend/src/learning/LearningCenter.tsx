@@ -11,8 +11,12 @@ import { ReportDialog } from './ReportDialog'
 import { actions, conceptUrl, localDay, logSummary, modeNames, practiceUrl, searchable, statistics, tomorrowPlan } from './summary'
 import './chapter.css'
 import './learning.css'
+import { LearningTools } from './tools'
 
 const CaptureInbox = lazy(() => import('../capture/CaptureInbox'))
+const Outlines = lazy(() => import('./Outlines'))
+const Network = lazy(() => import('./Network'))
+const Strategy = lazy(() => import('./Strategy'))
 
 function ConceptIndex({ topics, today }: { topics: LearningConcept[], today: string }) {
   const [module, setModule] = useState('')
@@ -68,6 +72,13 @@ function Tomorrow({ topics, today }: { topics: LearningConcept[], today: string 
 
 export function LearningCenter() {
   const params = new URLSearchParams(location.search)
+  const view = params.get('view')
+  if (view === 'outlines' || view === 'network' || view === 'strategy') return <div className="learning">
+    <LearningTools view={view} />
+    <Suspense fallback={<p role="status">正在读取学习工具…</p>}>
+      {view === 'outlines' ? <Outlines /> : view === 'network' ? <Network /> : <Strategy />}
+    </Suspense>
+  </div>
   if (params.get('view') === 'captures' || params.get('capture')) {
     return <Suspense fallback={<p role="status">正在打开速记收件箱…</p>}><CaptureInbox /></Suspense>
   }
@@ -103,7 +114,9 @@ function LearningLog() {
   }
   useEffect(() => {
     if (state.status === 'ready' && window.location.hash === '#practices') {
-      document.getElementById('practices')?.scrollIntoView()
+      const target = document.getElementById('practices') ?? document.getElementById('linked-questions')
+      target?.focus({preventScroll:true})
+      target?.scrollIntoView()
     }
   }, [state])
   useEffect(() => {
@@ -165,6 +178,7 @@ function LearningLog() {
       <span>先记一句原话，之后再整理。</span>
       <button className="learn-link" onClick={() => setDialog('quick')}>详细录入</button>
     </div>
+    <LearningTools />
     {notice && <p className="notice" role="status">{notice}</p>}
     {!concepts.length ? <section className="panel learn-panel learn-welcome">
       <h2>从一个没想通的问题开始</h2>
