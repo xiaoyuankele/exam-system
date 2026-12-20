@@ -1,5 +1,6 @@
-"""Run the production build and a browser against a disposable study database."""
+"""Run a built workspace and a browser against a disposable study database."""
 
+import argparse
 import os
 import secrets
 import socket
@@ -19,13 +20,13 @@ sys.path.insert(0, str(ROOT))
 from backend.study import create_study_app
 
 
-def exercise(folder: Path):
+def exercise(folder: Path, dist: Path):
     # Neither inherited settings nor a running developer server may select the user's database.
     settings = {
         "EXAM_DB_PATH": str(folder / "check.sqlite3"),
         "EXAM_LEARNING_INBOX": str(folder / "inbox"),
         "EXAM_SEED_DEMO": "0",
-        "EXAM_WEB_DIST": str(ROOT / "frontend/dist"),
+        "EXAM_WEB_DIST": str(dist.resolve()),
         "EXAM_AI_PYTHON": str(folder / "no-model"),
         "EXAM_TRANSFER_HOST": "127.0.0.1",
         "STUDY_CHECK_ID": secrets.token_hex(),
@@ -60,5 +61,9 @@ def exercise(folder: Path):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="用临时学习库联调构建后的工作台")
+    parser.add_argument("--dist", type=Path, default=ROOT / "frontend/dist",
+                        help="待验收的前端构建目录，默认使用 frontend/dist")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="study-check-") as tmp:
-        exercise(Path(tmp))
+        exercise(Path(tmp), args.dist)
