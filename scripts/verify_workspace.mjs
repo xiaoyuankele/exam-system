@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import { verifyOutlines } from './verify_outlines.mjs'
 
 const require = createRequire(resolve('frontend/package.json'))
 const { chromium, expect } = require('@playwright/test')
@@ -250,9 +251,14 @@ try {
   assert.equal(new URL(page.url()).searchParams.get('day'), planDay(8))
   await expect(page.locator('#item-' + itemId)).toBeVisible()
 
+  // Reuse the existing study evidence; imports must never create extra study activity.
+  await verifyOutlines({ page, visit, role, button, link, api, expect, conceptId: related[0].id })
+
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })
-    for (const url of ['/', '/materials', '/learning', '/learning?view=captures', '/knowledge', '/bank', '/review', '/stats', '/time', '/plan']) {
+    for (const url of ['/', '/materials', '/learning', '/learning?view=captures',
+      '/learning?view=outlines', '/learning?view=network', '/learning?view=strategy',
+      '/knowledge', '/bank', '/review', '/stats', '/time', '/plan']) {
       await visit(url)
       await expect(page.getByRole('alert')).toHaveCount(0)
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url + ' @ ' + width)
