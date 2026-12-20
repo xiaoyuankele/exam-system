@@ -79,14 +79,15 @@ export function PracticeLink({ item }: { item: KnowledgeTopic }) {
   return <section className="km-practice" aria-label="新题验证">
     <div className="km-row">
       <div><h3 className="chapter-title">新题验证</h3>
-        <p>独立新题答对 {item.correct} / {item.attempted} 道</p></div>
+        <p>独立新题答对 {item.correct} / {item.attempted} 道
+          {!missing && item.available > 0 ? <small>可用新题 {item.available} 道</small>
+            : !open && !error && <small>暂无新题</small>}
+        </p></div>
       {!missing && (open || item.available > 0)
         ? <button className="secondary" disabled={busy} onClick={start}>
             <CirclePlay size={17} />{open ? '继续练习' : '开始新题练习'}</button>
         : <a href={'/bank?' + bank}>去题库补充新题 <ArrowUpRight size={16} /></a>}
     </div>
-    {!missing && item.available > 0 ? <small>可用新题 {item.available} 道</small>
-      : !open && !error && <small>暂时没有未见过的题。导入题目后，可在题库中设置考点。</small>}
     {error && <p role="alert">{error}</p>}
     {(item.wrong + item.unanswered + item.guess + item.assisted > 0) && <p className="km-past">
       历史累计　答错 {item.wrong} 次 · 未答 {item.unanswered} 次 · 猜答 {item.guess} 次 · 借助提示 {item.assisted} 次</p>}
@@ -128,10 +129,10 @@ export function Tomorrow({ item, today }: { item: KnowledgeTopic, today: string 
       setBusy(false)
     }
   }
-  return <section className="km-tomorrow">
+  return <section className="km-tomorrow" aria-label="明日安排">
     <div className="km-row">
-      <div><h3 className="chapter-title">明日安排 · {day.slice(5).replace('-', ' 月 ')} 日</h3>
-        <small>{added ? '已安排这项复习' : '复习这个考点，预计 10 分钟'}</small></div>
+      <div><h3 className="chapter-title">明日安排</h3>
+        <small>{day.slice(5).replace('-', ' 月 ')} 日 · {added ? '已安排这项复习' : '复习此考点，预计 10 分钟'}</small></div>
       {added ? <a href={'/plan?day=' + day}>查看明日计划 <ArrowUpRight size={16} /></a>
         : <button className="secondary" disabled={busy} onClick={adopt}><CalendarPlus size={16} />加入明日计划</button>}
     </div>

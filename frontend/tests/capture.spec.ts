@@ -159,6 +159,8 @@ test('今日任务、知识考点与手机全局入口保存对应来源',async(
     reasons:[],material_bookmarks:[],wrong:0,assisted:0,guess:0,unanswered:0,available:0,correct:0,attempted:0 }
   await page.route('**/api/knowledge',route=>route.fulfill({json:{today:day,topics:[topic]}}))
   await page.goto('/knowledge')
+  await page.getByLabel('搜索考点').fill('增长量')
+  await button(page,'增长量').click()
   await page.getByRole('heading',{name:'增长量'}).waitFor()
   await button(page,'更多').click()
   await button(page,'随手记').click()

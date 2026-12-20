@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ApiError, getAttempt, getDecisions, getTask, getToday, submitTask } from './api'
 import type { Answers, Decision, Task } from './api'
 import { createDecisions, decisionDraftKey } from './decisions'
@@ -11,7 +11,6 @@ import { ReviewHistory } from './ReviewHistory'
 import { StatsView } from './StatsView'
 import { StudyTimeView } from './StudyTimeView'
 import { LearningCenter } from './learning/LearningCenter'
-import { KnowledgeView } from './knowledge/KnowledgeView'
 import { mapUrl } from './knowledge/topics'
 import { Library } from './materials/Library'
 import { MaterialReader } from './materials/MaterialReader'
@@ -19,6 +18,7 @@ import { conceptUrl } from './learning/summary'
 import { errorMessage, useRead } from './useRead'
 import { readUnsubmittedAnnotation, useAnnotations } from './useAnnotations'
 
+const KnowledgeView = lazy(() => import('./knowledge/KnowledgeView'))
 const answerDraftKey = (taskId: string) => 'exam.practice.v1:' + taskId
 
 function SavedAttempt({ task, id, notice }: { task: Task, id: string, notice?: string }) {
@@ -228,7 +228,9 @@ export function App() {
   if (path === '/stats') return <Shell section="stats"><StatsView /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>
   if (path === '/learning') return <Shell section="learning"><LearningCenter /></Shell>
-  if (path === '/knowledge') return <Shell section="knowledge"><KnowledgeView /></Shell>
+  if (path === '/knowledge') return <Shell section="knowledge">
+    <Suspense fallback={<p role="status">正在打开知识地图…</p>}><KnowledgeView /></Suspense>
+  </Shell>
   if (path === '/materials') return <Shell section="materials"><Library /></Shell>
   const course = path.match(/^\/materials\/([^/]+)$/)
   if (course) {
