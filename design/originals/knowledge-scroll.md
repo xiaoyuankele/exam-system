@@ -7,3 +7,5 @@
 内置 Image Gen 仅按文字生成，未输入参考图。原件和完整提示词在本机 `.local-data/design/2026-12-20/knowledge-c/`，分别为 `knowledge-scroll.png`（2172 × 724）和 `prompt.md`。PNG 的 SHA-256 为 `d81cf021689003de33eb2a5fe3b4b8d1e450a3c8ca88c832895fbdb3a5b1b584`。
 
 现有山水图右侧山体集中，适合首页标题。新稿需要七个分散的落点，故单独绘制并保留首页原画。项目图录中的外部素材没有合入此图。
+
+[正式横卷](../../frontend/public/art/knowledge-scroll.jpg)在前端 `3cb8c14` 随页面交付。由原图通过系统图像工具转为 2172 × 724 的 JPEG，约 693 KiB。全景页按画幅比例呈现，边缘渐隐。宽屏以独立按钮叠加模块入口，780 像素及以下由下方模块列表承接。原图、提示词及网页图分别保留。

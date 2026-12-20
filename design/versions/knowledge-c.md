@@ -21,3 +21,7 @@
 | 全景 | overview.png、overview-small.png | 7 个入口，40 / 120 已学，分模块列出分类、覆盖和复习量。 |
 | 专注学习 | focus-sketch/focus-1440.png、focus-sketch/focus-1280.png | 政治理论 → 时事政治 → 重要会议。筛选减少占高，分类与考点分层，自检下方两个入口并列。 |
 | 展开参考 | focus-sketch/reference-1440.png、focus-sketch/reference-1280.png | 长文与自评自然顺延，不遮挡验证和明日安排。 |
+
+## 本机交付
+
+2026-12-20 · 前端 `3cb8c14` 已实施并通过[还原复核与联调](../reviews/2026-12-20-knowledge.md#c-方案落地复核)。原画转为单独的 JPEG，正式全景数字从学习数据取得。780 像素及以下，长卷作为全景引导，点击下方模块行进入。原深链接保留，失效目标可手动重新选择。本人日常使用感受待跟进。
