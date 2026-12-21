@@ -4,6 +4,8 @@ type Schemas = components['schemas']
 export type Question = Schemas['Question']
 export type Task = Schemas['Task']
 export type MaterialInfo = Schemas['MaterialInfo']
+export type MaterialPatch = Schemas['MaterialPatch']
+export type MaterialImportResult = Schemas['MaterialImportResult']
 export type MaterialDetail = Schemas['MaterialDetail']
 export type MaterialBookmark = Schemas['MaterialBookmark']
 export type MaterialSegment = Schemas['MaterialSegment']
@@ -379,7 +381,7 @@ export function attachmentUrl(id: string) {
   return capturePath(id) + '/attachment'
 }
 
-export function writeJson<T>(path: string, method: 'PUT' | 'POST', body: object) {
+export function writeJson<T>(path: string, method: 'PUT' | 'POST' | 'PATCH', body: object) {
   return request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 }
 
@@ -431,9 +433,17 @@ export function uploadMaterial(file: File, title: string, module: string) {
   const params = new URLSearchParams({ filename: file.name })
   if (title.trim()) params.set('title', title.trim())
   if (module.trim()) params.set('module', module.trim())
-  return request<MaterialInfo>('/api/materials?' + params, {
+  return request<MaterialImportResult>('/api/materials?' + params, {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
   })
+}
+
+export function patchMaterial(id: string, changes: MaterialPatch) {
+  return writeJson<MaterialInfo>(materialPath(id), 'PATCH', changes)
+}
+
+export function patchModules(input: Schemas['MaterialBatchPatch']) {
+  return writeJson<Schemas['MaterialList']>('/api/materials', 'PATCH', input)
 }
 
 export async function savePosition(id: string, position: number) {

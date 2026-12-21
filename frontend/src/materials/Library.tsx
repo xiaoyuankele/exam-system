@@ -1,50 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowRight, BookOpen, FileText, Headphones, MonitorPlay, Search, Upload } from 'lucide-react'
-import { getMaterials, uploadMaterial, type MaterialInfo } from '../api'
-import { LearningDialog } from '../learning/RecordDialog'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ArrowRight, BookOpen, FileText, Headphones, MonitorPlay, PencilLine, Search, Upload } from 'lucide-react'
+import { getMaterials, type MaterialInfo } from '../api'
 import { errorMessage, useRead } from '../useRead'
-import { clock, formats, isMedia, locationText, materialUrl } from './format'
+import { clock, fileSize, formats, isMedia, locationText, materialUrl } from './format'
 import { resumePosition } from './useReaderState'
+import { extraInfo, useMaterialChanges } from './metadata'
 import '../learning/chapter.css'
 import './materials.css'
 
+const ImportDialog = lazy(() => import('./ImportDialog'))
+const MetadataDialog = lazy(() => import('./MetadataDialog'))
 const icons = { pdf: BookOpen, text: FileText, video: MonitorPlay, audio: Headphones }
-
-function ImportDialog({ onClose, onImported }: { onClose: () => void, onImported: (info: MaterialInfo) => void }) {
-  const [file, setFile] = useState<File>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!file || busy) return
-    const data = new FormData(event.currentTarget)
-    setBusy(true)
-    setError('')
-    try {
-      const info = await uploadMaterial(file, String(data.get('title')), String(data.get('module')))
-      onImported(info)
-    } catch (cause) {
-      setError(errorMessage(cause))
-      setBusy(false)
-    }
-  }
-  return <LearningDialog title="导入资料" busy={busy} onClose={onClose}>
-    <form onSubmit={upload}>
-      <fieldset className="learn-form" disabled={busy}>
-        <label>选择本地资料
-          <input type="file" required accept=".pdf,.txt,.md,.mp4,.webm,.m4a,.mp3,.wav"
-            onChange={e => { setFile(e.target.files?.[0]); setError('') }} />
-        </label>
-        <p>支持 PDF、TXT、Markdown、MP4、WebM、M4A、MP3 和 WAV。相同文件会沿用原有进度与书签。</p>
-        <label>资料标题<input name="title" placeholder={file?.name || '留空使用文件名'} /></label>
-        <label>科目<input name="module" placeholder="例如资料分析" /></label>
-        {error && <p className="learn-error" role="alert">{error}</p>}
-        {busy && <p role="status">正在上传和解析，请保持窗口打开…</p>}
-        <button className="primary" disabled={!file}>{busy ? '导入中…' : '确认导入'}</button>
-      </fieldset>
-    </form>
-  </LearningDialog>
-}
 
 function progress(info: MaterialInfo) {
   const position = resumePosition(info)
@@ -53,7 +19,8 @@ function progress(info: MaterialInfo) {
 }
 
 export function RecentCourse({ concise = false }: { concise?: boolean }) {
-  const { state } = useRead(getMaterials)
+  const { state,refresh } = useRead(getMaterials)
+  useMaterialChanges(refresh)
   const material = state.status === 'ready' && state.data.materials[0]
   if (!material) return null
   const Icon = icons[material.kind]
@@ -68,25 +35,73 @@ export function RecentCourse({ concise = false }: { concise?: boolean }) {
 
 export function Library() {
   const { state, retry, refresh } = useRead(getMaterials)
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState<File[]>()
+  const [dragging,setDragging] = useState(false)
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [module, setModule] = useState('')
   const [kind, setKind] = useState('')
+  const [selecting,setSelecting] = useState(false)
+  const [selected,setSelected] = useState<MaterialInfo[]>([])
+  const [editing,setEditing] = useState<MaterialInfo[]>()
   const materials = state.status === 'ready' ? state.data.materials : []
-  const matches = materials.filter(item => (!module || module === item.module) && (!kind || kind === item.kind)
-    && [item.title, item.filename, item.module].some(value => value.toLowerCase().includes(query.trim().toLowerCase())))
+  const modules = Array.from(new Set(materials.map(item => item.module)))
+  const words = query.trim().toLowerCase().split(/\s+/)
+  const matches = materials.filter(item => {
+    if ((module && module !== item.module) || (kind && kind !== item.kind)) return false
+    const fields = [item.title,item.filename,item.module,extraInfo(item)].join(' ').toLowerCase()
+    return words.every(word => fields.includes(word))
+  })
+  const visible = new Set(matches.map(m=>m.id))
+  const chosen = selected.filter(m=>visible.has(m.id))
+  const ids = new Set(chosen.map(m=>m.id))
+  useMaterialChanges(refresh)
 
-  useEffect(() => {
-    function restore(event: PageTransitionEvent) { if (event.persisted) refresh() }
-    window.addEventListener('pageshow', restore)
-    return () => window.removeEventListener('pageshow', restore)
-  }, [refresh])
+  function toggleBatch(active: boolean) {
+    setSelected([])
+    setSelecting(active)
+  }
+
+  useEffect(()=>{
+    function drag(e: DragEvent) {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      if (!importing && !editing && !document.querySelector('dialog[open]')) setDragging(true)
+    }
+    function leave(e: DragEvent) {
+      if (!e.relatedTarget) setDragging(false)
+    }
+    function drop(e: DragEvent) {
+      setDragging(false)
+      const files=Array.from(e.dataTransfer?.files ?? [])
+      if (!files.length) return
+      e.preventDefault()
+      if (importing || editing || document.querySelector('dialog[open]')) return
+      toggleBatch(false)
+      setImporting(files)
+    }
+    window.addEventListener('dragover',drag)
+    window.addEventListener('dragleave',leave)
+    window.addEventListener('drop',drop)
+    return ()=>{
+      window.removeEventListener('dragover',drag)
+      window.removeEventListener('dragleave',leave)
+      window.removeEventListener('drop',drop)
+    }
+  },[importing,editing])
+
+  function finishEdit(updated: MaterialInfo[]) {
+    setNotice(selecting ? '已更新 '+updated.length+' 份资料的科目。' : '《'+updated[0].title+'》资料信息已更新。')
+    setEditing(undefined)
+    toggleBatch(false)
+    refresh()
+  }
 
   return <section className="library">
     <header className="chapter-heading chapter-bamboo"><h1>课程与讲义</h1>
-      <button className="primary" onClick={() => setImporting(true)}><Upload size={17} />导入资料</button>
+      <button className="primary" onClick={() => {toggleBatch(false);setImporting([])}}><Upload size={17} />导入资料</button>
     </header>
+    {dragging && <div className="material-drop">松开文件，加入导入清单</div>}
     {notice && <p role="status" className="notice">{notice}</p>}
     {state.status === 'loading' && <p role="status">正在读取资料库…</p>}
     {state.status === 'error' && <div className="panel library-state">
@@ -98,49 +113,75 @@ export function Library() {
       : <>
         <div className="library-tools">
           <label className="catalog-search"><Search size={18} />
-            <input aria-label="搜索资料" type="search" placeholder="找标题、文件名或科目" value={query} onChange={e => setQuery(e.target.value)} />
+            <input aria-label="搜索资料" type="search" placeholder="标题、科目、课程、老师等" title="可查标题、文件名、科目、课程、老师、章节和标签" value={query} onChange={e => {setQuery(e.target.value);setSelected([])}} />
           </label>
-          <select aria-label="筛选科目" value={module} onChange={e => setModule(e.target.value)}>
+          <select aria-label="筛选科目" value={module} onChange={e => {setModule(e.target.value);setSelected([])}}>
             <option value="">全部科目</option>
-            {Array.from(new Set(materials.map(item => item.module)), name => <option key={name}>{name}</option>)}
+            {[...new Set([...modules,module].filter(Boolean))].map(name => <option key={name}>{name}</option>)}
           </select>
-          <select aria-label="资料类型" value={kind} onChange={e => setKind(e.target.value)}>
+          <select aria-label="资料类型" value={kind} onChange={e => {setKind(e.target.value);setSelected([])}}>
             <option value="">全部类型</option>
             {Object.entries(formats).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
+        </div>
+        <div className="library-batch">
+          {selecting ? <>
+            <label><input type="checkbox" disabled={!matches.length} checked={!!chosen.length && chosen.length===matches.length}
+              onChange={e=>setSelected(e.target.checked ? matches : [])}/>全选当前结果</label>
+            <span>已选 {chosen.length} 份</span>
+            <button className="secondary" disabled={!chosen.length} onClick={()=>setEditing(chosen)}>更改科目</button>
+            <button className="learn-link" onClick={()=>toggleBatch(false)}>取消选择</button>
+          </> : <>
+            <span>共 {matches.length} 份资料</span>
+            <button className="learn-link" disabled={!matches.length} onClick={()=>toggleBatch(true)}>批量改科目</button>
+          </>}
         </div>
         {matches.length ? <ol className="panel course-list">
           {matches.map(item => {
             const Icon = icons[item.kind]
             const latest = item.id === materials[0].id
             return <li key={item.id} className={latest ? 'recent-course' : undefined}>
+              {selecting && <input type="checkbox" aria-label={'选择 '+item.title} checked={ids.has(item.id)}
+                aria-describedby={'course-position-'+item.id}
+                onChange={e=>setSelected(e.target.checked ? [...chosen,item] : chosen.filter(m=>m.id!==item.id))}/>}
               <a href={materialUrl(item.id)}>
                 <span className={'course-icon type-' + item.kind}><Icon size={24} /></span>
                 <div className="course-title">
-                  <small>{item.module} · {formats[item.kind]}{latest && ' · 最近打开'}</small>
-                  <h2>{item.title}</h2>
+                  <small>{item.module} · {formats[item.kind]}{latest && <span className="course-latest"> · 最近打开</span>}</small>
+                  <h2 title={item.title}>{item.title}</h2>
+                  {extraInfo(item) && <small className="course-extra">{extraInfo(item)}</small>}
                   {item.filename !== item.title && <small title={item.filename}>{item.filename}</small>}
                 </div>
-                <div className="course-progress">
+                <div className="course-progress" id={'course-position-'+item.id}>
                   <span>{progress(item)}</span>
+                  {item.kind==='pdf' && <small title={item.size+' 字节'}>{fileSize(item.size)}</small>}
                   {item.transcript_status === 'running' && <small>正在转写</small>}
                   {item.transcript_status === 'failed' && <small>转写失败，可重试</small>}
                 </div>
                 <span className="course-link">{resumePosition(item) > (isMedia(item) ? 0 : 1) ? '继续学习' : '打开'}<ArrowRight size={16} /></span>
               </a>
+              {!selecting && <button className="course-edit" onClick={()=>setEditing([item])} aria-label={'编辑资料 '+item.title}
+                aria-describedby={'course-position-'+item.id}>
+                <PencilLine size={16}/><span>编辑<span className="edit-object">资料</span></span></button>}
             </li>
           })}
         </ol> : <div className="panel library-state"><h2>没有匹配的资料</h2>
-          <button className="secondary" onClick={() => { setQuery(''); setModule(''); setKind('') }}>清空筛选</button></div>}
+          <button className="secondary" onClick={() => { setQuery(''); setModule(''); setKind(''); setSelected([]) }}>清空筛选</button></div>}
       </>)}
-    {importing && <ImportDialog onClose={() => setImporting(false)} onImported={info => {
-      const duplicate = materials.some(item => item.id === info.id)
-      setNotice('《' + info.title + '》' + (duplicate ? '已在资料库，已保留原进度。' : '导入成功。'))
-      setQuery('')
-      setModule('')
-      setKind('')
-      setImporting(false)
-      refresh()
-    }} />}
+    {editing && <Suspense fallback={<p role="status">正在打开资料信息…</p>}>
+      <MetadataDialog items={editing} batch={selecting} modules={modules} close={()=>{setEditing(undefined);refresh()}} saved={finishEdit}/>
+    </Suspense>}
+    {importing && <Suspense fallback={<p role="status">正在打开导入清单…</p>}>
+      <ImportDialog initial={importing} materials={materials} close={message=>{
+        if (message) {
+          setNotice(message)
+          setQuery('')
+          setModule('')
+          setKind('')
+          refresh()
+        }
+        setImporting(undefined)
+      }}/>
+    </Suspense>}
   </section>
 }

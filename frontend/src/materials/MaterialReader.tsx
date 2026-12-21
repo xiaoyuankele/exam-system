@@ -4,8 +4,8 @@ import {
   Maximize2, Minimize2, Minus, Plus, Search, TextQuote,
 } from 'lucide-react'
 import {
-  getMaterial, transcribe,
-  type MaterialBookmark, type MaterialDetail, type MaterialSegment,
+  getMaterial, getMaterials, transcribe,
+  type MaterialInfo, type MaterialBookmark, type MaterialDetail, type MaterialSegment,
 } from '../api'
 import { RecordDialog } from '../learning/RecordDialog'
 import { useCapture } from '../capture/CaptureProvider'
@@ -15,8 +15,10 @@ import { BookmarkDialog, Bookmarks } from './Bookmarks'
 import { activeSegment, clock, exportNotes, formats, isMedia, limitPosition, locationText, sources, untimed } from './format'
 import { TranscriptDialog } from './TranscriptDialog'
 import { usePosition, useQuickLink } from './useReaderState'
+import { extraInfo, useMaterialChanges, withMetadata } from './metadata'
 
 const PdfPage = lazy(() => import('./PdfPage'))
+const MetadataDialog = lazy(() => import('./MetadataDialog'))
 
 export function MaterialReader({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => getMaterial(id, signal), [id])
@@ -148,6 +150,8 @@ function Reader({ initial }: { initial: MaterialDetail }) {
   const [exporting, setExporting] = useState(false)
   const [exportNotice, setExportNotice] = useState('')
   const [correcting, setCorrecting] = useState(false)
+  const [editing,setEditing] = useState<MaterialInfo>()
+  const [editNotice,setEditNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [mediaError, setMediaError] = useState(false)
@@ -159,6 +163,19 @@ function Reader({ initial }: { initial: MaterialDetail }) {
   const active = plain ? selected : activeSegment(segments, position)
   const running = material.transcript_status === 'running'
   const timestamp = locationText(material.kind, media ? Math.floor(position) : position)
+
+  function syncInfo(info: MaterialInfo) {
+    setDetail(current=>{
+      const updated = withMetadata(current.material,info)
+      return updated === current.material ? current : {...current,material:updated}
+    })
+  }
+  useMaterialChanges(()=>{
+    void getMaterials().then(({materials})=>{
+      const item=materials.find(m=>m.id===material.id)
+      if (item) syncInfo(item)
+    }).catch(()=>{ /* An open document stays usable while offline. Writes still check the revision. */ })
+  })
 
   useEffect(() => {
     if (!focused) return
@@ -173,7 +190,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     const next = await getMaterial(material.id, signal)
     if (!signal?.aborted) {
       setSelected(-1)
-      setDetail(previous => ({ ...previous, material: next.material, segments: next.segments }))
+      setDetail(previous => ({ ...previous, material: withMetadata(next.material,previous.material), segments: next.segments }))
       setError('')
     }
   }, [material.id])
@@ -193,7 +210,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     setError('')
     try {
       const result = await transcribe(material.id)
-      setDetail(previous => ({ ...previous, material: result }))
+      setDetail(previous => ({ ...previous, material: withMetadata(result,previous.material) }))
       if (result.transcript_status === 'ready') await readTranscript()
     } catch (cause) {
       setError(errorMessage(cause))
@@ -252,6 +269,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     <header className="reader-header">
       <a href="/materials"><ArrowLeft size={16} />课程与讲义</a>
       <div className="reader-actions">
+        <button onClick={()=>{setEditNotice('');setEditing(material)}}><FilePenLine/>编辑资料</button>
         <a href={material.url} target="_blank" rel="noreferrer"><ExternalLink size={15} />原件</a>
         <button disabled={exporting || linking} onClick={download}><Download size={16} />{exporting ? '导出中…' : '导出笔记'}</button>
         <button aria-pressed={focused} onClick={() => setFocused(!focused)}>
@@ -259,7 +277,18 @@ function Reader({ initial }: { initial: MaterialDetail }) {
       </div>
     </header>
     <h1>{material.title}</h1>
-    <p className="reader-meta">{material.module} · {formats[material.kind]} · {material.filename}</p>
+    <p className="reader-meta">{[material.module,formats[material.kind],extraInfo(material),material.filename].filter(Boolean).join(' · ')}</p>
+    {editNotice && <p role="status" className="reader-message">{editNotice}</p>}
+    {editing && <Suspense fallback={<p role="status">正在打开资料信息…</p>}>
+      <MetadataDialog items={[editing]} modules={[material.module]} close={([current])=>{
+        syncInfo(current)
+        setEditing(undefined)
+      }} saved={([updated])=>{
+        syncInfo(updated)
+        setEditing(undefined)
+        setEditNotice('资料信息已更新。')
+      }}/>
+    </Suspense>}
     {exportNotice && <p className="reader-message" role="status">{exportNotice}</p>}
     {progressError && <p role="alert" className="reader-warning">进度保存失败。{progressError}
       <button className="learn-link" onClick={persist}>重试保存进度</button></p>}

@@ -142,6 +142,11 @@ test('课段速记自动带入当前原件、精确秒数，原页回链可用',
   expect(puts[0].body.context).toMatchObject({kind:'material',material_id:'m1',position:65.25,module:'资料分析'})
   await page.goto('/learning?view=captures')
   await expect(page.getByRole('link',{name:/课程一/})).toHaveAttribute('href','/materials/m1?position=65.25')
+  await page.route('**/api/materials',route=>route.fulfill({json:{materials:[{...material,title:'更新后的课程',module:'数量关系'}]}}))
+  await page.reload()
+  await expect(page.getByRole('link',{name:/更新后的课程/})).toHaveAttribute('href','/materials/m1?position=65.25')
+  await expect(page.getByText(/记录时.*资料分析.*课程一/)).toBeVisible()
+  expect(puts).toHaveLength(1)
 })
 
 test('今日任务、知识考点与手机全局入口保存对应来源',async({page})=>{

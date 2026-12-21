@@ -8,6 +8,7 @@ import { conceptUrl } from '../learning/summary'
 import { inboxUrl, useCapture } from './CaptureProvider'
 import ResolveDialog, { kinds } from './ResolveDialog'
 import { SourceLink } from './SourceLink'
+import { useMaterialChanges } from '../materials/metadata'
 import './inbox.css'
 
 const statuses = { pending:'待整理', filed:'已整理', skipped:'已跳过', '':'全部' }
@@ -33,6 +34,7 @@ export default function CaptureInbox() {
   const {state,retry,refresh} = useRead(load)
   const learning = useRead(getLearning)
   const materials = useRead(getMaterials)
+  useMaterialChanges(materials.refresh)
   const concepts = learning.state.status === 'ready' ? learning.state.data.concepts : []
   const library = materials.state.status === 'ready' ? materials.state.data.materials : []
   const rows = state.status === 'ready' ? state.data.items : []

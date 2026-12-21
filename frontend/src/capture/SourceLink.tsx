@@ -17,9 +17,11 @@ export function SourceLink({ item, materials }: { item: Capture, materials: Mate
       if (!c.material_id) break
       const info = materials.find(value => value.id === c.material_id)
       href = materialUrl(c.material_id, c.position ?? undefined)
-      name = (name || '课程') + (c.position == null ? '' : ' · ' +
+      const snapshot = [c.module,c.title].filter(Boolean).join(' · ')
+      const changed = info && ((c.title && info.title !== c.title) || (c.module && info.module !== c.module))
+      name = (info?.title || name || '课程') + (c.position == null ? '' : ' · ' +
         (info ? locationText(info.kind, c.position) : '位置 ' + c.position))
-      break
+      return <><a href={href}>回到{name}</a>{changed && <span>记录时　{snapshot}</span>}</>
     }
     case 'plan':
       if (c.plan_item_id) href = '/plan?day=' + (item.source_plan_day ?? item.day) + '#item-' + encodeURIComponent(c.plan_item_id)

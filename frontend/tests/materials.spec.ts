@@ -5,6 +5,7 @@ import type { LearningPreview, MaterialDetail, MaterialInfo } from '../src/api'
 
 const text: MaterialInfo = {
   id: 'handout', title: '资料分析原理讲义', module: '资料分析', filename: '讲义原件.md', kind: 'text',
+  course: '', teacher: '', chapter: '', tags: [], metadata_revision: 0,
   url: '/api/materials/handout/file', size: 108, position: 2, updated_at: '2026-12-16T00:00:00Z',
   transcript_status: 'ready', transcript_source: 'original', transcript_revision: 1, duration_seconds: null, error: null, segment_count: 3,
 }

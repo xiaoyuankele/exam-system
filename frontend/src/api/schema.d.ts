@@ -376,7 +376,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Patch Batch */
+        patch: operations["patchMaterials"];
         trace?: never;
     };
     "/api/materials/{id}": {
@@ -393,7 +394,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Patch One */
+        patch: operations["patchMaterial"];
         trace?: never;
     };
     "/api/materials/{id}/file": {
@@ -2327,6 +2329,20 @@ export interface components {
             /** Images */
             images: components["schemas"]["QuestionImage"][];
         };
+        /** MaterialBatchItem */
+        MaterialBatchItem: {
+            /** Base Revision */
+            base_revision: number;
+            /** Id */
+            id: string;
+        };
+        /** MaterialBatchPatch */
+        MaterialBatchPatch: {
+            /** Items */
+            items: components["schemas"]["MaterialBatchItem"][];
+            /** Module */
+            module: string;
+        };
         /** MaterialBookmark */
         MaterialBookmark: {
             /** Position */
@@ -2355,6 +2371,63 @@ export interface components {
             /** Bookmarks */
             bookmarks: components["schemas"]["MaterialBookmark"][];
         };
+        /** MaterialImportResult */
+        MaterialImportResult: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Module */
+            module: string;
+            /** Course */
+            course: string;
+            /** Teacher */
+            teacher: string;
+            /** Chapter */
+            chapter: string;
+            /** Tags */
+            tags: string[];
+            /** Metadata Revision */
+            metadata_revision: number;
+            /** Filename */
+            filename: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "text" | "video" | "audio";
+            /** Url */
+            url: string;
+            /** Size */
+            size: number;
+            /** Position */
+            position: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Transcript Status
+             * @enum {string}
+             */
+            transcript_status: "empty" | "running" | "ready" | "failed";
+            /** Transcript Source */
+            transcript_source?: ("original" | "manual" | "machine") | null;
+            /** Transcript Revision */
+            transcript_revision: number;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Error */
+            error: string | null;
+            /** Segment Count */
+            segment_count: number;
+            /**
+             * Import Status
+             * @enum {string}
+             */
+            import_status: "created" | "existing";
+        };
         /** MaterialInfo */
         MaterialInfo: {
             /** Id */
@@ -2363,6 +2436,16 @@ export interface components {
             title: string;
             /** Module */
             module: string;
+            /** Course */
+            course: string;
+            /** Teacher */
+            teacher: string;
+            /** Chapter */
+            chapter: string;
+            /** Tags */
+            tags: string[];
+            /** Metadata Revision */
+            metadata_revision: number;
             /** Filename */
             filename: string;
             /**
@@ -2401,6 +2484,23 @@ export interface components {
         MaterialList: {
             /** Materials */
             materials: components["schemas"]["MaterialInfo"][];
+        };
+        /** MaterialPatch */
+        MaterialPatch: {
+            /** Base Revision */
+            base_revision: number;
+            /** Title */
+            title?: string;
+            /** Module */
+            module?: string;
+            /** Course */
+            course?: string;
+            /** Teacher */
+            teacher?: string;
+            /** Chapter */
+            chapter?: string;
+            /** Tags */
+            tags?: string[];
         };
         /** MaterialPosition */
         MaterialPosition: {
@@ -4470,7 +4570,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaterialInfo"];
+                    "application/json": components["schemas"]["MaterialImportResult"];
                 };
             };
             /** @description 不支持的资料格式 */
@@ -4502,6 +4602,57 @@ export interface operations {
             };
         };
     };
+    patchMaterials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialBatchPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialList"];
+                };
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 操作与资料类型或当前状态冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getMaterial: {
         parameters: {
             query?: never;
@@ -4524,6 +4675,59 @@ export interface operations {
             };
             /** @description 资料、原件、书签或概念不存在 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 文件、定位或字幕格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patchMaterial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialInfo"];
+                };
+            };
+            /** @description 资料、原件、书签或概念不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 操作与资料类型或当前状态冲突 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

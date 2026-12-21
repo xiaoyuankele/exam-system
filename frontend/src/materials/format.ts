@@ -9,6 +9,17 @@ export function materialUrl(id: string, position?: number) {
   return '/materials/' + encodeURIComponent(id) + (position === undefined ? '' : '?position=' + position)
 }
 
+export function fileSize(bytes: number) {
+  if (!Number.isFinite(bytes)) return ''
+  if (bytes < 1024) return bytes + ' B'
+  const unit = bytes >= 1024 ** 2 ? 2 : 1
+  return Number((bytes / 1024 ** unit).toFixed(2)) + (unit === 2 ? ' MiB' : ' KiB')
+}
+
+export function pdfDetails(item: MaterialInfo) {
+  return item.kind === 'pdf' ? ' · ' + [item.segment_count + ' 页',fileSize(item.size)].filter(Boolean).join(' · ') : ''
+}
+
 export function clock(seconds: number, precise = false) {
   const ms = Math.round(seconds * 1000)
   const parts = [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60]
