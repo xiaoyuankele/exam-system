@@ -28,6 +28,10 @@ def exercise(folder: Path, dist: Path):
         "EXAM_SEED_DEMO": "0",
         "EXAM_WEB_DIST": str(dist.resolve()),
         "EXAM_AI_PYTHON": str(folder / "no-model"),
+        # A developer's real account and local OCR installation stay outside this gate.
+        "DASHSCOPE_API_KEY": "",
+        "EXAM_AI_BUDGET_CNY": "",
+        "EXAM_MINERU_PYTHON": str(folder / "no-mineru"),
         "EXAM_TRANSFER_HOST": "127.0.0.1",
         "STUDY_CHECK_ID": secrets.token_hex(),
     }

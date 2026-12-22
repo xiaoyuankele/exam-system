@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { verifyMaterials } from './verify_materials.mjs'
+import { verifyQuestionSources } from './verify_question_sources.mjs'
 import { verifyOutlines } from './verify_outlines.mjs'
 
 const require = createRequire(resolve('frontend/package.json'))
@@ -255,6 +256,7 @@ try {
   // Reuse the existing study evidence; imports must never create extra study activity.
   await verifyOutlines({ page, visit, role, button, link, api, expect, conceptId: related[0].id })
   await verifyMaterials({ page, visit, button, api, expect, conceptId: related[0].id })
+  await verifyQuestionSources({ page, visit, button, api, expect })
 
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })
