@@ -1134,6 +1134,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["getAIStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/questions/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract */
+        post: operations["extractMaterialQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Saved */
+        get: operations["listMaterialQuestions"];
+        put?: never;
+        /** Save */
+        post: operations["saveMaterialQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{id}/questions/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit */
+        patch: operations["patchMaterialQuestion"];
+        trace?: never;
+    };
     "/api/tasks/today": {
         parameters: {
             query?: never;
@@ -1360,6 +1429,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIStatus */
+        AIStatus: {
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Configured */
+            configured: boolean;
+            /** Available */
+            available: boolean;
+            /** Local Engine */
+            local_engine: string;
+            /** Notice */
+            notice: string;
+            usage: components["schemas"]["AIUsage"];
+        };
+        /** AIUsage */
+        AIUsage: {
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Cny */
+            cost_cny: number;
+            /** Limit Cny */
+            limit_cny: number | null;
+        };
         /** Annotation */
         Annotation: {
             /** Question Id */
@@ -1605,11 +1703,37 @@ export interface components {
              * @default 未分类
              */
             topic: string;
+            /** Sources */
+            sources?: components["schemas"]["QuestionSource"][];
         };
         /** BankQuestionList */
         BankQuestionList: {
             /** Questions */
             questions: components["schemas"]["BankQuestion"][];
+        };
+        /** Candidate */
+        Candidate: {
+            /** Stem */
+            stem: string;
+            /** Options */
+            options: components["schemas"]["CandidateOption"][];
+            /** Source Label */
+            source_label: string;
+            /** Source Number */
+            source_number: string;
+            /** Evidence */
+            evidence: string;
+            /** Warnings */
+            warnings: string[];
+            /** Needs Figure */
+            needs_figure: boolean;
+        };
+        /** CandidateOption */
+        CandidateOption: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
         };
         /** Capture */
         Capture: {
@@ -1848,6 +1972,38 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** ExtractionInput */
+        ExtractionInput: {
+            /** Page */
+            page: number;
+            /**
+             * Mode
+             * @default local
+             * @enum {string}
+             */
+            mode: "local" | "cloud";
+            /**
+             * Consent
+             * @default false
+             */
+            consent: boolean;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
+        /** ExtractionResult */
+        ExtractionResult: {
+            /** Page */
+            page: number;
+            /** Engine */
+            engine: string;
+            /** Notice */
+            notice: string;
+            /** Candidates */
+            candidates: components["schemas"]["Candidate"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3163,6 +3319,14 @@ export interface components {
             /** Number */
             number?: number | null;
         };
+        /** QuestionConfirmation */
+        QuestionConfirmation: {
+            /** Page */
+            page: number;
+            candidate: components["schemas"]["Candidate"];
+            /** Question Id */
+            question_id?: string | null;
+        };
         /** QuestionImage */
         QuestionImage: {
             /** Id */
@@ -3226,6 +3390,17 @@ export interface components {
         QuestionSelection: {
             /** Question Ids */
             question_ids: string[];
+        };
+        /** QuestionSource */
+        QuestionSource: {
+            /** Id */
+            id: string;
+            /** Material Id */
+            material_id: string;
+            /** Material Title */
+            material_title: string;
+            /** Page */
+            page: number;
         };
         /** RecognitionCandidate */
         RecognitionCandidate: {
@@ -3350,6 +3525,41 @@ export interface components {
              * @enum {string}
              */
             mode: "rules" | "local";
+        };
+        /** SavedQuestion */
+        SavedQuestion: {
+            /** Id */
+            id: string;
+            /** Material Id */
+            material_id: string;
+            /** Material Title */
+            material_title: string;
+            /** Page */
+            page: number;
+            candidate: components["schemas"]["Candidate"];
+            /** Question Id */
+            question_id: string | null;
+            /** Revision */
+            revision: number;
+        };
+        /** SavedQuestionList */
+        SavedQuestionList: {
+            /** Items */
+            items: components["schemas"]["SavedQuestion"][];
+        };
+        /** SavedQuestionPatch */
+        SavedQuestionPatch: {
+            /** Base Revision */
+            base_revision: number;
+            candidate: components["schemas"]["Candidate"];
+            /** Question Id */
+            question_id: string | null;
+        };
+        /** SavedQuestionResult */
+        SavedQuestionResult: {
+            item: components["schemas"]["SavedQuestion"];
+            /** Existing */
+            existing: boolean;
         };
         /** SearchGroup */
         SearchGroup: {
@@ -7174,6 +7384,235 @@ export interface operations {
                 };
             };
             /** @description 输入或大纲格式无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAIStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+        };
+    };
+    extractMaterialQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionResult"];
+                };
+            };
+            /** @description 资料、原件、题目或记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或请求编号冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资料类型、页码或候选内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMaterialQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedQuestionList"];
+                };
+            };
+            /** @description 资料、原件、题目或记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或请求编号冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资料类型、页码或候选内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveMaterialQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedQuestionResult"];
+                };
+            };
+            /** @description 资料、原件、题目或记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或请求编号冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资料类型、页码或候选内容无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patchMaterialQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedQuestionPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedQuestion"];
+                };
+            };
+            /** @description 资料、原件、题目或记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本、关联或请求编号冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 资料类型、页码或候选内容无效 */
             422: {
                 headers: {
                     [name: string]: unknown;

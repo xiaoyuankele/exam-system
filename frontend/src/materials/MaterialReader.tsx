@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, BookmarkPlus, ChevronLeft, ChevronRight, Download, ExternalLink, FilePenLine, Headphones,
-  Maximize2, Minimize2, Minus, Plus, Search, TextQuote,
+  Maximize2, Minimize2, Minus, Plus, ScanText, Search, TextQuote,
 } from 'lucide-react'
 import {
   getMaterial, getMaterials, transcribe,
@@ -19,6 +19,7 @@ import { extraInfo, useMaterialChanges, withMetadata } from './metadata'
 
 const PdfPage = lazy(() => import('./PdfPage'))
 const MetadataDialog = lazy(() => import('./MetadataDialog'))
+const QuestionDesk = lazy(() => import('./questions/QuestionDesk'))
 
 export function MaterialReader({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => getMaterial(id, signal), [id])
@@ -151,6 +152,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
   const [exportNotice, setExportNotice] = useState('')
   const [correcting, setCorrecting] = useState(false)
   const [editing,setEditing] = useState<MaterialInfo>()
+  const [extracting,setExtracting] = useState(false)
   const [editNotice,setEditNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -269,6 +271,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     <header className="reader-header">
       <a href="/materials"><ArrowLeft size={16} />课程与讲义</a>
       <div className="reader-actions">
+        {material.kind==='pdf' && <button onClick={()=>setExtracting(true)}><ScanText/>提取例题</button>}
         <button onClick={()=>{setEditNotice('');setEditing(material)}}><FilePenLine/>编辑资料</button>
         <a href={material.url} target="_blank" rel="noreferrer"><ExternalLink size={15} />原件</a>
         <button disabled={exporting || linking} onClick={download}><Download size={16} />{exporting ? '导出中…' : '导出笔记'}</button>
@@ -277,6 +280,9 @@ function Reader({ initial }: { initial: MaterialDetail }) {
       </div>
     </header>
     <h1>{material.title}</h1>
+    {extracting && <Suspense fallback={<p role="status">正在打开例题核对…</p>}>
+      <QuestionDesk material={material} current={position} close={()=>setExtracting(false)}/>
+    </Suspense>}
     <p className="reader-meta">{[material.module,formats[material.kind],extraInfo(material),material.filename].filter(Boolean).join(' · ')}</p>
     {editNotice && <p role="status" className="reader-message">{editNotice}</p>}
     {editing && <Suspense fallback={<p role="status">正在打开资料信息…</p>}>

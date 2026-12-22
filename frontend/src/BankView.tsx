@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { materialUrl } from './materials/format'
+import { useMaterialChanges } from './materials/metadata'
 import { CheckCheck, FilePlus2, LibraryBig, Play, Search, X } from 'lucide-react'
 import { createPractice, listBankQuestions, type BankQuestion, type TaskKind } from './api'
 import { OpenPractices } from './OpenPractices'
@@ -211,8 +213,8 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
               onClick={() => startPractice([...byPaper.get(name)!].sort((a,b) => a.number - b.number).map(q => q.id))}>
               <Play size={15} />整卷开练</button>
           </legend>
-          {group.map(question => (
-            <label className="bank-row" key={question.id} id={target === question.id ? 'bank-target' : undefined}>
+          {group.map(question => <Fragment key={question.id}>
+            <label className="bank-row" id={target === question.id ? 'bank-target' : undefined}>
               <input type="checkbox" checked={picked.has(question.id)} onChange={() => toggle(question.id)} />
               <span>
                 <span className="bank-question-meta">第 {question.number} 题 · {typeNames[question.question_type ?? 'single']} <small>qid {question.qid}</small></span>
@@ -220,7 +222,13 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
                 <small className="bank-tags">{Array.from(new Set(levels.map(key => question[key] || '未分类'))).join(' / ')}</small>
               </span>
             </label>
-          ))}
+            {!!question.sources?.length && <div className="bank-sources">
+              <span>讲义出处</span>
+              {question.sources.map(source=><a key={source.id} href={materialUrl(source.material_id,source.page)}>
+                {source.material_title} · 第 {source.page} 页
+              </a>)}
+            </div>}
+          </Fragment>)}
         </fieldset>
       ))}
       {pages > 1 && <nav className="bank-pages" aria-label="列表底部翻页">
@@ -234,6 +242,7 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
 
 export function BankView() {
   const { state, retry, refresh } = useRead(listBankQuestions)
+  useMaterialChanges(refresh)
   const [importing, setImporting] = useState(() => new URLSearchParams(location.search).get('module') === '资料分析')
   return (
     <>
