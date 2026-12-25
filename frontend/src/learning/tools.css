@@ -33,6 +33,8 @@
   .study-controls { gap:10px; }
   .study-controls label { flex:1 1 125px; }
 }
-@media(max-width:365px) {
-  .study-tools a svg { display:none; }
+@media(max-width:500px) {
+  .study-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; }
+  .study-tools a { min-height:42px; gap:8px; }
+  .study-tools a[href="/learning"] { grid-column:1/-1; }
 }

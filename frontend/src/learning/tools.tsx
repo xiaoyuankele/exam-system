@@ -1,8 +1,9 @@
-import { ArrowLeft, CalendarCheck2, GitBranch, ListTree } from 'lucide-react'
+import { ArrowLeft, CalendarCheck2, GitBranch, ListTree, NotebookPen } from 'lucide-react'
 import { errorMessage } from '../useRead'
 import './tools.css'
 
 const views = {
+  scratch: { label: '演草纸', icon: NotebookPen },
   outlines: { label: '幕布大纲', icon: ListTree },
   network: { label: '知识网络', icon: GitBranch },
   strategy: { label: '个性化建议', icon: CalendarCheck2 },

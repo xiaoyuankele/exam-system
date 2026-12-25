@@ -14,6 +14,7 @@ import './learning.css'
 import { LearningTools } from './tools'
 
 const CaptureInbox = lazy(() => import('../capture/CaptureInbox'))
+const Scratch = lazy(() => import('../scratch/Scratch'))
 const Outlines = lazy(() => import('./Outlines'))
 const Network = lazy(() => import('./Network'))
 const Strategy = lazy(() => import('./Strategy'))
@@ -73,10 +74,10 @@ function Tomorrow({ topics, today }: { topics: LearningConcept[], today: string 
 export function LearningCenter() {
   const params = new URLSearchParams(location.search)
   const view = params.get('view')
-  if (view === 'outlines' || view === 'network' || view === 'strategy') return <div className="learning">
+  if (view === 'scratch' || view === 'outlines' || view === 'network' || view === 'strategy') return <div className="learning">
     <LearningTools view={view} />
     <Suspense fallback={<p role="status">正在读取学习工具…</p>}>
-      {view === 'outlines' ? <Outlines /> : view === 'network' ? <Network /> : <Strategy />}
+      {view === 'scratch' ? <Scratch /> : view === 'outlines' ? <Outlines /> : view === 'network' ? <Network /> : <Strategy />}
     </Suspense>
   </div>
   if (params.get('view') === 'captures' || params.get('capture')) {
