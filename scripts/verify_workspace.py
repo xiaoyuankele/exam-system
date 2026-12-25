@@ -1,8 +1,10 @@
 """Run a built workspace and a browser against a disposable study database."""
 
 import argparse
+import hashlib
 import os
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -18,6 +20,25 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.study import create_study_app
+from fastapi.testclient import TestClient
+from scripts.study_backup import backup, verify
+
+
+def scratch_evidence(database: Path):
+    """Check the public archive and the referenced images on a fresh app start."""
+    with patch.dict(os.environ, EXAM_DB_PATH=str(database)), TestClient(create_study_app()) as client:
+        export = client.get("/api/scratch/export").raise_for_status().json()
+        assert export["total"] == len(export["items"]) > 0
+        assert any(row["reviewed"] and row["corrected_text"] for row in export["items"])
+        hashes = {}
+        for row in export["items"]:
+            for field in ("image_url", "thumbnail_url"):
+                url = row[field]
+                assert url.startswith("/api/scratch/")
+                raw = client.get(url).raise_for_status().content
+                assert raw
+                hashes[url] = hashlib.sha256(raw).hexdigest()
+        return export, hashes
 
 
 def exercise(folder: Path, dist: Path):
@@ -55,13 +76,23 @@ def exercise(folder: Path, dist: Path):
                 worker.join(timeout=0.03)
             subprocess.run(
                 ["node", "scripts/verify_workspace.mjs", str(port)],
-                cwd=ROOT, check=True, timeout=120,
+                cwd=ROOT, check=True, timeout=180,
             )
         finally:
             server.should_exit = True
             worker.join(timeout=10)
             if worker.is_alive():
                 raise RuntimeError("隔离测试服务未正常退出")
+
+        # Use the same backup command as the daily workspace. Only start the copy.
+        source = Path(settings["EXAM_DB_PATH"])
+        expected = scratch_evidence(source)
+        snapshot = backup(source, folder / "backups", None)
+        restore = folder / "restored"
+        shutil.copytree(snapshot, restore)
+        assert scratch_evidence(restore / "exam.sqlite3") == expected
+        assert verify(snapshot)
+        print("通过。恢复备份后，演草纸原件、缩略图、校对稿、复盘和关联一致。")
 
 
 if __name__ == "__main__":
