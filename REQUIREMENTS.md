@@ -56,6 +56,7 @@
 | R-17 | 从个人概念出发，查清它与其他概念、幕布节点、学习原话、讲义和练习之间的关系。 | 学习中心、知识地图、题库 | P2 已交付并复验 | 可查关系来源、浏览相邻概念、维护手动关联、跳回原始证据。 |
 | R-18 | 根据个人已有学习和练习证据，在有限时间内选择下一步。 | 学习中心、计划、练习 | P2 已交付并复验，使用效果待跟踪 | 建议说明理由和时间，采纳后能查回计划。确认独立新题结果后建议可更新，不重复排同一任务。 |
 | R-19 | 以后把课程 PDF 纳入检索增强生成（RAG）管理，关联原文和学习内容。 | 课程与讲义、检索、Agent | 远期方向，暂缓 | 建议按问题查回资料片段、文件与页码，能打开原页核对。具体使用流程和技术路线待定。 |
+| R-20 | 按日期、主题结构化收录和提取每日演草纸，供后续分析和优化备考。 | 学习中心、题库、资料 | 优先开发中 | 能拍照保存、查回原图、校对识别稿、复盘、关联学习内容、按筛选导出。 |
 
 用户提出的五块产品范围为刷题与题库、套卷、统计分析、每日规划与远期目标、学习整体架构与复盘记录。导航及优先级仍在讨论。建议首页接续今日任务，第五块串联考点、课程出处、个人括注、反思与新题复测。统计建议分别观察独立新题、原题重做和限时整卷，展示可比题量；多标签汇总应避免重复计分。复测结果可回到考点记录和下一周计划。
 
@@ -632,6 +633,24 @@ R-04 首个样本为 2026 国考地市级网友回忆版的资料分析模块，
 **建议，待选定**　由一台主机常驻运行已构建的前端和 FastAPI，两端经受限的私有 HTTPS 入口访问。仅主机读写本地 SQLite 和课程原件，沿用[备份与恢复流程](README.md#个人数据和备份)。可先评估现有 Mac 登录自启和私网访问。若要求两台电脑都休眠或关机时仍在线，需另选常开主机或云服务器。主机选择、异地访问需求、是否需要跨设备接续未保存草稿待确认。
 
 **建议复验**　两台授权设备交替保存和刷新，验证笔记、课程原件、计时与交卷结果。核对异常退出后自动恢复、未授权设备无法访问，以及同一记录并发修改时的提示。手机限时传图仍按原独立入口处理。
+
+### R-20 · 每日演草纸（2026-12-25）
+
+**本人需求**　尽快按学习日期、主题等结构化收录和提取每天用过的演草纸，为以后接入 API 分析、调整备考留存依据。用户未指定具体字段。以下为本轮实施方案，首次归档不强制填写复盘表格，不启用外部分析。
+
+**使用路径与职责**　学习中心「演草纸」入口 `/learning?view=scratch`。日期默认本机今天，支持补录。电脑一次多选或拖入多张，或者同一可信局域网扫码传图。日期、可选主题、科目和标签整批沿用，一图一条，可单独修改。按日与主题回看，按关键词、日期范围、待复盘或已复盘查找，能打开原图、本机提取、人工校对和写下卡点、下一步。可选关联现有题目、学习概念并回跳，以便从概念继续练习。按筛选导出结构化数据。前端对话负责学习中心、操作与页面验证，后端对话负责接口、存储、扫码上传页、OCR 与 OpenAPI，架构负责跨端联调与交付。
+
+**复用判断**　复用现有照片校验和解码（[Pillow](https://github.com/python-pillow/Pillow)，MIT-CMU）、[python-qrcode](https://github.com/lincolnloop/python-qrcode)（BSD）与临时只上传通道、Vision 及可用时的 [Tesseract](https://github.com/tesseract-ocr/tesseract)（Apache 2.0）、学习概念和题库。纸卷绑定考试任务，速记以文字整理为主，新增独立演草纸归档，不能创建伪考试或自动计时、计分、确认掌握。只用本机识别，数学、手写与图形可能漏识，始终保留原件。
+
+**本轮跨端契约**　统一前缀 `/api/scratch`。ISO 日期从本机日历取得。图片支持 JPEG/PNG/WebP，单张上限沿用 15 MiB，手机端兼顾拍照与相册。错误 `{code,message}`，404 缺失，409 冲突，413 太大，422 非法，503 无局域网等。
+
+1. `POST /api/scratch` JSON 为 `{id:UUID,day:string,topic:string,module:string,tags:string[],data_base64:string}`，纯 Base64，主题等可空。响应 `{item:Sheet,existing:boolean}`。前端逐张提交，失败单独重试。相同学习日同内容去重并保留人工修改，跨日可重复归档；原请求 ID 重放不得重复写入。多次上传不改变顺序。原件本地持久化并纳入备份。
+2. `Sheet` 字段为 `id,day,topic,module,note,next_step,ocr_text,corrected_text,created_at,updated_at,image_url,thumbnail_url`（均 string），另有 `tags:string[],reviewed:boolean,revision:int,ocr_status:"pending"|"ready"|"failed",ocr_notice:string,question_id:string|null,concept_id:string|null`。OCR 原始结果、用户校对文字、复盘笔记始终分开。图片 URL 仅供本机 GET，带缩略图，限制访问与缓存。纸上原图不含任何假设题号。
+3. `GET /api/scratch` 可选参数 `start,end,topic,module,q,reviewed,offset,limit`。起止日期含边界，主题与科目为精确筛选，关键词覆盖主题、科目、标签、原识别稿、校对稿、复盘和下一步。返回 `{items:Sheet[],total:int,reviewed_count:int,topics:string[],modules:string[]}`。统计在分页前计算，筛选选项来自全库，按学习日降序、同日按录入顺序排。默认 30 页纸，最多 100。详情 `GET /api/scratch/{id}` 返回 Sheet。支持 `/learning?view=scratch&sheet={id}` 直接回看。
+4. `PATCH /api/scratch/{id}` 输入 `{base_revision:int,day?,topic?,module?,tags?,note?,next_step?,corrected_text?,reviewed?,question_id?,concept_id?}`，部分更新，空关联传 null。返回最新 Sheet，冲突保留本机草稿，禁止旧版本覆盖。明确标记复盘状态，识别不等于确认。`POST /api/scratch/{id}/extract` 输入 `{base_revision:int}`，仅本机同步识别，返回 Sheet。失败可重试或直接手录，保留原图、已有成功稿和所有人工字段，防止慢识别覆盖并发编辑。可从批次方便地连续提取。
+5. `POST /api/scratch/transfer` 输入 `{day,topic,module,tags}`，返回 `{id:string,url:string,qr_url:string,expires_at:string}`，`DELETE /api/scratch/transfer/{id}` 返回 204。复用短时一次会话上传，扫码端只收照片、不允许列出或读取本人资料，5 分钟失效，可提前关闭或替换，旧会话不得关闭新会话。电脑端显示收到的记录。和已有纸卷上传隔离，不依赖作答任务。
+6. `GET /api/scratch/export` 与列表相同筛选、无分页，返回 `{schema_version:1,items:Sheet[],total:int}`，提供本地 JSON 下载。导出含来源 ID、日期、主题、识别状态及人工字段和关联，不带图片字节、绝对路径、上传口令、密钥。仅用于本人取回，后续云端发送范围另议。
+7. 验收使用隔离空库和合成图片。手机扫码与电脑上传同日重复、跨日归档、日期和主题更正、检索和导出、识别成功与不可用、校对和复盘、跨窗口冲突、关联跳转、窄屏、刷新与重启恢复、备份校验。已有计时、成绩、题库与作答不受影响。
 
 ## 首版技术选型
 
