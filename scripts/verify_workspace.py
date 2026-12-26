@@ -86,7 +86,28 @@ def learning_evidence(database: Path):
                     assert raw
                     hashes[url] = hashlib.sha256(raw).hexdigest()
             drawings_by_id[uid] = art
-        return export, hashes, notes, history, note_images, drawings_by_id
+        classroom = client.get("/api/course-practice/examples").raise_for_status().json()
+        totals = client.get("/api/course-practice/stats").raise_for_status().json()
+        assert totals["independent"]["correct"] >= 1 and totals["taught"]["correct"] >= 1
+        attempts = client.get("/api/attempts").raise_for_status().json()["attempts"]
+        grades = {}
+        practice_images = {}
+        for attempt in attempts:
+            result = client.get("/api/attempts/" + attempt["id"]).raise_for_status().json()
+            counts = client.get("/api/course-practice/stats",
+                                params={"task_id": attempt["task_id"]}).raise_for_status().json()
+            grades[attempt["id"]] = result["answers"], result["score"], counts
+            task = client.get("/api/tasks/" + attempt["task_id"]).raise_for_status().json()["task"]
+            if task.get("is_course_practice"):
+                for question in task["questions"]:
+                    for image in question.get("images", []):
+                        url = image["url"]
+                        assert url.startswith("/api/questions/")
+                        data = client.get(url).raise_for_status().content
+                        practice_images[url] = hashlib.sha256(data).hexdigest()
+        assert any(c["taught"]["correct"] and c["independent"]["correct"] for _, _, c in grades.values())
+        assert practice_images, "含图补录题应保留本人的未批注底图"
+        return export, hashes, notes, history, note_images, drawings_by_id, classroom, totals, grades, practice_images
 
 
 def exercise(folder: Path, dist: Path):
@@ -140,7 +161,7 @@ def exercise(folder: Path, dist: Path):
         shutil.copytree(snapshot, restore)
         assert learning_evidence(restore / "exam.sqlite3") == expected
         assert verify(snapshot)
-        print("通过。备份恢复后演草纸、混排、历史原图、画稿、底图、预览、版本与引用一致。")
+        print("通过。恢复备份后原件、笔记历史、引用、画稿、例题状态、原答案、成绩和各类统计一致。")
 
 
 if __name__ == "__main__":

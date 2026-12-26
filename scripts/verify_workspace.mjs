@@ -10,6 +10,7 @@ import { verifyCourseNotes } from './verify_course_notes.mjs'
 import { verifyWriting } from './verify_writing.mjs'
 import { verifyTrash } from './verify_trash.mjs'
 import { verifyArtworks } from './verify_artworks.mjs'
+import { verifyCoursePractice } from './verify_course_practice.mjs'
 import { verifyOutlines } from './verify_outlines.mjs'
 
 const require = createRequire(resolve('frontend/package.json'))
@@ -25,8 +26,16 @@ try {
   context.setDefaultTimeout(7000)
   const failures = []
   context.on('page', tab => tab.on('pageerror', err => failures.push(err.message)))
-  context.on('response', r => {
-    if (r.status() >= 400) failures.push([r.status(), r.url()])
+  const diagnostics = []
+  context.on('response', response => {
+    if (response.status() < 400) return
+    const error = {
+      method: response.request().method(), status: response.status(),
+      path: new URL(response.url()).pathname, source: new URL(response.frame().url()).pathname
+    }
+    failures.push(error)
+    // Include the server error code without printing the answer, text, or body.
+    diagnostics.push(response.json().then(json => { error.code = json.code }).catch(() => {}))
   })
   const page = await context.newPage()
   const api = async path => {
@@ -267,17 +276,19 @@ try {
   await verifyWriting({ page, button, api, expect, today: raw.day })
   await verifyTrash({ page, visit, button, link, api, expect, today: raw.day })
   await verifyArtworks({ page, visit, button, link, api, expect, attempt:first })
+  await verifyCoursePractice({ page, visit, button, link, api, expect, role })
 
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })
     for (const url of ['/', '/materials', '/learning', '/learning?view=captures', '/learning?view=scratch',
       '/learning?view=outlines', '/learning?view=network', '/learning?view=strategy', '/learning?view=trash',
-      '/knowledge', '/bank', '/review', '/stats', '/time', '/plan']) {
+      '/knowledge', '/bank', '/course-practice', '/review', '/stats', '/stats?view=course', '/time', '/plan']) {
       await visit(url)
       await expect(page.getByRole('alert')).toHaveCount(0)
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url + ' @ ' + width)
     }
   }
+  await Promise.all(diagnostics)
   assert.deepEqual(failures, [])
   console.log('通过。速记检索、跳过恢复、课段与题目来源、跨窗口批量确认、复述及首答计数、订正、申论和周报。')
 } finally {

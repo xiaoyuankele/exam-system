@@ -120,6 +120,36 @@ def two_clients(desktop, phone):
     desktop.request(path, "PUT", dict(edit, summary="过时的修改"), expected=409)
     assert desktop.request(path)["summary"] == edit["summary"]
     assert phone.request("/api/scratch")["items"] == []
+    assert desktop.request("/api/course-practice/examples")["items"] == []
+    phone.request("/api/trash", auth=False, expected=401)
+    phone.request("/api/course-practice/examples", auth=False, expected=401)
+    # The built-in demo image only, never a personal note or worksheet.
+    note = phone.request(path)
+    asset = str(uuid4())
+    original = (ROOT / "backend/fixtures/dot-groups.png").read_bytes()
+    width, height = (int.from_bytes(original[n:n+4], "big") for n in (16, 20))
+    image = base64.b64encode(original).decode()
+    artwork = desktop.request("/api/artworks/" + asset, "PUT", {
+        "owner": {"kind":"note", "id":note["id"], "material_id":material["id"]},
+        "base_revision":0, "original_base64":image, "preview_base64":image,
+        "scene": {"version":1, "width":width, "height":height, "strokes":[]},
+    })
+    phone.request(artwork["original_url"], auth=False, expected=401)
+    assert phone.request(artwork["original_url"]) == original
+    block = {"kind":"drawing", "id":str(uuid4()), "text":"点阵", "asset_id":asset, "ref":None}
+    desktop.request(path, "PUT", dict(edit, base_revision=note["revision"], blocks=[block]))
+    assert phone.request(path)["blocks"] == [block]
+    for action in ("trash", "restore"):
+        data = {"action": action, "items":[{"kind":"note", "id":note["id"]}]}
+        preview = phone.request("/api/trash/preview", "POST", data)
+        assert preview["allowed"]
+        result = phone.request("/api/trash/apply", "POST", dict(data, token=preview["token"]))
+        assert result["count"] == 1
+        if action == "trash":
+            desktop.request(artwork["preview_url"], expected=404)
+            assert len(desktop.request("/api/trash")["items"]) == 1
+    assert desktop.request(artwork["preview_url"]) == original
+    assert desktop.request(path)["blocks"] == [block]
     timer = "/api/study-time/timer"
     clock_id = str(uuid4())
     desktop.request(timer, "POST", {"id": clock_id, "action": "start", "version": 0,
@@ -138,7 +168,9 @@ def two_clients(desktop, phone):
     saved = phone.request("/api/tasks/" + task["id"] + "/submission", "PUT", {"answers": {"q2": "b"}})
     result = desktop.request("/api/attempts/" + saved["attempt_id"])
     assert result["score"] == 1 and result["max_score"] == 2
-    print("两个独立 HTTPS 客户端已验证认证、同源、PDF 分段读取、笔记并发保护、计时、交卷和成绩。")
+    counts = phone.request("/api/course-practice/stats")
+    assert sum(group["total"] for group in counts.values()) == 2
+    print("两个 HTTPS 客户端已验证认证、同源、PDF、笔记冲突、画稿、回收恢复、计时、交卷和统计。")
 
 
 def verify(folder, binary, source, dist):
