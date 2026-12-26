@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import hashlib
 import ipaddress
 import os
 import plistlib
@@ -22,6 +23,8 @@ LABEL = service.LABEL + ".access"
 BASE = Path.home() / "Library/Application Support" / service.LABEL / "access"
 CONFIG = BASE / "Caddyfile"
 AGENT = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
+CACHED = Path(__file__).resolve().parents[1] / ".local-data/tools/caddy-2.11.9-macos-arm64"
+CACHED_SHA256 = "151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd"
 LAN_PORT = 9443
 SERVE_PORT = 9583
 NETWORKS = [ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
@@ -134,9 +137,35 @@ def environment(base):
             "XDG_DATA_HOME": str(base / "data"), "PATH": "/usr/bin:/bin"}
 
 
+def checked_caddy(folder):
+    file = folder / "caddy"
+    if folder.is_symlink() or file.is_symlink() or not file.is_file():
+        raise ValueError("请核对本机 Caddy 程序来源。")
+    with file.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != CACHED_SHA256:
+            raise ValueError("本机离线 Caddy 校验失败，请改用官方版本。")
+    return file
+
+
+def install_cached():
+    # Only called by explicit setup. The login service should not need Documents.
+    target = BASE / CACHED.name
+    if not target.exists():
+        with tempfile.TemporaryDirectory(dir=BASE) as tmp:
+            staging = Path(tmp) / "install"
+            staging.mkdir(mode=0o700)
+            shutil.copyfile(checked_caddy(CACHED), staging / "caddy")
+            shutil.copyfile(CACHED / "LICENSE", staging / "LICENSE")
+            checked_caddy(staging).chmod(0o700)
+            staging.rename(target)
+    return checked_caddy(target)
+
+
 def binary_path(path=None):
     installed = BASE / "caddy"
     location = path or (installed if installed.exists() else shutil.which("caddy"))
+    if not location and CACHED.is_dir():
+        return checked_caddy(CACHED)
     if not location:
         raise ValueError("未找到 Caddy。请安装官方版本，或提供 --caddy 路径。")
     return Path(location).resolve(strict=True)
@@ -164,6 +193,8 @@ def setup(args):
         service.write_private(candidate, config.encode())
         subprocess.run([str(binary), "validate", "--config", str(candidate)],
                        check=True, env=environment(BASE), timeout=25, capture_output=True)
+    if binary == CACHED / "caddy":
+        binary = install_cached()
     service.write_private(CONFIG, config.encode())
     service.write_private(BASE / "binary", str(binary).encode())
     print("已保存访问设置，入口保持关闭。请运行 start。")

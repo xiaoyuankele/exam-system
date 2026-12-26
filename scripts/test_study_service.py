@@ -130,6 +130,26 @@ class AccessTests(unittest.TestCase):
         self.launch = self.enterContext(patch.object(service, "launch"))
         self.stopped = self.enterContext(patch.object(service, "stop_job"))
 
+    def test_optional_local_tool_verified_before_and_after_copy(self):
+        cached = self.root / "cached"
+        cached.mkdir()
+        (cached / "LICENSE").write_text("license")
+        (cached / "caddy").write_bytes(b"test tool")
+        expected = hashlib.sha256(b"test tool").hexdigest()
+        with patch.multiple(access, CACHED=cached, CACHED_SHA256=expected), \
+             patch.object(access.shutil, "which", return_value=None):
+            self.assertEqual(access.binary_path(), cached / "caddy")
+            installed = access.install_cached()
+            self.assertEqual(installed.read_bytes(), b"test tool")
+            self.assertEqual(installed.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((installed.parent / "LICENSE").read_text(), "license")
+            installed.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                access.install_cached()
+            (cached / "caddy").write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                access.binary_path()
+
     def test_scoped_addresses_and_identity(self):
         for invalid in ["0.0.0.0", "127.0.0.1", "203.0.113.3", "10.0.0.0/8", "10.0.0.1\nexample"]:
             with self.assertRaises(ValueError):

@@ -61,6 +61,7 @@ backend/.venv/bin/python scripts/study_backup.py --verify .local-data/backups/da
 
 先确认本机常驻服务正常。使用带 Argon2id 的 [Caddy 官方版本](https://caddyserver.com/docs/install)（本轮验证使用 2.11.9）。脚本从 PATH 查找 Caddy，也可在设置命令后追加 `--caddy /绝对路径/caddy`。只在本机终端交互输入专用口令，建议由密码管理器生成。用户名为 `study`，请只在自己的设备上输入。授权后可读写整套个人资料。
 
+- 没有全局 Caddy 时，可使用主机上已备好的离线副本。仅支持本轮校验的 [macOS Apple 芯片 2.11.9 发行包](https://github.com/caddyserver/caddy/releases/tag/v2.11.9)。若本机存在 `.local-data/tools/caddy-2.11.9-macos-arm64/caddy` 及同目录的 LICENSE，设置私有入口时会核对程序 SHA-256 并将它们复制到用户应用目录。第三方二进制不进入仓库。其他主机可按上面的官方说明自行安装。
 - 保持日常服务只监听 `127.0.0.1:5173`。不要把此端口直接转发给局域网、路由器或公网。不要开启 Funnel。
 - 只选以下一种模式。配置与启动分开，设置完成后仍需执行 start。私有入口独立于页面上的临时手机上传码。
 - 访问设置、口令摘要和局域网证书保存在当前用户的 `~/Library/Application Support/io.github.xiaoyuankele.exam-system/access/`。不要把该目录加入仓库或发给别人。
