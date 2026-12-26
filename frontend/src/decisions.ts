@@ -55,6 +55,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   let since: number | null = null
   let delay: number | undefined
   let stopped = false
+  let submitting = false
   let reloading = false
   let recovering = 0
 
@@ -101,7 +102,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   function change(id: string, fields: Partial<Decision>) {
-    if (failed.get(id)?.stale || stopped || expired()) return
+    if (failed.get(id)?.stale || stopped || submitting || expired()) return
     records.set(id, { ...get(id), ...fields })
     dirty.add(id)
     remember()
@@ -219,7 +220,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   function recover() {
-    if (stopped || expired() || recovering) return
+    if (stopped || submitting || expired() || recovering) return
     const pending = Array.from(dirty).filter(id => !failed.get(id)?.stale)
     if (!pending.length) return
     recovering = pending.length
@@ -233,7 +234,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   function resume() {
-    if (current && !document.hidden && since === null && !stopped) since = performance.now()
+    if (current && !document.hidden && since === null && !stopped && !submitting) since = performance.now()
   }
 
   function visit(id: string) {
@@ -284,10 +285,18 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
 
   async function submitReady() {
     pause()
+    // Keep this snapshot fixed even across visibilitychange and pageshow.
+    submitting = true
     for (const id of dirty) if (!await flush(id)) return null
     if (!await checkVersions()) return null
     return Object.fromEntries(Array.from(records).flatMap(([id, row]) =>
       row.version > 0 ? [[id, row.version]] : []))
+  }
+
+  function finishSubmission(final:boolean) {
+    if(final) stopped=true
+    submitting=false
+    if(!stopped)resume()
   }
 
   async function reload(id: string) {
@@ -313,7 +322,7 @@ export function createDecisions(task: Task, initial: Decision[], legacy: Answers
   }
 
   return {
-    get, change, select, mark, visit, leave, resume, submitReady, checkVersions, flush, reload, expired, recover,
+    get, change, select, mark, visit, leave, finishSubmission, submitReady, checkVersions, flush, reload, expired, recover,
     get recovering() { return recovering },
     get error() {
       const id = failed.keys().next().value

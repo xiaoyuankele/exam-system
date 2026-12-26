@@ -9,6 +9,7 @@ import {
 } from '../api'
 import { RecordDialog } from '../learning/RecordDialog'
 import { useCapture } from '../capture/CaptureProvider'
+import { courseUrl } from '../course/Contact'
 import { TrashButton } from '../trash/Controls'
 import { binUrl, useTrashChanges } from '../trash/lifecycle'
 import { conceptUrl, localDay } from '../learning/summary'
@@ -287,6 +288,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
         <a className="reader-notes" href={materialUrl(material.id)+'?note=list&at='+position}
           onClick={e=>{e.currentTarget.href=materialUrl(material.id)+'?note=list&at='+capture()}}>课程笔记</a>
         {material.kind==='pdf' && <button onClick={()=>setExtracting(true)}><ScanText/>提取例题</button>}
+        {material.kind==='pdf' && <a href={courseUrl(material.id)}>讲义专项</a>}
         <button onClick={()=>{setEditNotice('');setEditing(material)}}><FilePenLine/>编辑资料</button>
         {!extracting && <TrashButton compact target={{kind:'material',id:material.id}} disabled={busy || exporting || running || linking || !!pending}
           after={()=>location.replace('/materials')}/>}

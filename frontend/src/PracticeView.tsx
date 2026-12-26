@@ -12,6 +12,7 @@ import { PaperSheet } from './paper/PaperSheet'
 import { PaperPhotos } from './paper/PaperPhotos'
 import { kinds } from './performance'
 import { ReviewBar } from './review/ReviewBar'
+import { CourseStats } from './course/Contact'
 import { ReviewDetail } from './review/ReviewDetail'
 import { questionLabel } from './review/markdown'
 import { useCapture } from './capture/CaptureProvider'
@@ -319,6 +320,10 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
       {expiresAt !== undefined && !finished && <MockCountdown expiresAt={expiresAt} saving={Boolean(decisions?.saving)} recovering={decisions?.recovering ?? 0}
         issue={Boolean(issue || annotationControls?.error)} />}
       {kind === 'mock' && attempt && <MockCredit attempt={attempt} />}
+      {attempt && task.is_course_practice && <>
+        <a className="learn-back" href="/course-practice">返回讲义专项</a>
+        <CourseStats task={task.id}/>
+      </>}
       {kind === 'paper' && <div className="switch-group paper-tabs" role="group" aria-label="纸卷视图">
         {tabs.map(({ id, label }) => <button type="button" key={id} aria-pressed={tab === id}
           disabled={busy || blocked} onClick={() => switchTab(id)}>{label}</button>)}

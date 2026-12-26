@@ -434,6 +434,14 @@ test('手机冷启动截取后在画布核对底图像素，笔画与文字随�
     await btn(page,'撤销').click()
     expect(await pixel()).toEqual([255,0,0,255])
     await expect(btn(page,'插入课程笔记')).toBeInViewport({ratio:1})
+    for(const mode of ['capture','new']){
+      const select=page.getByLabel('截图保存到')
+      await select.selectOption(mode)
+      expect(await select.evaluate(el=>el.clientWidth)).toBeGreaterThanOrEqual(88)
+      const action=btn(page,mode==='new'?'插入课程笔记':'保存到速记')
+      await expect(action).toBeInViewport({ratio:1})
+      expect(await action.evaluate(el=>el.clientHeight)).toBeLessThanOrEqual(50)
+    }
     await page.keyboard.press('Escape')
     await btn(page,'放弃画稿').click()
   }

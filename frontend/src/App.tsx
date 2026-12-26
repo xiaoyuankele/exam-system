@@ -19,6 +19,7 @@ import { errorMessage, useRead } from './useRead'
 import { readUnsubmittedAnnotation, useAnnotations } from './useAnnotations'
 
 const KnowledgeView = lazy(() => import('./knowledge/KnowledgeView'))
+const CoursePractice = lazy(() => import('./course/CoursePractice'))
 const answerDraftKey = (taskId: string) => 'exam.practice.v1:' + taskId
 
 function SavedAttempt({ task, id, notice }: { task: Task, id: string, notice?: string }) {
@@ -116,6 +117,7 @@ function EditableTask({ task, initial, annotations, onConflict, onSubmitted, exp
   async function submit() {
     if (submitting.current || decisions.expired()) return
     submitting.current = true
+    let final = false
     setBusy(true)
     setSubmissionError(null)
     try {
@@ -123,6 +125,7 @@ function EditableTask({ task, initial, annotations, onConflict, onSubmitted, exp
       const versions = await decisions.submitReady()
       if (!versions || decisions.expired()) return
       const result = await submitTask(task.id, decisions.answers, versions)
+      final = true
       onSubmitted(result.attempt_id)
     } catch (error) {
       if (error instanceof ApiError && error.code === 'stale_decision') {
@@ -132,13 +135,14 @@ function EditableTask({ task, initial, annotations, onConflict, onSubmitted, exp
           setSubmissionError('读取其他窗口的记录失败。' + errorMessage(cause))
         }
       } else if (error instanceof ApiError && error.status === 409) {
+        final = true
         onConflict()
       } else {
         setSubmissionError(errorMessage(error))
       }
     } finally {
       submitting.current = false
-      decisions.resume()
+      decisions.finishSubmission(final)
       setBusy(false)
     }
   }
@@ -224,6 +228,9 @@ export function App() {
   if (path === '/plan') return <Shell section="plan"><Planner /></Shell>
   if (path === '/today') return <TaskPage />
   if (path === '/bank') return <Shell section="bank"><BankView /></Shell>
+  if (path === '/course-practice') return <Shell section="course">
+    <Suspense fallback={<p role="status">正在读取讲义例题…</p>}><CoursePractice/></Suspense>
+  </Shell>
   if (path === '/review') return <Shell section="review"><ReviewHistory /></Shell>
   if (path === '/stats') return <Shell section="stats"><StatsView /></Shell>
   if (path === '/time') return <Shell section="time"><StudyTimeView /></Shell>

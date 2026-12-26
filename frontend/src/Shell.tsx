@@ -10,7 +10,7 @@ const pages = {
   home: '今日任务', plan: '备考计划', time: '备考时间', learning: '学习中心',
   bank: '题库', review: '历次复盘', today: '今日任务', submitted: '作答复盘', practice: '自选练习',
   stats: '学习统计', mock: '限时模考', paper: '纸卷作答',
-  materials: '课程与讲义', knowledge: '知识地图',
+  materials: '课程与讲义', course:'讲义专项练习', knowledge: '知识地图',
 }
 type Section = keyof typeof pages
 
@@ -33,7 +33,7 @@ const groups = [
 ] as const
 
 export function Shell({ section, children }: { section: Section, children: ReactNode }) {
-  const active = section === 'today' ? 'home' : ['practice', 'mock', 'paper'].includes(section) ? 'bank' : section === 'submitted' ? 'review' : section
+  const active = section === 'today' ? 'home' : ['practice', 'mock', 'paper','course'].includes(section) ? 'bank' : section === 'submitted' ? 'review' : section
   const [search, setSearch] = useState(false)
   const previous = useRef<HTMLElement | null>(null)
   const more = useRef<HTMLButtonElement>(null)

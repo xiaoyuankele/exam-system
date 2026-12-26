@@ -1,0 +1,30 @@
+.course-options { padding:10px 0; display:grid; gap:8px; }
+.course-options .course-status small,.course-mark .course-status small { display:inline; }
+.match-dialog { margin-top:14px; font:15px/1.65 var(--sans); }
+.match-dialog fieldset { margin:14px 0; padding:0; border:none; min-width:0; }
+.match-original { padding:12px 16px; display:grid; gap:3px; background:var(--wash); border-radius:7px; margin:12px 0; }
+.match-original strong,.match-row b { font:650 17px/1.55 var(--serif); }
+.match-dialog .match-row,.match-dialog .match-check {
+  display:flex; align-items:flex-start; gap:10px; padding:12px 6px; cursor:pointer; font-size:15px; font-weight:400;
+}
+.match-row { border-block-start:1px solid var(--line); }
+.match-dialog .match-row:has(input:checked) { background:var(--wash); box-shadow:inset 3px 0 var(--bronze); }
+.match-dialog .match-row input[type=radio],.match-dialog .match-check input {
+  margin:2px 0 0; flex:none; width:19px; height:19px; accent-color:var(--accent);
+}
+.match-row > span { display:grid; gap:4px; font-size:15px; min-width:0; }
+.match-row em { font:14px/1.6 var(--sans); color:var(--accent); }
+.match-dialog .match-delta { padding:12px; border-left:3px solid var(--bronze); background:var(--hint); color:var(--ink); }
+.match-delta :is(strong,span) { display:block; }
+.match-delta span { font-size:14px; color:var(--accent-strong); margin-block:4px; }
+.match-delta b { display:block; color:var(--seal); font:650 16px/1.7 var(--sans); font-variant-numeric:tabular-nums; }
+.match-dialog :is(strong,span) { white-space:pre-wrap; }
+.match-dialog .match-images img { display:block; max-width:100%; max-height:50dvh; object-fit:contain; }
+.match-class { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.match-dialog > .primary { display:block; margin:12px 0 0 auto; }
+.match-dialog .learn-form input:not([type=checkbox],[type=radio]),.match-dialog .learn-form select { width:100%; min-width:0; }
+.match-dialog > [role=alert] { color:var(--rust); }
+@media(max-width:500px){
+  .match-class { grid-template-columns:minmax(0,1fr); }
+  .match-dialog .match-check { padding-inline:0; }
+}

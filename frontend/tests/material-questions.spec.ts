@@ -256,6 +256,8 @@ test('先核对再写入，同页重复不重复收录，不同出处信息保�
   await desk(page).getByRole('button',{name:/待核对.*第2页 · 本机/}).click()
   await btn(page,'确认收录').click()
   await expect(desk(page)).toContainText('未重复保存')
+  await expect(desk(page)).toContainText('若同页两题依赖的图或材料不同，请在新题题干补充可辨认的材料条件后重新收录')
+  await expect(btn(page,'确认收录')).toBeVisible()
   await extract(page)
   await desk(page).getByRole('button',{name:/待核对.*第2页 · 本机/}).click()
   await field(page,'印刷题号').fill('9')

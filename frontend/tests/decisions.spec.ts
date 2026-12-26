@@ -1,6 +1,54 @@
 import { expect, test } from '@playwright/test'
 import { confirmSubmission, mockApi } from './fixtures'
 
+for(const fail of [false,true])test('交卷中切换可见性不追加计时请求，'+(fail?'失败后继续计时':'成功后保持定稿'),async({page})=>{
+  const api=await mockApi(page)
+  await page.clock.install()
+  let finish!:()=>void
+  const wait=new Promise<void>(resolve=>{finish=resolve})
+  const late:number[]=[]
+  let sending=false
+  await page.route('**/api/tasks/practice/decisions/q1',route=>{
+    if(!sending)return route.fallback()
+    late.push(route.request().postDataJSON().seconds)
+    return route.fulfill({status:409,json:{code:'decisions_locked',message:'作答已定稿'}})
+  })
+  api.onSubmit=async(route,answers)=>{
+    sending=true
+    await wait
+    if(fail){
+      sending=false
+      return route.fulfill({status:503,json:{message:'交卷未完成'}})
+    }
+    api.savedAnswers=answers
+    return route.fulfill({json:{attempt_id:'result'}})
+  }
+  await page.goto('/today')
+  await page.getByRole('radio',{name:'圆形'}).check()
+  await page.clock.fastForward(920)
+  await confirmSubmission(page)
+  await expect.poll(()=>sending).toBe(true)
+  const seconds=api.decisions.get('practice/q1')!.seconds!
+  const toggle=(hidden:boolean)=>page.evaluate(value=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },hidden)
+  await toggle(true)
+  await toggle(false)
+  await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
+  await page.clock.fastForward(2200)
+  await toggle(true)
+  await toggle(false)
+  finish()
+  if(fail){
+    await expect(page.getByText(/交卷未完成/)).toBeVisible()
+    await page.clock.fastForward(2400)
+    await toggle(true)
+    await expect.poll(()=>api.decisions.get('practice/q1')!.seconds).toBeGreaterThanOrEqual(seconds+2)
+  }else await expect(page.getByRole('heading',{name:'本次成绩'})).toBeVisible()
+  expect(late).toEqual([])
+})
+
 test('逐题记录选择、标记、思路与可见秒数，输入时不翻题，交卷后只读回看', async ({ page }) => {
   const api = await mockApi(page)
   await page.clock.install()

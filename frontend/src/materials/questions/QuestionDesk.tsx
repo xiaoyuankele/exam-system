@@ -4,13 +4,15 @@ import { ApiError, type MaterialInfo } from '../../api'
 import { confirmExample, listExamples, patchExample, type Result, type Saved } from '../../api/materialQuestions'
 import { errorMessage } from '../../useRead'
 import PdfPage from '../PdfPage'
-import { announceChange } from '../metadata'
+import { announceChange, useMaterialChanges } from '../metadata'
 import { BatchTrash, TrashButton } from '../../trash/Controls'
 import { Gallery } from '../../art/Drawings'
 import { useTrashChanges } from '../../trash/lifecycle'
 import { keepDrafts, newDraft, readDrafts, sameCandidate, type Draft } from './drafts'
 import { ExtractionPanel } from './ExtractionPanel'
 import ExampleEditor from './ExampleEditor'
+import { duplicateTip } from '../../course/LinkExample'
+import { courseUrl } from '../../course/Contact'
 import './questions.css'
 
 function asDraft(item:Saved):Draft {
@@ -84,6 +86,7 @@ export default function QuestionDesk({material,current,close}: {
     } finally { if(version===request.current) setLoading(false) }
   },[id])
   const refresh=useCallback(()=>{void load().catch(()=>{})},[load])
+  useMaterialChanges(()=>{if(!locked)refresh()})
   useEffect(()=>{refresh()},[refresh])
   useTrashChanges(({items})=>{
     if(items.some(t=>t.kind==='example' || t.kind==='material' && t.id===id)) {
@@ -154,6 +157,16 @@ export default function QuestionDesk({material,current,close}: {
     setNotice('')
   }
 
+  function updated(item:Saved,message:string) {
+    ++request.current
+    setLoading(false)
+    setSaved(old=>old.map(row=>row.id===item.id?item:row))
+    setDrafts(old=>old.filter(d=>d.id!==item.id))
+    setNotice(message)
+    announceChange()
+    refresh()
+  }
+
   async function save(draft:Draft) {
     if (saving || draft.page!==page) return
     setSaving(true)
@@ -169,13 +182,14 @@ export default function QuestionDesk({material,current,close}: {
       if (base?.question_id || item.question_id) announceChange()
       setLoading(false)
       setSaved(old=>old.some(d=>d.id===item.id) ? old.map(d=>d.id===item.id?item:d) : [...old,item])
-      if (existing && (!sameCandidate(candidate,item.candidate) || item.question_id!==question_id)) {
-        setNotice('本页已有这道例题。原收录信息未更改，手稿已保留，请在已确认清单中核对。')
+      if (existing) {
+        const same=sameCandidate(candidate,item.candidate) && item.question_id===question_id
+        setNotice((same?'本页已收录，未重复保存。':'本页已有这道例题。原收录信息未更改。')+'手稿已保留，请在已确认清单中核对。'+duplicateTip)
         return
       }
       discard(draft)
       setSelected(item.id)
-      setNotice(existing ? '本页已收录，未重复保存。' : base ? '已保存修改。' : '例题已收录到讲义。')
+      setNotice(base ? '已保存修改。' : '例题已收录到讲义。')
     } finally { setSaving(false) }
   }
 
@@ -231,6 +245,7 @@ export default function QuestionDesk({material,current,close}: {
           <h4>待核对 · {pending.length}</h4>
           {!!pending.length && <div>{pending.map(entry)}</div>}
           <div className="learn-row"><h4>已确认 · {confirmed.length}</h4>
+            <a className="learn-link" href={courseUrl(id)}>本讲义组卷</a>
             <button className="learn-link" disabled={loading || saving} onClick={refresh}>{loading?'正在读取…':'刷新清单'}</button></div>
           {!!confirmed.length && <div>{confirmed.map(entry)}</div>}
         </div>
@@ -239,11 +254,11 @@ export default function QuestionDesk({material,current,close}: {
             title:d.candidate.stem,detail:'第 '+d.page+' 页',disabled:drafts.includes(d)}))}/>
           {active?.base && <TrashButton target={{kind:'example',id:active.id}} disabled={locked || loading || !!error || drafts.includes(active)}/>}
         </div>}
-        {notice && <p role="status" className="notice">{notice}</p>}
+        {notice && <p id="example-updated" tabIndex={-1} role="status" className="notice">{notice}</p>}
         <div ref={editor} className="example-editor" tabIndex={-1}>
           {target ? !loading && !error && <p role="alert">找不到这道已收录例题，请从清单重新选择。</p>
           : active ? <ExampleEditor key={active.id} draft={active} saved={saved.find(s=>s.id===active.id)} edit={edit}
-            discard={()=>discard(active)} locked={saving} save={save} reload={load}/>
+            discard={()=>discard(active)} locked={saving} save={save} reload={load} module={material.module} updated={updated}/>
             : <p className="example-empty">第 {page} 页暂无例题。可点「本机提取」，也可以对照原页手动录题。</p>}
           {active?.base && <Gallery key={'art:'+active.id} owner={{kind:'example',id:active.id}}/>}
         </div>

@@ -249,6 +249,7 @@ export function BankView() {
   return (
     <>
       <div className="bank-heading"><h1>题库</h1>
+        <a href="/course-practice">讲义专项</a>
         <button className="secondary" aria-expanded={importing} onClick={() => setImporting(!importing)}>
           <FilePlus2 size={17} />{importing ? '收起导入' : '导入试卷'}</button>
       </div>

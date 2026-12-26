@@ -1514,6 +1514,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/materials/{material_id}/questions/{item_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Matches */
+        get: operations["matchMaterialQuestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}/questions/{item_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publishMaterialQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/course-practice/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Examples */
+        get: operations["listCourseExamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/course-practice/exposures/{example_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Exposure */
+        put: operations["setCourseExposure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/course-practice/sets/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create */
+        put: operations["createCoursePractice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/course-practice/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats */
+        get: operations["getCoursePracticeStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trash": {
         parameters: {
             query?: never;
@@ -2392,6 +2494,81 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** CourseCounts */
+        CourseCounts: {
+            /** Total */
+            total: number;
+            /** Correct */
+            correct: number;
+            /** Unanswered */
+            unanswered: number;
+        };
+        /** CourseExample */
+        CourseExample: {
+            item: components["schemas"]["SavedQuestion"];
+            /** Course */
+            course: string;
+            /** Teacher */
+            teacher: string;
+            /** Chapter */
+            chapter: string;
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topic */
+            topic: string;
+            /** Paper */
+            paper: string | null;
+            /** Question Type */
+            question_type: ("single" | "multiple" | "variable" | "judgment" | "written") | null;
+            /** Number */
+            number: number | null;
+            /**
+             * Exposure
+             * @enum {string}
+             */
+            exposure: "unknown" | "unseen" | "taught" | "known";
+        };
+        /** CourseExamples */
+        CourseExamples: {
+            /** Items */
+            items: components["schemas"]["CourseExample"][];
+        };
+        /** CourseExposure */
+        CourseExposure: {
+            /** Base Revision */
+            base_revision: number;
+            /**
+             * Exposure
+             * @enum {string}
+             */
+            exposure: "unknown" | "unseen" | "taught";
+        };
+        /** CourseMatch */
+        CourseMatch: {
+            question: components["schemas"]["BankQuestion"];
+            /** Options */
+            options: components["schemas"]["CourseOption"][];
+            /** Score */
+            score: number;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "exact" | "similar";
+            /** Year */
+            year: number | null;
+            /** Reasons */
+            reasons: string[];
+        };
+        /** CourseMatches */
+        CourseMatches: {
+            /** Revision */
+            revision: number;
+            /** Items */
+            items: components["schemas"]["CourseMatch"][];
+        };
         /** CourseNote */
         CourseNote: {
             /** Title */
@@ -2483,6 +2660,74 @@ export interface components {
             items: components["schemas"]["CourseNote"][];
             /** Total */
             total: number;
+        };
+        /** CourseOption */
+        CourseOption: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** CoursePublish */
+        CoursePublish: {
+            /** Base Revision */
+            base_revision: number;
+            /** Answer */
+            answer: string;
+            /** Explanation */
+            explanation: string;
+            /** Module */
+            module: string;
+            /** Category */
+            category: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Passage */
+            passage?: string | null;
+            /** Figure Id */
+            figure_id?: string | null;
+        };
+        /** CoursePublished */
+        CoursePublished: {
+            item: components["schemas"]["SavedQuestion"];
+            /** Question Id */
+            question_id: string;
+            /** Existing */
+            existing: boolean;
+        };
+        /** CourseSelection */
+        CourseSelection: {
+            /** Example Id */
+            example_id: string;
+            /** Revision */
+            revision: number;
+            /** Question Id */
+            question_id: string;
+        };
+        /** CourseSet */
+        CourseSet: {
+            /** Items */
+            items: components["schemas"]["CourseSelection"][];
+        };
+        /** CourseSetResult */
+        CourseSetResult: {
+            /** Task Id */
+            task_id: string;
+            /** Count */
+            count: number;
+            /** Duplicates */
+            duplicates: number;
+        };
+        /** CourseStats */
+        CourseStats: {
+            taught: components["schemas"]["CourseCounts"];
+            independent: components["schemas"]["CourseCounts"];
+            other: components["schemas"]["CourseCounts"];
         };
         /** Decision */
         Decision: {
@@ -4212,6 +4457,18 @@ export interface components {
             material_title: string;
             /** Page */
             page: number;
+            /**
+             * Exposure
+             * @default unknown
+             * @enum {string}
+             */
+            exposure: "unknown" | "unseen" | "taught" | "known";
+            /**
+             * Exposure Label
+             * @default unknown
+             * @enum {string}
+             */
+            exposure_label: "unknown" | "unseen" | "taught";
             candidate: components["schemas"]["Candidate"];
             /** Question Id */
             question_id: string | null;
@@ -4635,6 +4892,8 @@ export interface components {
              * @enum {string}
              */
             kind: "practice" | "mock" | "paper";
+            /** Is Course Practice */
+            is_course_practice?: boolean;
             /** Started At */
             started_at?: string | null;
             /** Deadline */
@@ -10104,6 +10363,420 @@ export interface operations {
                 };
             };
             /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    matchMaterialQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMatches"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publishMaterialQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoursePublish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoursePublished"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listCourseExamples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseExamples"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setCourseExposure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                example_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseExposure"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedQuestion"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createCoursePractice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseSetResult"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCoursePracticeStats: {
+        parameters: {
+            query?: {
+                task_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseStats"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

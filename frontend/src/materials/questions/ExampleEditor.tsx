@@ -4,6 +4,7 @@ import type { Candidate, Saved } from '../../api/materialQuestions'
 import { errorMessage, useRead } from '../../useRead'
 import { letters, rebase, sameCandidate, updateOption, type Draft } from './drafts'
 import { RelatedNotes } from '../notes/RelatedNotes'
+import LinkExample, {duplicateTip} from '../../course/LinkExample'
 
 function BankPicker({id, choose}: {id:string|null,choose:(id:string,label:string)=>void}) {
   const {state,retry}=useRead(listBankQuestions)
@@ -34,7 +35,8 @@ function Version({item}:{item:Saved}) {
   </div>
 }
 
-export default function ExampleEditor({draft,saved,locked,edit,discard,save,reload}: {
+export default function ExampleEditor({draft,saved,locked,edit,discard,save,reload,module,updated}: {
+  module:string,updated:(item:Saved,message:string)=>void
   draft:Draft, saved?:Saved, locked:boolean, edit:(draft:Draft)=>void, discard:()=>void,
   save:(draft:Draft)=>Promise<void>, reload:()=>Promise<Saved[]>
 }) {
@@ -59,7 +61,7 @@ export default function ExampleEditor({draft,saved,locked,edit,discard,save,relo
       await save(draft)
       setPicker(false)
     } catch (cause) {
-      setError(errorMessage(cause))
+      setError(errorMessage(cause)+(cause instanceof ApiError && cause.status===409?' '+duplicateTip:''))
       if (cause instanceof ApiError && cause.status===409) {
         if (base && cause.code!=='source_conflict' && cause.code!=='stale_question') setConflict(true)
         else { setPicker(false);void reload().catch(()=>{}) }
@@ -84,6 +86,9 @@ export default function ExampleEditor({draft,saved,locked,edit,discard,save,relo
     </div>
     {(c.needs_figure || c.warnings.length>0) && <p className="example-warnings">
       {c.needs_figure && '请对照 PDF 原页核对图表。'}{c.warnings.join(' · ')}</p>}
+    {base && <LinkExample item={base} module={module} disabled={changed || stale || locked}
+      link={async question_id=>{await save({...draft,question_id});setPicker(false);setQuestion('')}}
+      update={(item,message)=>{updated(item,message);setQuestion('');setPicker(false)}}/>}
     <fieldset className="learn-form" disabled={locked || stale}>
       <label>题干<textarea aria-label="题干" rows={4} value={c.stem} onChange={e=>update({...c,stem:e.target.value})}/></label>
       <div className="example-options">{letters.map(letter=><label key={letter}>

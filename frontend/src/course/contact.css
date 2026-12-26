@@ -1,0 +1,16 @@
+.course-status { font: 600 14px/1.6 var(--sans); color: var(--accent); }
+.course-status[data-value="unknown"] { color:var(--muted); font-weight:400; }
+.course-status[data-value="taught"] { color:var(--seal); }
+.course-status small { font:400 13px var(--sans); }
+.course-mark { margin-top:16px; }
+.course-stats { margin:18px 0; padding:clamp(14px,2.5vw,24px); border-block:1px solid var(--line); background:var(--paper); color:var(--ink); overflow-wrap:anywhere; }
+.course-stats h2 { margin:0; font:650 21px/1.5 var(--serif); }
+.course-stats dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:14px 0; gap:10px 15px; }
+.course-stats dt,.course-stats p,.course-stats summary { color:var(--muted); font:14px/1.7 var(--sans); margin:0; }
+.course-stats dd { margin:0; font-size:15px; font-variant-numeric:tabular-nums; }
+.course-stats dd b { font:700 22px var(--serif); }
+.course-stats summary { margin-top:6px; color:var(--accent); cursor:pointer; }
+@media(max-width:760px) {
+  .course-stats dl { grid-template-columns:1fr; gap:4px; }
+  .course-stats dl div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; justify-content:space-between; }
+}

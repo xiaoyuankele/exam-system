@@ -7,6 +7,7 @@ import { levels, levelNames } from './Classification'
 import { groupBy, kinds, modes, originalUrl, summarize } from './performance'
 import { duration } from './studyTime'
 import { errorMessage, useRead } from './useRead'
+import { CourseStats } from './course/Contact'
 import './learning/chapter.css'
 import './stats.css'
 
@@ -177,14 +178,18 @@ function Breakdown({ rows, trail, setTrail }: {
 
 export function StatsView() {
   const [trail, setTrail] = useState<string[]>([])
-  const weekly = new URLSearchParams(location.search).get('view') === 'week'
+  const view = new URLSearchParams(location.search).get('view')
+  const weekly = view==='week'
+  const course = view==='course'
   return <div className="stats-page">
     <header className="chapter-heading report-heading"><h1>学习统计</h1></header>
     <nav className="report-tabs" aria-label="统计视图">
-      <a href="/stats" aria-current={!weekly ? 'page' : undefined}>作答统计</a>
+      <a href="/stats" aria-current={!weekly && !course ? 'page' : undefined}>作答统计</a>
       <a href="/stats?view=week" aria-current={weekly ? 'page' : undefined}>每周回顾</a>
+      <a href="/stats?view=course" aria-current={course?'page':undefined}>听讲与独立新题</a>
     </nav>
-    {weekly ? <Suspense fallback={<p role="status">正在加载周回顾…</p>}><WeeklyReport /></Suspense> : <PerformanceData>{rows => {
+    {course ? <><CourseStats/><a className="learn-back" href="/course-practice">去讲义专项练习</a></> :
+      weekly ? <Suspense fallback={<p role="status">正在加载周回顾…</p>}><WeeklyReport /></Suspense> : <PerformanceData>{rows => {
       const practice = rows.filter(row => row.question_type !== 'written')
       const written = rows.filter(row => row.question_type === 'written')
       return <>
