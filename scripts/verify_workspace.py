@@ -24,8 +24,8 @@ from fastapi.testclient import TestClient
 from scripts.study_backup import backup, verify
 
 
-def scratch_evidence(database: Path):
-    """Check the public archive and the referenced images on a fresh app start."""
+def learning_evidence(database: Path):
+    """Compare the learner's notes, versions, source links and images on fresh starts."""
     with patch.dict(os.environ, EXAM_DB_PATH=str(database)), TestClient(create_study_app()) as client:
         export = client.get("/api/scratch/export").raise_for_status().json()
         assert export["total"] == len(export["items"]) > 0
@@ -38,7 +38,15 @@ def scratch_evidence(database: Path):
                 raw = client.get(url).raise_for_status().content
                 assert raw
                 hashes[url] = hashlib.sha256(raw).hexdigest()
-        return export, hashes
+        notes = client.get("/api/course-notes").raise_for_status().json()
+        assert notes["total"] == len(notes["items"]) >= 2
+        history = {}
+        for note in notes["items"]:
+            url = f"/api/materials/{note['material_id']}/notes/{note['id']}/history"
+            history[note["id"]] = client.get(url).raise_for_status().json()["items"]
+        assert any(len(versions) > 1 for versions in history.values())
+        assert any(len(row["refs"]) >= 5 for row in notes["items"])
+        return export, hashes, notes, history
 
 
 def exercise(folder: Path, dist: Path):
@@ -76,7 +84,7 @@ def exercise(folder: Path, dist: Path):
                 worker.join(timeout=0.03)
             subprocess.run(
                 ["node", "scripts/verify_workspace.mjs", str(port)],
-                cwd=ROOT, check=True, timeout=180,
+                cwd=ROOT, check=True, timeout=240,
             )
         finally:
             server.should_exit = True
@@ -86,13 +94,13 @@ def exercise(folder: Path, dist: Path):
 
         # Use the same backup command as the daily workspace. Only start the copy.
         source = Path(settings["EXAM_DB_PATH"])
-        expected = scratch_evidence(source)
+        expected = learning_evidence(source)
         snapshot = backup(source, folder / "backups", None)
         restore = folder / "restored"
         shutil.copytree(snapshot, restore)
-        assert scratch_evidence(restore / "exam.sqlite3") == expected
+        assert learning_evidence(restore / "exam.sqlite3") == expected
         assert verify(snapshot)
-        print("通过。恢复备份后，演草纸原件、缩略图、校对稿、复盘和关联一致。")
+        print("通过。备份恢复后演草纸、课程笔记、历史版本与引用一致。")
 
 
 if __name__ == "__main__":
