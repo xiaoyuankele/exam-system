@@ -8,6 +8,7 @@ import { verifyQuestionSources } from './verify_question_sources.mjs'
 import { verifyScratch } from './verify_scratch.mjs'
 import { verifyCourseNotes } from './verify_course_notes.mjs'
 import { verifyWriting } from './verify_writing.mjs'
+import { verifyTrash } from './verify_trash.mjs'
 import { verifyOutlines } from './verify_outlines.mjs'
 
 const require = createRequire(resolve('frontend/package.json'))
@@ -263,11 +264,12 @@ try {
   await verifyScratch({ page, visit, button, link, api, expect, conceptId: related[0].id, today: raw.day })
   await verifyCourseNotes({ page, visit, button, link, api, expect, today: raw.day, detailedId: lesson.id })
   await verifyWriting({ page, button, api, expect, today: raw.day })
+  await verifyTrash({ page, visit, button, link, api, expect, today: raw.day })
 
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })
     for (const url of ['/', '/materials', '/learning', '/learning?view=captures', '/learning?view=scratch',
-      '/learning?view=outlines', '/learning?view=network', '/learning?view=strategy',
+      '/learning?view=outlines', '/learning?view=network', '/learning?view=strategy', '/learning?view=trash',
       '/knowledge', '/bank', '/review', '/stats', '/time', '/plan']) {
       await visit(url)
       await expect(page.getByRole('alert')).toHaveCount(0)
