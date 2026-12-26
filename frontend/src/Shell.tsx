@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { WorkspaceSearch } from './WorkspaceSearch'
 import { TrashProvider } from './trash/Controls'
+import { BoardHost } from './art/Drawings'
 import { CaptureProvider, QuickNoteButton } from './capture/CaptureProvider'
 import { BookOpen, BookOpenCheck, CalendarDays, ChartNoAxesCombined, Clock3, Ellipsis, History, House, LibraryBig, Map, Presentation, Search } from 'lucide-react'
 import './shell.css'
@@ -66,7 +67,7 @@ export function Shell({ section, children }: { section: Section, children: React
     document.title = pages[section] + ' · 备考手记'
   }, [section])
   return (
-    <CaptureProvider><TrashProvider><div className="study-shell">
+    <CaptureProvider><TrashProvider><BoardHost><div className="study-shell">
       <a className="skip-link" href="#workspace">跳到正文</a>
       <header className="side-rail">
         <a href="/" className="wordmark">
@@ -104,6 +105,6 @@ export function Shell({ section, children }: { section: Section, children: React
         {children}
       </main>
       {search && <WorkspaceSearch close={close} />}
-    </div></TrashProvider></CaptureProvider>
+    </div></BoardHost></TrashProvider></CaptureProvider>
   )
 }

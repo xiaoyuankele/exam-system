@@ -1,6 +1,9 @@
 import { lazy, Suspense, useRef, useState, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, Copy, GripVertical, PencilLine, Plus, Trash2 } from 'lucide-react'
-import type { Block, Source } from '../api/courseNotes'
+import { imageUrl, type Block, type Source } from '../api/courseNotes'
+import type { MaterialInfo } from '../api'
+import { OpenBoard } from '../art/Drawings'
+import type { useWriter } from '../materials/notes/useWriter'
 import { identity, makeBlock, refKey, type Content } from '../materials/notes/notes'
 import { SourcePicker } from '../materials/notes/Sources'
 import { BlockView, DocumentView } from './BlockView'
@@ -8,14 +11,15 @@ import { blankTable } from './Table'
 import { useImages, type Slot } from './Images'
 
 const MathBox=lazy(()=>import('./MathBox'))
+const PdfPicker=lazy(()=>import('../art/PdfPicker'))
 const flow='读题 --> 判断条件\n判断条件 -->|是| 代入\n判断条件 -->|否| 重新列式'
 const marks={标题:['## ',''],加粗:['**','**'],斜体:['*','*'],列表:['- ',''],引用:['> ','']}
 const names={plain:'文本',markdown:'Markdown',formula:'独立公式',table:'表格',image:'图片',flow:'流程图',
-  scratch:'演草纸',knowledge:'知识考点'}
+  drawing:'手绘画板',pdf:'讲义截图',scratch:'演草纸',knowledge:'知识考点'}
 type Command=keyof typeof names
 type Edit=(patch:Partial<Content>|((v:Content)=>Partial<Content>))=>void
 const textBlock=(b:Block)=>b.kind==='plain'||b.kind==='markdown'
-const labels={plain:'文本原稿',markdown:'Markdown 源码',formula:'LaTeX 原稿',image:'图片说明',reference:'引用旁注'}
+const labels={plain:'文本原稿',markdown:'Markdown 源码',formula:'LaTeX 原稿',image:'图片说明',drawing:'画稿说明',reference:'引用旁注'}
 const blank:Slot={id:'',offset:-1,raw:''}
 
 // Only the block that contains the caret is split. Everything else retains its ID.
@@ -35,9 +39,12 @@ function place(v:Content,slot:Slot,add:Block[]) {
   return list
 }
 
-interface Props {mid:string,id:string,value:Content,edit:Edit,summary:RefObject<HTMLTextAreaElement|null>}
+interface Props {material:MaterialInfo,id:string,value:Content,edit:Edit,summary:RefObject<HTMLTextAreaElement|null>,studio:ReturnType<typeof useWriter>['studio']}
 
-export default function Composer({mid,id,value,edit,summary}:Props) {
+export default function Composer({material,id,value,edit,summary,studio}:Props) {
+  const mid=material.id
+  const {drawing,draw:setDrawing}=studio
+  const [pdf,setPdf]=useState(false)
   const {blocks,refs}=value
   const owner={mid,id,refs}
   const [menu,setMenu]=useState(false)
@@ -153,6 +160,8 @@ export default function Composer({mid,id,value,edit,summary}:Props) {
     setSlash(undefined)
     setMenu(false)
     if(name==='image') file.current?.click()
+    else if(name==='drawing') setDrawing({})
+    else if(name==='pdf') setPdf(true)
     else if(name==='scratch'||name==='knowledge') setEmbed(name)
     else if(name==='formula') setMath('block')
     else add([makeBlock(name,name==='table'?blankTable:name==='flow'?flow:'')])
@@ -206,7 +215,7 @@ export default function Composer({mid,id,value,edit,summary}:Props) {
     <input hidden type="file" multiple ref={file} aria-label="选择笔记图片" accept="image/png,image/jpeg,image/webp"
       onChange={e=>{upload(Array.from(e.target.files ?? []),insertion.current);e.target.value=''}}/>
     {menu && <div className="write-menu" role="group" aria-label="插入内容">
-      {(Object.keys(names) as Command[]).map(k=><button key={k} type="button" onClick={()=>command(k)}>{names[k]}</button>)}
+      {(Object.keys(names) as Command[]).map(k=>k==='pdf' && material.kind!=='pdf'?null:<button key={k} type="button" onClick={()=>command(k)}>{names[k]}</button>)}
       <small>插在光标处或当前段之后。可直接粘贴或拖入图片。</small>
     </div>}
     {images.progress}
@@ -229,6 +238,8 @@ export default function Composer({mid,id,value,edit,summary}:Props) {
           e.preventDefault()
           move(drag.current,index);drag.current=''
         }}>
+        {(b.kind==='image'||b.kind==='drawing') && <button className="learn-link" type="button" onClick={()=>setDrawing({block:b})}>
+          {b.kind==='image'?'标注图片':'编辑画稿'}</button>}
         {active!==b.id ? <div className="block-read">
           <button type="button" className="block-open" aria-label={'编辑第 '+(index+1)+' 块'} onClick={()=>activate(b.id)}>
             <PencilLine size={14}/>编辑</button>
@@ -268,6 +279,22 @@ export default function Composer({mid,id,value,edit,summary}:Props) {
         {b.kind!=='plain' && <BlockView block={b} owner={owner} change={text=>update(b.id,text)}/>}
         </>}
       </section>)}
+    {pdf && <Suspense fallback={<p role="status">正在载入讲义…</p>}><PdfPicker material={material}
+      position={Number(value.position)} finish={cut=>{setPdf(false);setDrawing({cut})}} close={()=>setPdf(false)}/></Suspense>}
+    {drawing && <OpenBoard owner={{kind:'note',id,material_id:mid}} cut={drawing.cut}
+      asset={drawing.block?.kind==='drawing'?drawing.block.asset_id!:undefined}
+      image={drawing.block?.kind==='image'?imageUrl(mid,id,drawing.block.asset_id!):undefined}
+      unavailable={studio.unavailable} close={()=>setDrawing(undefined)} saved={()=>setDrawing(undefined)}
+      verify={(append,item)=>studio.protectDrawing(append,item?()=>{
+        const old=drawing.block
+        if(append){
+          const fresh={...makeBlock('drawing',old?.text),asset_id:item.id}
+          edit(v=>({blocks:place(v,blank,[fresh])}))
+          activate(fresh.id)
+        }
+        else if(old)edit(v=>({blocks:v.blocks.map(b=>b.id===old.id && b.asset_id===old.asset_id?{...b,kind:'drawing',asset_id:item.id}:b)}))
+        else add([{...makeBlock('drawing'),asset_id:item.id}])
+      }:undefined)}/>}
     {math && <Suspense fallback={<small>正在打开公式工具…</small>}><MathBox
       initial={math==='replace'?selected?.text:selection} formula={math!=='symbols'} close={()=>setMath(undefined)}
       insert={(s,isFormula)=>{

@@ -51,7 +51,7 @@ export function same(a:Note,b:Content) {
   return !!b.position && JSON.stringify(payload(content(a)))===JSON.stringify(payload(b))
 }
 export function hasText(v:Content) {
-  return !!(v.summary.trim() || fields.some(key=>v[key].trim()) || v.refs.length || v.blocks.some(b=>b.kind==='image'))
+  return !!(v.summary.trim() || fields.some(key=>v[key].trim()) || v.refs.length || v.blocks.some(b=>b.kind==='image'||b.kind==='drawing'))
 }
 export function problem(m:MaterialInfo,v:Content) {
   if (!v.title.trim() || !v.day) return '请填写标题和日期。'

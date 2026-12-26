@@ -278,6 +278,41 @@ async function prepareReview(page: Page, local = false) {
   return { api, path, starts, report, detail }
 }
 
+test('复盘图绑定已交卷的作答与本题，切题隔离，不改本人反思或正式判断',async({page})=>{
+  const {api,detail}=await prepareReview(page)
+  const writes:any[]=[]
+  const original=structuredClone(detail)
+  await page.route(u=>u.pathname.startsWith('/api/artworks'),r=>{
+    const req=r.request(), url=new URL(req.url())
+    if(req.method()==='PUT'){
+      const data=req.postDataJSON()
+      const item={...data,id:url.pathname.split('/').pop(),revision:1,source:null,
+        preview_url:url.pathname+'/preview',source_url:null,original_url:null}
+      writes.push(item)
+      return r.fulfill({json:item})
+    }
+    if(url.pathname.endsWith('/preview'))return r.fulfill({body:Buffer.from(writes[0].preview_base64,'base64'),contentType:'image/png'})
+    return r.fulfill({json:{items:writes.filter(row=>row.owner.question_id===url.searchParams.get('question_id'))}})
+  })
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.getByLabel('我的反思').fill('尚未提交的反思')
+  await button('新建画稿').click()
+  const canvas=page.getByLabel('画板',{exact:true})
+  await canvas.click()
+  await button('保存画稿').click()
+  await expect(button('编辑画稿')).toHaveCount(1)
+  expect(writes[0].owner).toEqual({kind:'review',id:detail.id,question_id:'count-11'})
+  await button('下一题').click()
+  await expect(page.getByText('本次定稿证据 23')).toBeVisible()
+  await expect(button('编辑画稿')).toHaveCount(0)
+  await button('上一题').click()
+  await expect(button('编辑画稿')).toHaveCount(1)
+  await expect(page.getByLabel('我的反思')).toHaveValue('尚未提交的反思')
+  expect(detail).toEqual(original)
+  expect(api.unexpected).toEqual([])
+  expect(api.submissions).toEqual([])
+})
+
 test('无模型时按优先题回看，分题保留反思，订正可修改、采纳并导出文字证据', async ({ page }, info) => {
   const { readFile } = await import('node:fs/promises')
   const { api, starts, report, path } = await prepareReview(page)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type MaterialInfo } from '../../api'
-import { getNote, putNote, type Input, type Note } from '../../api/courseNotes'
+import { getNote, putNote, type Block, type Input, type Note } from '../../api/courseNotes'
+import type { Cut } from '../../art/paint'
 import { errorMessage } from '../../useRead'
 import { content, merge, payload, problem, protectDraft, readDraft, refKey, same, summaryFor, writeDraft, type Content, type Draft } from './notes'
 import { exportNote } from './exportNote'
@@ -35,6 +36,9 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
   const [checkNotice,setCheckNotice]=useState('')
   const [packing,setPacking]=useState(false)
   const [unavailable,setUnavailable]=useState(false)
+  const [drawing,setDrawing]=useState<{block?:Block,cut?:Cut}>()
+  const painting=useRef(false)
+  const hidden=useRef(false)
   const checking=useRef(0)
   const live=useRef(state)
   const mounted=useRef(true)
@@ -52,6 +56,7 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
   function pause() {
     ++checking.current
     clearTimeout(timer.current)
+    hidden.current=true
     setUnavailable(true)
     if(live.current.dirty) commit({...live.current,manual:true})
   }
@@ -59,14 +64,14 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
     if(!external) return
     if(items.some(t=>t.kind==='note' && t.id===id || t.kind==='material' && t.id===mid)) {
       if(action!=='restore') {pause();return}
-      if(!live.current.base) setUnavailable(false)
+      if(!live.current.base) {hidden.current=false;setUnavailable(false)}
     }
     void check()
   })
   function schedule() {
     clearTimeout(timer.current)
     const current=live.current
-    if (!current.manual && !current.conflict && current.dirty && !composing.current &&
+    if (!current.manual && !current.conflict && current.dirty && !composing.current && !painting.current && !hidden.current &&
       !current.busy && !problem(material,current.value)) timer.current=window.setTimeout(save,1500)
   }
   function edit(patch:Partial<Content>|((current:Content)=>Partial<Content>)) {
@@ -83,10 +88,39 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
     schedule()
   }
 
+  function draw(next?:typeof drawing) {
+    painting.current=!!next
+    setDrawing(next)
+    schedule()
+  }
+  // Revalidate on both sides of the asset PUT. A drawing is immutable and
+  // replaces exactly one (block ID, asset ID), never the latest block by ID.
+  async function protectDrawing(append:boolean,apply?:()=>void) {
+    const current=live.current
+    if(current.busy)throw new Error('笔记仍在保存，请稍后重试。')
+    let latest:Note|undefined
+    if(current.base) {
+      try {latest=await getNote(mid,id)}
+      catch(e){if(e instanceof ApiError && e.status===404)pause();throw e}
+    }
+    if(!mounted.current || hidden.current || !painting.current)throw new Error('笔记暂不可用，请先下载画稿。')
+    if(latest && (latest.id!==id || latest.material_id!==mid))throw new Error('笔记归属不符，请核对原稿。')
+    const old=drawing?.block
+    const changed=latest && latest.revision!==current.base?.revision
+    if(!append && (changed || old && !live.current.value.blocks.some(b=>b.id===old.id && b.kind===old.kind && b.asset_id===old.asset_id)))
+      throw new ApiError(409,'笔记已更新，原图可能已修改或移除。请另插为新块或下载。','drawing_conflict')
+    if(!apply)return
+    if(latest && changed) {
+      if(live.current.dirty)commit({...live.current,conflict:latest,manual:true})
+      else commit({...clean,base:latest,value:content(latest)})
+    }
+    apply()
+  }
+
   async function save() {
     clearTimeout(timer.current)
-    if (unavailable || live.current.busy || live.current.conflict || composing.current) return
-    while (mounted.current) {
+    if (hidden.current || painting.current || live.current.busy || live.current.conflict || composing.current) return
+    while (mounted.current && !hidden.current && !painting.current) {
       const current=live.current
       if (!current.dirty || problem(material,current.value)) return
       // A dropped response may already have committed. Replay it unchanged first.
@@ -130,7 +164,9 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
       const current=live.current
       if(!mounted.current || sequence!==checking.current || current.busy || current.base!==base) return
       if(note.material_id!==mid || note.id!==id || note.revision<base.revision) throw new Error()
+      hidden.current=false
       setUnavailable(false)
+      if(painting.current)return
       setCheckNotice('')
       if(current.dirty) {
         if(note.revision!==base.revision) {
@@ -198,5 +234,6 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
       window.removeEventListener('pageshow',reopen)
     }
   },[])
-  return {state,valid,edit,save,resolve,restore,composition,checkNotice,packing,unavailable,download:()=>check(true),offline:()=>check(true,true)}
+  return {state,valid,edit,save,resolve,restore,composition,checkNotice,packing,unavailable,
+    studio:{drawing,draw,protectDrawing,unavailable},download:()=>check(true),offline:()=>check(true,true)}
 }

@@ -369,7 +369,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
             </div>
           </div>
           {material.kind === 'pdf'
-            ? <Suspense fallback={<p role="status">正在加载本地阅读器…</p>}><PdfPage url={material.url} page={position} zoom={zoom} /></Suspense>
+            ? <Suspense fallback={<p role="status">正在加载本地阅读器…</p>}><PdfPage material={material} url={material.url} page={position} zoom={zoom} /></Suspense>
             : <TextReader paragraphs={segments} position={position} zoom={zoom} onSelect={jump} match={match} />}
           {material.kind === 'pdf' && !segments[active]?.text && <p className="reader-message">本页无可检索文字，可直接查看原页或记书签。</p>}
         </>}

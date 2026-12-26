@@ -6,6 +6,7 @@ import { errorMessage } from '../../useRead'
 import PdfPage from '../PdfPage'
 import { announceChange } from '../metadata'
 import { BatchTrash, TrashButton } from '../../trash/Controls'
+import { Gallery } from '../../art/Drawings'
 import { useTrashChanges } from '../../trash/lifecycle'
 import { keepDrafts, newDraft, readDrafts, sameCandidate, type Draft } from './drafts'
 import { ExtractionPanel } from './ExtractionPanel'
@@ -214,7 +215,7 @@ export default function QuestionDesk({material,current,close}: {
           <button aria-label="放大原页" disabled={zoom>=2} onClick={()=>setZoom(zoom+.2)}><Plus/></button>
           <a href={material.url+'#page='+page} target="_blank" rel="noreferrer">查看原页 <ExternalLink size={14}/></a>
         </div>
-        <PdfPage url={material.url} page={page} zoom={zoom}/>
+        <PdfPage material={material} url={material.url} page={page} zoom={zoom} example={active?.base?.id}/>
       </section>
       <div className="example-review" tabIndex={-1}>
         <div className="learn-row">
@@ -244,6 +245,7 @@ export default function QuestionDesk({material,current,close}: {
           : active ? <ExampleEditor key={active.id} draft={active} saved={saved.find(s=>s.id===active.id)} edit={edit}
             discard={()=>discard(active)} locked={saving} save={save} reload={load}/>
             : <p className="example-empty">第 {page} 页暂无例题。可点「本机提取」，也可以对照原页手动录题。</p>}
+          {active?.base && <Gallery key={'art:'+active.id} owner={{kind:'example',id:active.id}}/>}
         </div>
       </div>
     </div>

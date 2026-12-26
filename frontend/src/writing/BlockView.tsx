@@ -4,6 +4,7 @@ import { refKey, sourceUrl, kinds } from '../materials/notes/notes'
 import { sheetImage } from '../materials/notes/exportNote'
 import Table from './Table'
 import { Scroll } from './Scroll'
+import { NoteDrawing } from '../art/Drawings'
 import './writing.css'
 
 export const Markdown=lazy(()=>import('./Markdown'))
@@ -14,6 +15,7 @@ export type Owner={mid:string,id:string,refs:Source[]}
 export function BlockView({block:b,owner,change}:{block:Block,owner:Owner,change?:(text:string)=>void}) {
   const ref=b.ref && owner.refs.find(r=>refKey(r)===refKey(b.ref!))
   const url=ref && sourceUrl(ref)
+  if(b.kind==='drawing' && b.asset_id) return <NoteDrawing mid={owner.mid} note={owner.id} asset={b.asset_id} label={change?undefined:b.text}/>
   if (b.kind==='image' && b.asset_id) {
     const src=imageUrl(owner.mid,owner.id,b.asset_id)
     return <figure><a className="original-image" href={src} target="_blank" rel="noreferrer">

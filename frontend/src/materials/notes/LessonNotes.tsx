@@ -60,7 +60,7 @@ function HistoryDialog({note,material,close,restore}:{
 }
 
 function Editor({material,id,first}:{material:MaterialInfo,id:string,first:ReturnType<typeof initial>}) {
-  const {state,valid,edit,save,resolve,restore,composition,download,offline,packing,checkNotice,unavailable}=useWriter(material,id,first)
+  const {state,valid,edit,save,resolve,restore,composition,download,offline,packing,checkNotice,unavailable,studio}=useWriter(material,id,first)
   const {base,value,dirty,busy,conflict,error,temporary,manual}=state
   const used=new Set(value.blocks.flatMap(b=>b.ref?[refKey(b.ref)]:[]))
   const [dialog,setDialog]=useState<'sources'|'history'>()
@@ -86,7 +86,7 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
   const status=conflict?'版本冲突，等待核对':busy?'正在保存…':error?'保存失败':dirty?
     valid || (manual?'本标签页手稿 · 待保存':'修改待自动保存'):base?'已保存 · 第 '+base.revision+' 版':'尚未写入'
   useEffect(()=>{if(!first.base)summary.current?.focus({preventScroll:true})},[first])
-  if(unavailable) return <section className="panel learn-panel">
+  if(unavailable && !studio.drawing) return <section className="panel learn-panel">
     <p role="alert">这篇笔记或所属资料暂不可用，已暂停自动保存。{dirty && '本页已保留手稿，恢复后请核对再保存。'}</p>
     <a href={binUrl} target="_blank" rel="noreferrer">在新标签页查看回收站</a>
   </section>
@@ -139,7 +139,7 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
             <a href={materialUrl(material.id,position)} target="_blank" rel="noreferrer">
               <BookOpen size={15}/>回到{locationText(material.kind,position)}</a>}
         </div>
-        <Composer mid={material.id} id={id} value={value} summary={summary} edit={edit}/>
+        <Composer material={material} id={id} value={value} summary={summary} edit={edit} studio={studio}/>
         <div className="lesson-row lesson-under">
           <button className="secondary" onClick={()=>setDialog('sources')}><Link2 size={16}/>添加引用</button>
           <small>{[...value.summary].length} 字 · {value.refs.length} 条引用</small>

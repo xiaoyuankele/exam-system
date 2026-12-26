@@ -35,10 +35,28 @@ export function TrashProvider({children}:{children:ReactNode}) {
   useEffect(()=>{
     if(!receipt) return
     const timeout=setTimeout(clear,Math.max(0,receipt.time+20000-Date.now()))
-    toast.current?.showPopover?.()
+    if(toast.current?.hasAttribute('popover'))toast.current.showPopover?.()
     const closed=()=>setHost(document.body)
     host.addEventListener('close',closed)
-    return ()=>{clearTimeout(timeout);host.removeEventListener('close',closed)}
+    // The native dialog may return focus to a row that disappears when the
+    // refreshed list arrives. Respect any later navigation or user input.
+    const watch=new MutationObserver(recover)
+    function recover() {
+      if(document.activeElement!==document.body)return
+      watch.disconnect()
+      if(document.hasFocus() && !document.hidden) toast.current?.focus({preventScroll:true})
+    }
+    const stop=()=>watch.disconnect()
+    watch.observe(document.body,{subtree:true,childList:true})
+    const events=['focusin','pointerdown','keydown','blur']
+    events.forEach(name=>window.addEventListener(name,stop))
+    recover()
+    return ()=>{
+      watch.disconnect()
+      events.forEach(name=>window.removeEventListener(name,stop))
+      clearTimeout(timeout)
+      host.removeEventListener('close',closed)
+    }
   },[receipt,host])
   function start(next:Task) {
     if (task || !next.choices.length) return
@@ -60,7 +78,7 @@ export function TrashProvider({children}:{children:ReactNode}) {
     task?.after?.()
   }
   const inline=location.pathname==='/learning' && new URLSearchParams(location.search).get('view')==='trash'
-  const notice=receipt && <div popover={inline?undefined:'manual'} ref={inline?undefined:toast}
+  const notice=receipt && <div popover={inline?undefined:'manual'} ref={toast} tabIndex={-1}
     className={inline?'trash-toast trash-inline':'trash-toast'} role="status">
       <span>已{actions[receipt.action]} {receipt.items.length} 项</span>
       {receipt.action==='trash' && <>

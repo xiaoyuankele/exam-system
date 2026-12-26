@@ -11,6 +11,7 @@ import { shiftDay } from '../studyTime'
 import { errorMessage } from '../useRead'
 import { useVersionDraft } from './useVersionDraft'
 import { signals } from './ReviewBar'
+import { Gallery } from '../art/Drawings'
 import type { ReviewSession } from './useReview'
 
 type Props = {
@@ -140,6 +141,7 @@ export function ReviewDetail(props: Props & { label: string, result?: QuestionRe
       {item.ai_prompt && <><h4>本机精选追问</h4><p>{item.ai_prompt}</p></>}
     </div>
     {result?.question_type !== 'written' && <Correction {...props} />}
+    <Gallery key={item.question_id} owner={{kind:'review',id:props.attemptId,question_id:item.question_id}}/>
     <div className="review-step">
       <h4>下一步建议</h4>
       <p>{item.suggestion}</p>

@@ -77,6 +77,7 @@ test('资料可取消预览，确认时慢响应防重入，撤销须重新预�
   await expect(dialog(page)).toBeVisible()
   release()
   await expect(page.getByRole('heading',{name:'计算讲义'})).toHaveCount(0)
+  await expect(page.getByRole('status').filter({hasText:'已移入回收站'})).toBeFocused()
   expect(previews).toEqual([{action:'trash',items:[a]},{action:'trash',items:[a]}])
   expect(writes[0]).toEqual({...previews[1],token:'tok-2'})
   await btn(page,'撤销本次').click()
@@ -109,6 +110,7 @@ test('整批操作冲突不丢选择，必须重新预览，依赖未解除不�
   await btn(page,'重新预览').click()
   await btn(page,'确认移入回收站').click()
   await expect(page.getByRole('heading',{name:'从一本讲义或一节课开始'})).toBeVisible()
+  await expect(page.getByRole('status').filter({hasText:'已移入回收站'})).toBeFocused()
   expect(previews.map(p=>p.items)).toEqual([[a,b],[a,b],[a,b],[a,b]])
   expect(writes.map(w=>w.token)).toEqual(['tok-3','tok-4'])
 })
@@ -182,6 +184,7 @@ test('同名学习记录按日期和来源区分，批量上限 100，单独恢�
   await page.locator('.trash-page li').nth(1).getByRole('button',{name:'恢复'}).click()
   await btn(page,'确认恢复').click()
   await expect(page.locator('.trash-page li')).toHaveCount(100)
+  await expect(page.getByRole('status').filter({hasText:'已恢复'})).toBeFocused()
   expect(writes[0].items).toEqual([second])
 })
 

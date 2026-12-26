@@ -9,6 +9,7 @@ import { inboxUrl, useCapture } from './CaptureProvider'
 import ResolveDialog, { kinds } from './ResolveDialog'
 import { SourceLink } from './SourceLink'
 import { BatchTrash, TrashButton } from '../trash/Controls'
+import { Gallery } from '../art/Drawings'
 import { useTrashChanges } from '../trash/lifecycle'
 import { useMaterialChanges } from '../materials/metadata'
 import { RelatedNotes } from '../materials/notes/RelatedNotes'
@@ -197,6 +198,8 @@ export default function CaptureInbox() {
             {item.suggestions.map((hint,i) => <p key={i}>{hint.origin === 'rule' ? '规则' : '本机'} · {hint.module} / {hint.concept} · {kinds[hint.kind]}　{hint.content}</p>)}
           </details>}
         </>}
+        <Gallery owner={{kind:'capture',id:item.id}} expanded={!!focus}
+          image={item.attachment_kind==='image'?attachmentUrl(item.id):undefined}/>
         <footer>
           {item.status === 'filed' ? item.concept_ids.map(id => {
             const topic = concepts.find(c=>c.id===id)
