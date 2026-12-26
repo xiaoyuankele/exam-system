@@ -641,6 +641,13 @@ R-04 首个样本为 2026 国考地市级网友回忆版的资料分析模块，
 
 **2026-12-26 · D 已授权**　按本轮建议，在当前 Mac 实现登录自启、故障重启与定期备份。两台电脑及手机通过受限私网访问同一服务。只共享已提交数据，不把个人资料公开到互联网。实际私网授权与外部设备接入按本机条件单独核实。
 
+#### D · 本机常驻与多设备契约（2026-12-26，R-16）
+
+- **职责与复用**　架构对话负责 scripts/ 内 macOS 部署、备份及跨端联调。沿用唯一的 backend.study、SQLite、课程目录和已构建页面，应用仍只听 127.0.0.1。使用系统 [launchd](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)、[Caddy](https://github.com/caddyserver/caddy)（Apache-2.0）与可选 [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)（客户端仓库 BSD-3-Clause），复用 TLS、口令校验和私网身份，不自制加密协议。
+- **部署**　`scripts/study_service.py` 提供 install、status、restart、backup、uninstall。仅管理本项目专属的用户级 LaunchAgents，遇同名配置、端口占用或健康检查失败停止并提示，启动失败撤销本次新建项。登录自动启动，异常重启，登录及每日 21:30 在线备份，原件与归档一同核验，保留既有备份。卸载不删学习数据。仅在主机登录、开机且唤醒时可服务。
+- **访问**　`scripts/study_access.py` 默认关闭。可选指定的可信局域网地址和设备 IP 加 HTTPS 与本人专用口令，或仅回环受理 Serve 转发且限定本人登录名及专用口令。禁止公网隧道、跨来源写入与远程再次开传图端口。讲义提题保留本机入口。绑定、口令与信任由本人在设备上控制，密钥和设置不入库、不进 Git。只同步已保存状态，未提交草稿保留在原浏览器。
+- **验收**　用独立端口、空库、临时登录项和 HTTPS 客户端验证异常重启及撤销、备份与原件、两端交替保存、版本冲突、交卷成绩、权限拒绝。私网身份模拟、真实硬件接入和常驻部署分别记录，不用合成测试代替外部设备实测。
+
 ### R-20 · 每日演草纸（2026-12-25）
 
 **本人需求**　尽快按学习日期、主题等结构化收录和提取每天用过的演草纸，为以后接入 API 分析、调整备考留存依据。用户未指定具体字段。以下为本轮实施方案，首次归档不强制填写复盘表格，不启用外部分析。
@@ -734,13 +741,37 @@ R-04 首个样本为 2026 国考地市级网友回忆版的资料分析模块，
 5. 列表、详情、搜索、原件下载、导出、关联、旧页面更新等遵循同一可见性。恢复保留 ID、内容、版本、历史关联。无依赖时永久删除整条及专属附件，不删除共用原件、独立证据、题库或作答历史。涉及未处理的子项、不可安全解除的引用时阻止并解释。备份另行保存。
 6. 用隔离旧库与合成资料验证六类对象、整批回收与撤销、引用/父子、版本冲突、原件及拒绝误清、重启备份恢复、窄屏。Q-44 由前端复现并修复，连续验证搜索返回即按方向键。
 
+**A · 首轮联调**　合成数据经正常入口完成关联与取消预览、回收、跨类型批量恢复、父子分别回收、过期提交及窄屏二次确认。独审通过 16 组随机恢复和四客户端并发永久删除，发现同键重导、已隐藏概念的跳转、关联代次与中断文件恢复需复验。Q-44 原例和延迟绘制场景各连续通过 12 次，待最终合并验证。
+
 ### R-24 · PDF 局部截图、图片标注与内置手绘画板（R-22 P2）
 
-**B · 同意实施**　PDF 框选后可复制、保存、标注，带原页来源插入课程笔记、速记或关联已收录例题。原图、可编辑原稿与预览分开。复用同一套工具做手绘、橡皮、线、箭头、矩形、圆、荧光、图片、文字与撤销重做，可插入课程总结和复盘笔记。实施前补齐接口与验收。
+**B · 同意实施**　PDF 框选后可复制、保存、标注，带原页来源插入课程笔记、速记或关联已收录例题。原图、可编辑原稿与预览分开。复用同一套工具做手绘、橡皮、线、箭头、矩形、圆、荧光、图片、文字与撤销重做，可插入课程总结和复盘笔记。
+
+#### B · 跨端契约（2026-12-26，R-24）
+
+- **复用**　复用已安装的 [PDF.js](https://github.com/mozilla/pdf.js)（Apache-2.0）渲染原页及原有图片、版本、导出能力。评估 [Excalidraw](https://github.com/excalidraw/excalidraw) 与 [perfect-freehand](https://github.com/steveruizok/perfect-freehand)（MIT）。本轮优先轻量笔迹、Canvas 与 Pointer Events，按需加载，同一组工具用于空白画板、插入的图片与讲义框选。避免加载白板全套字体、协作和外部资源或把不透明的可执行对象存入笔记。
+- **分工**　前端对话处理框选、工具、剪贴板/保存、重新编辑、来源和导出，后端对话处理私有原图、预览、矢量操作、宿主版本和删除保护，架构对话验收学习路径及备份。所有接口以 `/api` 为前缀。
+1. 宿主 `owner={kind,id,material_id?,question_id?}`，编号均为字符串。note 的 id 为笔记 UUID，需 material_id，可在首存前使用。example 的 id 为已收录例题 ID，capture 为速记 ID，review 为已交卷且存在复盘项的 attempt_id 并需 question_id。可选 `source={material_id,page,x,y,width,height}` 为原 PDF 物理页（1 起）与左上角为原点的归一化选框，须与宿主讲义或速记上下文一致。无效页、越界或错挂拒绝。仅信任后端生成的回链。
+2. `PUT /artworks/{id}`（UUID）输入 `{owner,base_revision,source?,scene,original_base64?,preview_base64}`。新建 0，原图可空，PDF 框选必须有底图。预览和底图用静态 PNG、JPEG 或 WebP 裸 Base64，分别至多 15 MiB，整请求限 44 MiB。原图不被涂改。重试同一内容幂等，非笔记按版本更新并保留原图与来源。笔记图形一经创建只读，编辑生成新 UUID，复制底图和来源，旧版不变。返回摘要 `{id,owner,revision,source,source_url,preview_url,original_url}`，无来源或底图的相应字段为 null。
+3. `scene={version:1,width,height,strokes:[{tool,color,size,points:number[],text?}]}`，工具 `pen|eraser|line|arrow|rect|ellipse|text|highlight`，颜色为 #RRGGBB，点为画布坐标 x,y 展平，形状保留起终点，文字按起点定位。宽高为 1 至 8192 整数，面积不超过 1600 万像素。仅有限数值，尺寸大于 0 至 256，点限画布内，文字限 2000 字，最多 2000 笔、10 万点，scene 限 2 MiB。禁止远程资源、HTML/SVG 原件与跨宿主复用。
+4. `GET /artworks/{id}` 返回摘要加 scene。图片 `GET /artworks/{id}/preview` 和 `/original`。非笔记 `GET /artworks?kind=…&id=…&question_id=…` 返回 `{items:摘要[]}`，`DELETE /artworks/{id}?base_revision=…` 可移除附图（204），确认后操作。笔记在 R-22 增加 `kind=drawing`、asset_id 指向同篇画稿，text 为题注，按块移除，旧笔记/普通图片完全兼容，随版本与离线包导出。宿主回收时隐藏，恢复可回编，永久删除清专属附件。来源暂不可用时保留本人独立记录并禁用跳转。权限 403，缺失 404，冲突 409，超限 413，错误输入 422，不静默丢弃草稿。
+5. **验收**　缩放、滚动与切页后框选实际画布像素，能直接复制或下载、送至当前/新笔记、速记（自动带原课和页码）、同页例题。用触控或鼠标画图、撤销重做、重开编辑、回原页、导出。复盘的图只出现在本人交卷后，不改分数、复测或原答。核对旧版笔记图、来源和草稿，备份恢复后一致。
 
 ### R-25 · 讲义例题匹配与专项练习（Q-43 后续）
 
-**C · 同意实施**　按题干和选项推荐题库同题或改编候选，展示可核实的卷别、年份和题号。本人核对，缺题补答案和解析后入库。支持按课程、老师、章节、知识点组卷和一键本课练习，区分听过讲解与独立新题成绩。实施前补齐接口与验收。
+**C · 同意实施**　按题干和选项推荐题库同题或改编候选，展示可核实的卷别、年份和题号。本人核对，缺题补答案和解析后入库。支持按课程、老师、章节、知识点组卷和一键本课练习，区分听过讲解与独立新题成绩。
+
+#### C · 跨端契约（2026-12-26，R-25）
+
+**复用与决策**　[RapidFuzz](https://github.com/rapidfuzz/RapidFuzz)（MIT）提供高效相似度，另有标准库 difflib。先按真实题库规模、中文题干和短选项效果评估，优先复用已安装的库和现有归一化、版本、题库、作答、复盘与首答证据。全程本地，无付费调用。前端负责核对、补录、组卷和反馈，后端负责匹配、校验、幂等、组卷快照及统计，架构负责联调。以下路径以 /api 为前缀，M 为 `/materials/{material_id}/questions/{item_id}`。
+
+1. `GET M/matches` 返回 `{revision,items:[{question:BankQuestion,options:[{id,text}],score:number,relation:"exact"|"similar",year:int|null,reasons:string[]}]}`。只取当前版客观单选，综合题干与选项，0–100 相似度只用来排序。优先同题，选项调序、条件或数值变化只提示可能改编，材料图示需单独核对，低可信可为空，至多 5 条。出处只显示可核实的 paper、number 和 year。禁止返回答案、解析或将候选自动绑定。本人核实后复用 Q-43 的 PATCH 确认已有题库版本或解除关联。改编题不套用原题答案。
+2. `POST M/publish` 输入 `{base_revision,answer,explanation,module,category,topic,confirmed:true,passage?,figure_id?}`，题干与选项用本人已核对的当前例题，修改先存回例题。answer 为已填选项字母，解析非空，分类沿用题库口径，可附独立材料文字。需图的题用同例题或同讲义同页的 R-24 未批注原始截图，用户核对完整且图中不含答案。缺必需图、材料或选项不能入库。返回 `{item:SavedQuestion,question_id,existing:boolean}`，同一请求重试可返回原结果，已有关联、旧版本或重复题不能生成新副本。题库个人来源、版本和素材独立于讲义，绝不覆盖真题。人工补答案算已接触。
+3. `GET /course-practice/examples` 返回 `{items:[{item:SavedQuestion,course,teacher,chapter,module,category,topic,number:int|null,exposure:"unknown"|"taught"|"known"|"unseen"}]}`。可从单份讲义和跨课程清单按课程、老师、章节、知识点筛选。仅显示可见条目，按原课、页码、例题顺序，未入库可定位补齐。入口显示可练数、未关联及重复数，勾选或一键练习本讲义全部可练题。
+4. `PUT /course-practice/exposures/{example_id}` 输入 `{base_revision,exposure:"taught"|"unseen"|"unknown"}` 返回更新后的 SavedQuestion。标明“听过讲解 / 尚未听讲 / 未确认”，允许更正标签。未知不推定独立。题库同题沿用同一已接触事实。本人已填答案、看过讲解或已有作答证据不可通过改标、解除、删除或更新版本洗成新题。推荐本身不计已听。
+5. `PUT /course-practice/sets/{request_id}`（UUID）输入 `{items:[{example_id,revision,question_id}]}`，原子校验选择、关联和当前题目版本。相同题按题库身份去重，顺序稳定，快照来源和接触状态，返回 `{task_id,count,duplicates}`，同请求重试不重复建卷。继续原交卷、看成绩、订正与陌生题复测流程，作答页不返回讲义提示、答案或解析。空选择或输入不符 422，不存在 404，过期/重复/并发冲突 409，错误保留填写内容。
+6. `GET /course-practice/stats` 可选 task_id，返回 `{taught,independent,other}`，各项为 `{total,correct,unanswered}`，口径为已交卷的本类题次。全局可对照独立新题，具体任务可看本次。已听、独立新题、其余互斥，独立需明确作答证据且未见过、无辅助；重做、未知不得冒充独立。无样本展示暂无。已有成绩与接触前的历史不回写，复测候选、知识地图和各统计分母同步排除已听/已知题。
+7. **验收**　合成同题/近似和改编题、无关题、未配图/有配图、多人并发、重复入库、解绑、讲义与题库版本变化、回收恢复。真实入口核对练习顺序、交卷前保密、交卷后反馈、复盘、旧成绩与备份恢复，记录尚待本人验证的匹配质量。
 
 ## 首版技术选型
 
