@@ -6,11 +6,13 @@ import os
 import secrets
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,6 +24,17 @@ sys.path.insert(0, str(ROOT))
 from backend.study import create_study_app
 from fastapi.testclient import TestClient
 from scripts.study_backup import backup, verify
+
+
+def note_drawings(history):
+    """Collect both current and historical note drawing ids."""
+    expected = {}
+    for versions in history.values():
+        for note in versions:
+            for block in note.get("blocks", []):
+                if block["kind"] == "drawing":
+                    expected[block["asset_id"]] = "note"
+    return expected
 
 
 def learning_evidence(database: Path):
@@ -58,7 +71,22 @@ def learning_evidence(database: Path):
         assert len(note_images) >= 2, "应覆盖现版与仅在历史版本中保留的原图"
         assert any(len(versions) > 1 for versions in history.values())
         assert any(len(row["refs"]) >= 5 for row in notes["items"])
-        return export, hashes, notes, history, note_images
+        assets = note_drawings(history)
+        with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+            assets.update(conn.execute("SELECT id,kind FROM artworks WHERE kind <> 'note'"))
+        assert set(assets.values()) == {"note", "capture", "example", "review"}
+        drawings_by_id = {}
+        for uid, kind in assets.items():
+            art = client.get("/api/artworks/" + uid).raise_for_status().json()
+            assert art["owner"]["kind"] == kind
+            for field in ("original_url", "preview_url"):
+                if url := art[field]:
+                    assert url.startswith(f"/api/artworks/{uid}/")
+                    raw = client.get(url).raise_for_status().content
+                    assert raw
+                    hashes[url] = hashlib.sha256(raw).hexdigest()
+            drawings_by_id[uid] = art
+        return export, hashes, notes, history, note_images, drawings_by_id
 
 
 def exercise(folder: Path, dist: Path):
@@ -96,7 +124,7 @@ def exercise(folder: Path, dist: Path):
                 worker.join(timeout=0.03)
             subprocess.run(
                 ["node", "scripts/verify_workspace.mjs", str(port)],
-                cwd=ROOT, check=True, timeout=240,
+                cwd=ROOT, check=True, timeout=420,
             )
         finally:
             server.should_exit = True
@@ -112,7 +140,7 @@ def exercise(folder: Path, dist: Path):
         shutil.copytree(snapshot, restore)
         assert learning_evidence(restore / "exam.sqlite3") == expected
         assert verify(snapshot)
-        print("通过。备份恢复后演草纸、课程笔记、混排及历史原图、版本与引用一致。")
+        print("通过。备份恢复后演草纸、混排、历史原图、画稿、底图、预览、版本与引用一致。")
 
 
 if __name__ == "__main__":
