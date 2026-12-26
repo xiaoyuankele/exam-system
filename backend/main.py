@@ -7,19 +7,27 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from . import exam_store, learning, materials, written
+from . import exam_store, learning, materials, trash_files, written
+from .artworks_api import artwork_router
 from .bank_api import bank_router
+from .capture_api import capture_router
+from .course_notes_api import course_notes_router
+from .course_practice_api import course_practice_router
 from .knowledge_api import knowledge_router
 from .learning_api import learning_router
 from .local_review import ReviewService
+from .material_questions_api import material_questions_router
 from .materials_api import materials_router
+from .outline_api import outline_router
 from .plan_api import plan_router
 from .performance_api import performance_router
 from .paper_api import paper_router
 from .review_api import review_router
+from .scratch_api import scratch_router
 from .study_time_api import study_time_router
 from .transfer import TransferManager
 from .transcription import Transcriber
+from .trash_api import trash_router
 from .workspace_api import workspace_router
 from .models import (
     Annotation, AnnotationInput, AnnotationList, Attempt, AttemptList, ErrorResponse, OpenTasks,
@@ -38,18 +46,22 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         exam_store.initialize(path, seed=seed_demo)
+        trash_files.recover(path)
         materials.backfill_durations(path)
         app.state.transfers = TransferManager(path)
+        app.state.scratch_transfers = TransferManager(path)
         app.state.transcriber = Transcriber(path)
         app.state.reviews = ReviewService(path)
         try:
             yield
         finally:
             app.state.transfers.stop()
+            app.state.scratch_transfers.stop()
             app.state.reviews.close()
             app.state.transcriber.close()
 
     app = FastAPI(title="个人考公软件", version="0.1.0", lifespan=lifespan)
+    app.include_router(artwork_router(path))
     app.include_router(bank_router(path))
     app.include_router(knowledge_router(path))
     inbox = os.getenv("EXAM_LEARNING_INBOX")
@@ -64,13 +76,28 @@ def create_app(db_path: str | Path | None = None, seed_demo: bool | None = None)
     app.include_router(review_router(path))
     app.include_router(study_time_router(path))
     app.include_router(workspace_router(path))
+    app.include_router(capture_router(path))
+    app.include_router(outline_router(path))
+    app.include_router(material_questions_router(path))
+    app.include_router(scratch_router(path))
+    app.include_router(course_notes_router(path))
+    app.include_router(course_practice_router(path))
+    app.include_router(trash_router(path))
 
     @app.exception_handler(exam_store.StoreError)
     async def store_error(request: Request, exc: exam_store.StoreError):
-        return JSONResponse({"code": exc.code, "message": exc.message}, status_code=exc.status)
+        error = {"code": exc.code, "message": exc.message}
+        if request.url.path.startswith("/api/trash"):
+            error["detail"] = exc.message
+        return JSONResponse(error, status_code=exc.status)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/api/trash"):
+            message = "请检查回收操作、所选内容和确认信息。"
+            if any("永久删除须再次确认" in error["msg"] for error in exc.errors()):
+                message = "永久删除须再次确认。"
+            return JSONResponse({"code": "invalid_request", "message": message, "detail": message}, status_code=422)
         return JSONResponse(
             {"code": "invalid_request", "message": "请求格式无效，请检查必填字段、数据类型和文本编码。"},
             status_code=422,

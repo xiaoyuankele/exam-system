@@ -57,6 +57,7 @@ class Task(BaseModel):
     questions: list[Question]
     attempt_id: str | None = None
     kind: TaskKind = "practice"
+    is_course_practice: bool = Field(default_factory=bool, exclude_if=lambda value: not value)
     started_at: AwareDatetime | None = None
     deadline: AwareDatetime | None = None
     server_now: AwareDatetime | None = None
@@ -128,6 +129,13 @@ class ImportResult(BaseModel):
     revised: int
 
 
+class QuestionSource(BaseModel):
+    id: str
+    material_id: str
+    material_title: str
+    page: int
+
+
 class BankQuestion(WritingLimits):
     id: str
     question_type: QuestionType = "single"
@@ -138,6 +146,7 @@ class BankQuestion(WritingLimits):
     module: str = "未分类"
     category: str = "未分类"
     topic: str = "未分类"
+    sources: list[QuestionSource] = Field(default_factory=list)
 
 
 class BankQuestionList(BaseModel):

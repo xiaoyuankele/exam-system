@@ -13,6 +13,7 @@ from uuid import uuid4
 from . import bank_store, exam_store, knowledge, objective, review
 from .bank_parser import IMAGE_MARKER
 from .exam_store import StoreError, _transaction, exam_transaction
+from .offline import offline_env
 
 
 ROOT = Path(__file__).resolve().parents[1] / ".local-data"
@@ -181,15 +182,12 @@ class ReviewService:
         prompts = None
         try:
             worker = Path(__file__).with_name("review_worker.py")
-            env = {k: os.environ[k] for k in ("PATH", "LANG", "TMPDIR", "HOME") if k in os.environ}
-            env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
-                       TOKENIZERS_PARALLELISM="false", DO_NOT_TRACK="1")
             with self.lock:
                 if self.stopping:
                     return
                 self.process = subprocess.Popen(
                     [str(python), "-I", str(worker), str(model.resolve(strict=True))],
-                    env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    env=offline_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 )
             try:
                 output, _ = self.process.communicate(json.dumps(items, ensure_ascii=False).encode(), timeout=120)

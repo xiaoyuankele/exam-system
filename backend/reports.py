@@ -53,7 +53,7 @@ def week(path, day):
             if day_key in days:
                 days[day_key].update(planned_tasks=total, done_tasks=done)
         for day_key, retelling in db.execute("""
-            SELECT day, entry_json ->> 'self_explanation' FROM learning_current WHERE day BETWEEN ? AND ?
+            SELECT day, entry_json ->> 'self_explanation' FROM visible_records WHERE day BETWEEN ? AND ?
         """, window):
             if day_key in days:
                 days[day_key]["entries"] += 1

@@ -18,23 +18,26 @@ SOURCES = {
             UNION ALL SELECT concept_id, name, NULL, 0 FROM learning_names
             UNION ALL SELECT concept_id, answer, id, rowid FROM knowledge_checks
             UNION ALL
-            SELECT r.concept_id, e.value, NULL, r.sequence FROM learning_current r, json_each(r.entry_json) e
+            SELECT r.concept_id, e.value, NULL, r.sequence FROM visible_records r, json_each(r.entry_json) e
             WHERE e.key IN ('question', 'explanation', 'self_explanation', 'example', 'unresolved', 'next_step')
         )
         SELECT c.id, n.check_id, c.module || ' · ' || c.concept, n.text
-        FROM notes n JOIN learning_concepts c ON c.id = n.id
+        FROM notes n JOIN visible_concepts c ON c.id = n.id
         WHERE matches(n.text, :term) ORDER BY c.rowid DESC, n.check_id IS NOT NULL, n.sequence DESC
     """,
     "material": """
         WITH content(id, position, text) AS (
-            SELECT id, position, title FROM materials
+            SELECT m.id, m.position, field.value
+            FROM visible_materials m, json_each(json_array(m.title, m.module, m.course, m.teacher, m.chapter)) field
+            UNION ALL
+            SELECT m.id, m.position, tag.value FROM visible_materials m, json_each(m.tags_json) tag
             UNION ALL SELECT material_id, position, note FROM material_bookmarks
             UNION ALL
             SELECT s.material_id, s.position, s.text FROM material_segments s
-            JOIN materials m ON m.id = s.material_id AND m.revision = s.revision
+            JOIN visible_materials m ON m.id = s.material_id AND m.revision = s.revision
         )
         SELECT m.id, c.position, m.title, c.text
-        FROM content c JOIN materials m ON m.id = c.id
+        FROM content c JOIN visible_materials m ON m.id = c.id
         WHERE matches(c.text, :term) ORDER BY m.updated_at DESC, c.position
     """,
     "question": """

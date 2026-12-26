@@ -1,6 +1,7 @@
 """Local course originals, reading positions and revisioned transcripts."""
 
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -13,6 +14,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 from starlette.concurrency import run_in_threadpool
 
+from . import trash_state
 from .exam_store import StoreError, _transaction
 
 
@@ -30,7 +32,7 @@ FORMATS = {
 _INFO = """
     SELECT m.*, m.revision AS transcript_revision, t.source AS transcript_source,
            coalesce(t.segment_count, 0) AS segment_count
-    FROM materials m LEFT JOIN material_transcripts t
+    FROM visible_materials m LEFT JOIN material_transcripts t
       ON t.material_id = m.id AND t.revision = m.revision
 """
 
@@ -47,17 +49,63 @@ def _file(path, row):
     return directory(path) / (row["digest"] + Path(row["filename"]).suffix.lower())
 
 
+def _material(row):
+    item = dict(row)
+    item["tags"] = json.loads(item.pop("tags_json"))
+    item["url"] = f"/api/materials/{row['id']}/file"
+    return item
+
+
 def info(connection, material_id):
     row = connection.execute(_INFO + " WHERE m.id = ?", (material_id,)).fetchone()
     if row is None:
         raise StoreError(404, "material_not_found", "找不到该资料。")
-    return {**dict(row), "url": f"/api/materials/{material_id}/file"}
+    return _material(row)
 
 
 def list_materials(path):
     with _transaction(path) as connection:
         rows = connection.execute(_INFO + " ORDER BY m.updated_at DESC, m.rowid DESC")
-        return {"materials": [{**dict(row), "url": f"/api/materials/{row['id']}/file"} for row in rows]}
+        return {"materials": [_material(row) for row in rows]}
+
+
+def _selection(db, ids):
+    rows = db.execute(_INFO + " JOIN json_each(?) s ON s.value = m.id ORDER BY s.key", (ids,))
+    return [_material(row) for row in rows]
+
+
+def edit_metadata(path, revisions, fields):
+    """Validate the entire selection before changing any row under the same writer lock."""
+    if "module" in fields and not fields["module"]:
+        fields = {**fields, "module": "未分类"}
+    ids = json.dumps(list(revisions))
+    with _transaction(path, write=True) as db:
+        selected = _selection(db, ids)
+        if len(selected) != len(revisions):
+            raise StoreError(404, "material_not_found", "找不到所选资料，请刷新资料库。")
+        changed = []
+        for row in selected:
+            base = revisions[row["id"]]
+            current = row["metadata_revision"]
+            # Retrying an already-applied patch leaves unrelated newer fields intact.
+            if base <= current and all(row[key] == value for key, value in fields.items()):
+                continue
+            if base != current:
+                raise StoreError(409, "stale_metadata", "资料信息已在其他窗口更新，请刷新后核对，未保存本次修改。")
+            changed.append(row["id"])
+        if not changed:
+            return selected
+
+        # Only fixed column names enter the SQL. A batch changes just the module.
+        updates = {k: fields[k] for k in ("title", "module", "course", "teacher", "chapter") if k in fields}
+        if "tags" in fields:
+            updates["tags_json"] = json.dumps(fields["tags"], ensure_ascii=False)
+        assignments = ", ".join(f"{column} = ?" for column in updates)
+        db.execute(f"""
+            UPDATE materials SET {assignments}, metadata_revision = metadata_revision + 1
+            WHERE id IN (SELECT value FROM json_each(?))
+        """, (*updates.values(), json.dumps(changed)))
+        return _selection(db, ids)
 
 
 def original(path, material_id):
@@ -157,7 +205,7 @@ def backfill_durations(path):
     """Probe old course files outside the SQLite writer lock."""
     with _transaction(path) as db:
         rows = db.execute("""
-            SELECT id, digest, filename, kind FROM materials
+            SELECT id, digest, filename, kind FROM visible_materials
             WHERE kind IN ('audio', 'video') AND duration_seconds IS NULL
         """).fetchall()
     updates = []
@@ -200,32 +248,43 @@ def _publish(path, temp, digest, filename, title, module, kind, mime):
     size = temp.stat().st_size
     if not size:
         raise StoreError(422, "empty_material", "文件为空，请重新选择。")
-    media = kind in ("audio", "video")
-    duration = _media_duration(temp, kind, Path(filename).suffix.lower()) if media else None
     with _transaction(path) as db:
-        known = db.execute("SELECT id FROM materials WHERE digest = ?", (digest,)).fetchone()
+        known = db.execute("""
+            SELECT id, digest, filename, kind, duration_seconds FROM materials WHERE digest = ?
+        """, (digest,)).fetchone()
+        if known:
+            trash_state.generation(db, "material", known["id"])
     if known:
-        # The bytes were already validated. Restore a missing original without
-        # resetting any reading position, bookmarks or transcript edits.
+        # Trust the previously validated format, even if the copy was renamed.
+        # Keep large-file verification outside the SQLite writer lock.
+        existing = _file(path, known)
+        duration = None
+        if known["kind"] in ("audio", "video") and known["duration_seconds"] is None:
+            duration = _media_duration(temp, known["kind"], existing.suffix)
+        intact = False
+        if existing.is_file() and not existing.is_symlink() and existing.stat().st_size == size:
+            with existing.open("rb") as stream:
+                intact = hashlib.file_digest(stream, "sha256").hexdigest() == digest
         with _transaction(path, write=True) as db:
+            trash_state.generation(db, "material", known["id"])
+            info(db, known["id"])
+            if not intact:
+                os.replace(temp, existing)
             if duration is not None:
                 db.execute("UPDATE materials SET duration_seconds = ? WHERE id = ? AND duration_seconds IS NULL",
                            (duration, known["id"]))
-            row = info(db, known["id"])
-        existing = _file(path, row)
-        if existing.is_file() and not existing.is_symlink() and existing.stat().st_size == size:
-            with existing.open("rb") as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() == digest:
-                    return row
-        os.replace(temp, existing)
-        return row
+            return {**info(db, known["id"]), "import_status": "existing"}
 
+    media = kind in ("audio", "video")
+    duration = _media_duration(temp, kind, Path(filename).suffix.lower()) if media else None
     segments = [] if media else _extract(temp, kind)
     with _transaction(path, write=True) as db:
         other = db.execute("SELECT id FROM materials WHERE digest = ?", (digest,)).fetchone()
         if other:
-            return info(db, other["id"])
+            trash_state.generation(db, "material", other["id"])
+            return {**info(db, other["id"]), "import_status": "existing"}
         material_id = str(uuid4())
+        trash_state.writable(db, "material", material_id)
         db.execute("""
             INSERT INTO materials(id, digest, title, module, filename, kind, mime, size, position,
                                   updated_at, duration_seconds)
@@ -235,7 +294,7 @@ def _publish(path, temp, digest, filename, title, module, kind, mime):
         if segments:
             write_revision(db, row, "original", segments)
         os.replace(temp, _file(path, row))
-        return info(db, material_id)
+        return {**info(db, material_id), "import_status": "created"}
 
 
 def _write_chunk(stream, digest, chunk):
@@ -290,7 +349,7 @@ def save_bookmark(path, material_id, bookmark_id, position, note, concept_id):
     with _transaction(path, write=True) as db:
         position = _check_position(info(db, material_id), position)
         if concept_id is not None and not db.execute(
-            "SELECT 1 FROM learning_concepts WHERE id = ?", (concept_id,)
+            "SELECT 1 FROM visible_concepts WHERE id = ?", (concept_id,)
         ).fetchone():
             raise StoreError(404, "concept_not_found", "关联的学习概念不存在。")
         saved = db.execute("""

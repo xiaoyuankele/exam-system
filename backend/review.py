@@ -87,7 +87,7 @@ def _linked_concepts(db, task_id):
         WITH links AS (
             SELECT concept_id, paper, qid FROM learning_links UNION
             SELECT l.concept_id, ref.value ->> 'paper', ref.value ->> 'qid'
-            FROM learning_current l, json_each(l.entry_json, '$.question_refs') ref
+            FROM visible_records l, json_each(l.entry_json, '$.question_refs') ref
         )
         SELECT tq.question_id, links.concept_id FROM task_questions tq
         JOIN bank_versions b ON b.question_id = tq.question_id

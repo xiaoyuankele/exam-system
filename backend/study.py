@@ -60,6 +60,14 @@ class StudyFiles(StaticFiles):
 
 
 def create_study_app():
+    if not os.getenv("EXAM_DB_PATH"):
+        from scripts.study_backup import workspace_root
+
+        runtime = Path.home() / "Library/Application Support/io.github.xiaoyuankele.exam-system/study"
+        try:
+            workspace_root(ROOT, runtime)
+        except (ValueError, OSError) as exc:
+            raise RuntimeError(f"学习库位置校验失败，已停止启动。{exc}") from exc
     dist = Path(os.getenv("EXAM_WEB_DIST") or DEFAULT_DIST).resolve()
     index = dist / "index.html"
     if dist == ROOT or not index.is_file() or index.is_symlink():

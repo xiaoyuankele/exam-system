@@ -7,7 +7,7 @@ from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import knowledge
-from .learning_api import MaterialReference
+from .learning_api import LearningAction, MaterialReference, Name
 from .models import ErrorResponse, Text
 from .study_time_api import Day
 
@@ -77,6 +77,9 @@ class KnowledgePracticeResult(BaseModel):
 
 class KnowledgeScheduleInput(KnowledgePracticeInput):
     day: Day
+    concept_id: Name | None = None
+    action: LearningAction | None = None
+    minutes: int | None = Field(None, ge=1, le=1440)
 
 
 class KnowledgeScheduleResult(BaseModel):
@@ -108,6 +111,6 @@ def knowledge_router(path: Path) -> APIRouter:
     @router.post("/schedule", response_model=KnowledgeScheduleResult, responses=errors,
                  operation_id="scheduleKnowledgeReview")
     def schedule(body: KnowledgeScheduleInput):
-        return knowledge.schedule(path, body.module, body.topic, body.day)
+        return knowledge.schedule(path, **body.model_dump())
 
     return router

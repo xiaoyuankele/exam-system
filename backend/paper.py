@@ -1,5 +1,6 @@
 """Original paper answer sheets and question regions."""
 
+import base64
 import json
 import re
 import shutil
@@ -10,25 +11,44 @@ import unicodedata
 from collections import defaultdict
 from io import BytesIO
 from pathlib import Path
+from threading import BoundedSemaphore
 from urllib.parse import quote
 
 from PIL import Image
 
 from . import objective
 from .exam_store import StoreError, _transaction, record_contact
+from .offline import offline_env
 
 
 MAX_BYTES = 15 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+IMAGE_DECODE = BoundedSemaphore(1)
 
 
 def check_size(size):
     if size > MAX_BYTES:
-        raise StoreError(413, "image_too_large", "每张答卷照片最多 15 MiB。")
+        raise StoreError(413, "image_too_large", "每张照片最多 15 MiB。")
+
+
+def image_bytes(encoded):
+    if len(encoded) > 4 * ((MAX_BYTES + 2) // 3):
+        raise StoreError(413, "image_too_large", "每张照片最多 15 MiB。")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except ValueError as exc:
+        raise StoreError(422, "invalid_base64", "照片编码无效，请重新选择图片。") from exc
+    check_size(len(raw))
+    return raw
 
 
 def _validate_image(raw):
+    return decode_image(raw)[0]
+
+
+def decode_image(raw, derive=None):
+    """Verify the full image once; optionally derive a preview before closing it."""
     check_size(len(raw))
     try:
         with Image.open(BytesIO(raw), formats=list(FORMATS)) as picture:
@@ -36,16 +56,16 @@ def _validate_image(raw):
             if picture.width * picture.height > MAX_PIXELS or max(picture.size) > 12000:
                 raise StoreError(413, "image_too_large", "请将图片缩至 5000 万像素以内，单边不超过 12000 像素。")
             if getattr(picture, "n_frames", 1) != 1:
-                raise StoreError(422, "animated_image", "请上传单张静态答卷照片。")
+                raise StoreError(422, "animated_image", "请上传单张静态照片。")
             picture.verify()
         # JPEG's verify() alone does not detect all truncated image streams.
         with Image.open(BytesIO(raw), formats=list(FORMATS)) as picture:
             picture.load()
+            return media_type, derive(picture) if derive else None
     except Image.DecompressionBombError as exc:
-        raise StoreError(413, "image_too_large", "答卷图片像素过多，请缩小后上传。") from exc
+        raise StoreError(413, "image_too_large", "图片像素过多，请缩小后上传。") from exc
     except (OSError, SyntaxError, ValueError, OverflowError) as exc:
         raise StoreError(422, "invalid_image", "请上传完整的 JPEG、PNG 或 WebP 照片。") from exc
-    return media_type
 
 
 def require_paper(connection, task_id, *, writable=False):
@@ -158,7 +178,7 @@ def recognize_text(raw):
         command = ["tesseract", "stdin", "stdout", "--psm", "6"]
     else:
         raise OSError("No local OCR runtime")
-    result = subprocess.run(command, input=raw, capture_output=True, timeout=60, check=True)
+    result = subprocess.run(command, input=raw, capture_output=True, timeout=60, check=True, env=offline_env())
     return result.stdout.decode("utf-8").strip()
 
 

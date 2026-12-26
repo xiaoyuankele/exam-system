@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import date
 from uuid import uuid4
 
+from . import trash_state
 from .bank_store import _fingerprint, _json
 from .exam_store import StoreError, _transaction, exam_transaction
 
@@ -34,6 +35,9 @@ def read_inbox(path, inbox, archive_model):
         known = set(map(tuple, connection.execute("""
             SELECT day, source_id, entry_id, fingerprint FROM learning_records
         """)))
+        hidden = set(map(tuple, connection.execute("""
+            SELECT day,source_id,object_id FROM recycled WHERE kind='record'
+        """)))
     covered = set()
     for _, name in sorted(candidates, reverse=True):
         try:
@@ -49,7 +53,7 @@ def read_inbox(path, inbox, archive_model):
         pending = []
         for entry in archive["entries"]:
             identity = (archive["day"], archive["source_id"], entry["id"])
-            if identity in covered:
+            if identity in covered or identity in hidden:
                 continue
             # A newer file supersedes older drafts even after it has been committed.
             covered.add(identity)
@@ -81,7 +85,7 @@ def _match_concepts(connection, archive, changes, items):
     modules = defaultdict(set)
     # Starting a check/practice can create a concept before its first course record.
     for row in connection.execute("""
-        SELECT c.* FROM learning_concepts c
+        SELECT c.* FROM visible_concepts c
         WHERE NOT EXISTS (
             SELECT 1 FROM learning_current r WHERE r.concept_id = c.id
               AND json_extract(r.entry_json, '$.concept') = c.concept
@@ -91,7 +95,7 @@ def _match_concepts(connection, archive, changes, items):
         known[module, _key(row["concept"])].add(row["id"])
         modules[row["id"]].add(module)
     for row in connection.execute("SELECT * FROM learning_current"):
-        if (row["day"] == archive["day"] and row["source_id"] == archive["source_id"]
+        if (replaced and row["day"] == archive["day"] and row["source_id"] == archive["source_id"]
                 and row["entry_id"] in replaced):
             continue
         for module, key, _ in _names(json.loads(row["entry_json"])):
@@ -144,7 +148,7 @@ def _refresh_names(connection, concept_ids):
         DELETE FROM learning_names WHERE concept_id IN (SELECT value FROM json_each(?))
     """, (ids,))
     rows = connection.execute("""
-        SELECT concept_id, entry_json FROM learning_current
+        SELECT concept_id, entry_json FROM visible_records
         WHERE concept_id IN (SELECT value FROM json_each(?)) ORDER BY sequence
     """, (ids,))
     for row in rows:
@@ -154,7 +158,46 @@ def _refresh_names(connection, concept_ids):
         """, [(*name, row["concept_id"]) for name in _names(json.loads(row["entry_json"]))])
 
 
+def file_captures(connection, records):
+    """Fresh sources only. Match every entry together, inside the caller's transaction."""
+    sources = _json(list({source_id for _, source_id, _, _ in records}))
+    if connection.execute("""
+        SELECT 1 FROM learning_records WHERE source_id IN (SELECT value FROM json_each(?)) LIMIT 1
+    """, (sources,)).fetchone():
+        raise StoreError(409, "capture_conflict", "速记来源编号已被占用，请核对原记录。")
+    changes = [(entry, _fingerprint([source, entry]), None) for _, _, source, entry in records]
+    matches, issues = _match_concepts(connection, None, changes, [])
+    if issues:
+        raise StoreError(409, "concept_conflict", issues[0])
+    connection.executemany("""
+        INSERT INTO learning_concepts(id, module, concept) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING
+    """, [(matches[e["id"]], e["module"], e["concept"]) for e, _, _ in changes])
+    rows = [(day, source_id, e["id"], source, matches[e["id"]], _json(e), digest)
+            for (day, source_id, source, e), (_, digest, _) in zip(records, changes)]
+    connection.executemany("""
+        INSERT INTO learning_records(day, source_id, entry_id, revision, source, concept_id, entry_json, fingerprint)
+        VALUES (?, ?, ?, 1, ?, ?, ?, ?)
+    """, rows)
+    connection.executemany("UPDATE learning_concepts SET resolved = 0 WHERE id = ?",
+                           [(matches[e["id"]],) for e, _, _ in changes if e["unresolved"]])
+    _refresh_names(connection, set(matches.values()))
+    return matches
+
+
+def _guard_archive(connection, archive):
+    # Recheck confirmations too, including previously successful retries.
+    source, day = archive["source_id"], archive["day"]
+    if source.startswith("material-"):
+        trash_state.writable(connection, "material", source[9:])
+    if source.startswith("capture:") and not connection.execute(
+        "SELECT 1 FROM learning_captures WHERE id=?", (source[8:],)
+    ).fetchone():
+        trash_state.writable(connection, "capture", source[8:])
+    return trash_state.record_generations(connection, day, source, [e["id"] for e in archive["entries"]])
+
+
 def _inspect(connection, archive):
+    cycles = _guard_archive(connection, archive)
     history = defaultdict(list)
     previous = {}
     rows = connection.execute("""
@@ -174,12 +217,19 @@ def _inspect(connection, archive):
     changes = []
     issues = []
     items = []
+    # Recheck on commit as well: an external preview may predate the capture.
+    if archive["source_id"].startswith("capture:") and connection.execute(
+        "SELECT 1 FROM learning_captures WHERE id = ?", (archive["source_id"].removeprefix("capture:"),)
+    ).fetchone():
+        issues.append("此来源编号属于已保存的速记，请为外部归档使用其他来源编号。")
     for entry in archive["entries"]:
         entry_id = entry["id"]
         if entry_id in base:
             issues.append(f"归档中的条目 ID「{entry_id}」重复。")
         versions = history[entry_id]
         base[entry_id] = {"revision": len(versions)}
+        if entry_id in cycles:
+            base[entry_id]["generation"] = cycles[entry_id]
         fingerprint = _fingerprint([archive["source"], entry])
         status = "duplicate"
         if fingerprint not in versions:
@@ -249,6 +299,7 @@ def commit(path, import_id):
         if saved is None:
             raise StoreError(404, "import_not_found", "找不到这次学习归档预览。")
         if saved["result_json"]:
+            _guard_archive(connection, json.loads(saved["archive_json"]))
             result = json.loads(saved["result_json"])
             if "concept_ids" not in result:
                 # Earlier confirmations stored counts only. Recover links without replaying revisions.

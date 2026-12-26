@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import materials
 from .models import ErrorResponse, Text
@@ -14,6 +14,11 @@ class MaterialInfo(BaseModel):
     id: str
     title: str
     module: str
+    course: str
+    teacher: str
+    chapter: str
+    tags: list[str]
+    metadata_revision: int = Field(ge=0)
     filename: str
     kind: Literal["pdf", "text", "video", "audio"]
     url: str
@@ -28,8 +33,54 @@ class MaterialInfo(BaseModel):
     segment_count: int
 
 
+class MaterialImportResult(MaterialInfo):
+    import_status: Literal["created", "existing"]
+
+
 class MaterialList(BaseModel):
     materials: list[MaterialInfo]
+
+
+class MaterialRevision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    base_revision: int = Field(ge=0)
+
+
+class MaterialPatch(MaterialRevision):
+    title: Text = Field(default_factory=str, min_length=1)
+    module: Text = Field(default_factory=str)
+    course: Text = Field(default_factory=str)
+    teacher: Text = Field(default_factory=str)
+    chapter: Text = Field(default_factory=str)
+    tags: list[Text] = Field(default_factory=list)
+
+    @field_validator("tags")
+    @classmethod
+    def clean_tags(cls, tags):
+        return list(dict.fromkeys(tag for tag in tags if tag))
+
+    @model_validator(mode="after")
+    def require_edit(self):
+        if not self.model_fields_set - {"base_revision"}:
+            raise ValueError("请至少选择一项资料信息。")
+        return self
+
+
+class MaterialBatchItem(MaterialRevision):
+    id: Text = Field(min_length=1)
+
+
+class MaterialBatchPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    items: list[MaterialBatchItem] = Field(min_length=1)
+    module: Text
+
+    @field_validator("items")
+    @classmethod
+    def unique_ids(cls, items):
+        if len({item.id for item in items}) != len(items):
+            raise ValueError("同一份资料只能选择一次。")
+        return items
 
 
 class MaterialPosition(BaseModel):
@@ -75,12 +126,22 @@ def materials_router(path: Path) -> APIRouter:
     def list_materials():
         return materials.list_materials(path)
 
-    @router.post("", response_model=MaterialInfo, operation_id="uploadMaterial",
+    @router.post("", response_model=MaterialImportResult, operation_id="uploadMaterial",
                  responses={**invalid, **storage, 415: {"model": ErrorResponse, "description": "不支持的资料格式"}},
                  openapi_extra={"requestBody": {"required": True, "content": binary}})
     async def upload(request: Request, filename: Annotated[str, Query(min_length=1)],
                      module: str = "未分类", title: str | None = None):
         return await materials.upload(path, request.stream(), filename, module, title)
+
+    @router.patch("", response_model=MaterialList, operation_id="patchMaterials", responses=conflicts)
+    def patch_batch(body: MaterialBatchPatch):
+        revisions = {item.id: item.base_revision for item in body.items}
+        return {"materials": materials.edit_metadata(path, revisions, {"module": body.module})}
+
+    @router.patch("/{id}", response_model=MaterialInfo, operation_id="patchMaterial", responses=conflicts)
+    def patch_one(id: str, body: MaterialPatch):
+        fields = body.model_dump(exclude_unset=True, exclude={"base_revision"})
+        return materials.edit_metadata(path, {id: body.base_revision}, fields)[0]
 
     @router.get("/{id}", response_model=MaterialDetail, responses=missing, operation_id="getMaterial")
     def detail(id: str):
@@ -93,7 +154,7 @@ def materials_router(path: Path) -> APIRouter:
     def file(id: str):
         original, info = materials.original(path, id)
         return FileResponse(original, media_type=info["mime"], filename=info["filename"],
-                            content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff"})
+                            content_disposition_type="inline", headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
 
     @router.put("/{id}/position", status_code=204, response_class=Response, responses=missing,
                 operation_id="saveMaterialPosition")

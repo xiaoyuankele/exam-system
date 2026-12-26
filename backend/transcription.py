@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from . import materials
 from .exam_store import StoreError, _transaction
+from .offline import offline_env
 
 
 LOCAL = Path(__file__).resolve().parents[1] / ".local-data"
@@ -96,7 +97,7 @@ class Transcriber:
                 self.process = subprocess.Popen(
                     [str(python), "-I", str(worker), str(model), str(original),
                      *(["--analysis"] if row["module"] == "资料分析" else [])],
-                    env={**os.environ, "HF_HUB_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"},
+                    env=offline_env(),
                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                 )
             output, _ = self.process.communicate()

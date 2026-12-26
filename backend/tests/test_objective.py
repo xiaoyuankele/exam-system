@@ -363,7 +363,9 @@ class ObjectiveTests(unittest.TestCase):
                 "criterion": "回看", "concept_id": concept, "focus_id": None, "status": "todo"}
         self.client.put("/api/plan/items/" + first, json=edit).raise_for_status()
         manual_id = str(uuid4())
-        self.client.put("/api/plan/items/" + manual_id, json=edit).raise_for_status()
+        # A manually linked duplicate is now protected by P2. Keep the unrelated
+        # same-title task in this test of historical map identity.
+        self.client.put("/api/plan/items/" + manual_id, json={**edit, "concept_id": None}).raise_for_status()
         self.assertEqual(archive("增长量"), concept)
         self.assertEqual(schedule("增长量"), first)
         self.assertEqual(archive("自定总量", [KEY["topic"]]), concept)

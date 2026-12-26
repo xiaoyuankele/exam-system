@@ -133,11 +133,6 @@ def _validate_focus(connection, item, old):
 def save_item(path, item_id, item):
     with _transaction(path, write=True) as connection:
         old = connection.execute("SELECT * FROM plan_items WHERE id = ?", (item_id,)).fetchone()
-        if old and old["review_topic"] is not None and item["status"] != "cancelled":
-            duplicate = knowledge.scheduled_review(connection, item["day"], old["review_module"],
-                                                  old["review_topic"], old["review_concept_id"], exclude=item_id)
-            if duplicate:
-                raise StoreError(409, "review_already_scheduled", "这一天已安排该考点的复习，请先核对计划。")
         if old and old["status"] == "todo" and item["status"] != "todo":
             running = connection.execute("""
                 SELECT 1 FROM study_entries
@@ -153,10 +148,22 @@ def save_item(path, item_id, item):
         _validate_focus(connection, item, old)
         if item["concept_id"] is not None:
             concept = connection.execute(
-                "SELECT 1 FROM learning_concepts WHERE id = ?", (item["concept_id"],)
+                "SELECT module, concept FROM visible_concepts WHERE id = ?", (item["concept_id"],)
             ).fetchone()
             if not concept:
                 raise StoreError(404, "concept_not_found", "找不到关联的学习概念。")
+        changed = not old or old["status"] == "cancelled" or old["day"] != item["day"]
+        if item["status"] != "cancelled":
+            duplicate = None
+            if old and old["review_topic"] is not None:
+                if changed:
+                    duplicate = knowledge.scheduled_review(connection, item["day"], old["review_module"],
+                                                           old["review_topic"], old["review_concept_id"], exclude=item_id)
+            elif item["concept_id"] and (changed or old["concept_id"] != item["concept_id"]):
+                duplicate = knowledge.scheduled_review(connection, item["day"], concept["module"], concept["concept"],
+                                                       item["concept_id"], exclude=item_id, reviews_only=True)
+            if duplicate:
+                raise StoreError(409, "review_already_scheduled", "这一天已安排该考点的复习，请刷新计划核对已有任务。")
         connection.execute("""
             INSERT INTO plan_items(id, day, original_day, title, activity, minutes, criterion,
                                    focus_id, original_focus_id, concept_id, status)

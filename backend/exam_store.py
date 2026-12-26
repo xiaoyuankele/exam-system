@@ -219,6 +219,10 @@ def _task_response(connection, task, now=None):
     for image in images:
         questions[image["question_id"]]["images"].append({"id": image["id"], "alt": image["alt"]})
     data = dict(task)
+    # A bank paper can have the same title. Pre-030 snapshots have no course sets.
+    if (connection.execute("SELECT 1 FROM schema_migrations WHERE version=30").fetchone()
+            and connection.execute("SELECT 1 FROM course_sets WHERE task_id=?", (task["id"],)).fetchone()):
+        data["is_course_practice"] = True
     if data.get("started_at") and now is not None:
         data["server_now"] = now.isoformat()
     return {"task": {**data, "questions": [

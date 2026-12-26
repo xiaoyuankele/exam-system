@@ -95,7 +95,8 @@ def save_decision(path, task_id, question_id, body):
 
 def _mode(row, decision, contact):
     repeated = contact["task_id"] != row["task_id"] if contact else row["repeated"]
-    if repeated or row["seen"] or row["learning_mode"] == "repeat":
+    if (repeated or row["seen"] or row["learning_mode"] == "repeat"
+            or row["course_exposure"] in ("taught", "known")):
         return "repeat"
     if contact and contact["assisted"] and row["learning_mode"] != "unknown":
         return "assisted"
@@ -103,7 +104,10 @@ def _mode(row, decision, contact):
         return "repeat"
     if row["learning_mode"] is not None:
         return row["learning_mode"]
-    return decision["confidence"] if decision else "unknown"
+    mode = decision["confidence"] if decision else "unknown"
+    if mode == "independent" and row["course_exposure"] == "unknown":
+        return "unknown"
+    return mode
 
 
 def evidence(connection, attempt_ids):
@@ -116,14 +120,22 @@ def evidence(connection, attempt_ids):
     hint_column = "d.hint_used" if connection.execute(
         "SELECT 1 FROM schema_migrations WHERE version = 15"
     ).fetchone() else "0"
+    # Old snapshots may be inspected before their schema upgrade.
+    examples = "SELECT * FROM all_seen_examples" if connection.execute(
+        "SELECT 1 FROM schema_migrations WHERE version=28"
+    ).fetchone() else """
+        SELECT ref.value ->> 'paper' AS paper, ref.value ->> 'qid' AS qid, MIN(l.day) AS first_day
+        FROM learning_current l, json_each(l.entry_json, '$.question_refs') ref
+        WHERE ref.value ->> 'seen' = 1 GROUP BY paper, qid
+    """
+    course = "SELECT * FROM course_attempts" if connection.execute(
+        "SELECT 1 FROM schema_migrations WHERE version=30"
+    ).fetchone() else "SELECT NULL AS attempt_id,NULL AS question_id,NULL AS exposure WHERE 0"
     rows = connection.execute(f"""
-        WITH ranked AS ({ATTEMPT_ORDER}), prior_examples AS (
-            SELECT ref.value ->> 'paper' AS paper, ref.value ->> 'qid' AS qid, MIN(l.day) AS first_day
-            FROM learning_current l, json_each(l.entry_json, '$.question_refs') ref
-            WHERE ref.value ->> 'seen' = 1 GROUP BY paper, qid
-        )
+        WITH ranked AS ({ATTEMPT_ORDER}), prior_examples AS ({examples}), course AS ({course})
         SELECT a.id AS attempt_id, a.task_id, r.question_id, r.question_key, b.number, c.module, c.category, c.topic,
                d.payload, d.version, {hint_column} AS hint_used, p.mode AS learning_mode, r.n > 1 AS repeated,
+               course.exposure AS course_exposure,
                e.attempt_id IS NOT NULL OR x.first_day < date(a.submitted_at,'localtime') AS seen
         FROM ranked r JOIN attempts a ON a.id = r.id
         LEFT JOIN bank_versions b ON b.question_id = r.question_id
@@ -132,6 +144,7 @@ def evidence(connection, attempt_ids):
         LEFT JOIN learning_practices p ON p.task_id = a.task_id AND p.question_id = r.question_id
         LEFT JOIN attempt_exposures e ON e.attempt_id = a.id AND e.question_id = r.question_id
         LEFT JOIN prior_examples x ON x.paper = b.paper AND x.qid = b.qid
+        LEFT JOIN course ON course.attempt_id=a.id AND course.question_id=r.question_id
         WHERE a.id IN (SELECT value FROM json_each(?))
     """, (_json(attempt_ids),))
     facts = {}
@@ -139,6 +152,7 @@ def evidence(connection, attempt_ids):
         decision = _decision(row) if row["payload"] else None
         contact = contacts.get(row["question_key"])
         facts[row["attempt_id"], row["question_id"]] = {
+            "course_exposure": row["course_exposure"],
             "number": row["number"], "decision": decision, "mode": _mode(row, decision, contact),
             "hint_used": bool(row["hint_used"] or row["learning_mode"] == "assisted"
                               or (contact and contact["task_id"] == row["task_id"] and contact["assisted"])),
@@ -160,14 +174,15 @@ def report(path, start, end):
         return {"today": date.today(), "rows": report_rows(connection, start, end)}
 
 
-def report_rows(connection, start=None, end=None):
+def report_rows(connection, start=None, end=None, *, task_id=None):
     attempts = connection.execute("""
         SELECT a.id, a.task_id, t.title, t.kind, date(a.submitted_at, 'localtime') AS day,
                a.grading_snapshot_json, a.answers_json
         FROM attempts a JOIN tasks t ON t.id = a.task_id
         WHERE date(a.submitted_at, 'localtime') BETWEEN ? AND ?
+          AND (? IS NULL OR a.task_id=?)
         ORDER BY julianday(a.submitted_at) DESC, a.rowid DESC
-    """, ((start or date.min).isoformat(), (end or date.max).isoformat())).fetchall()
+    """, ((start or date.min).isoformat(), (end or date.max).isoformat(), task_id, task_id)).fetchall()
     facts = evidence(connection, [a["id"] for a in attempts])
     rows = []
     for attempt in attempts:
@@ -192,6 +207,7 @@ def report_rows(connection, start=None, end=None):
                 "seconds": decision["seconds"] if decision else None, "changed": objective.changed(kind, choices),
                 "question_type": kind,
                 "hint_used": fact["hint_used"],
+                "course_exposure": fact["course_exposure"],
                 "kind": attempt["kind"],
             })
     return rows

@@ -17,8 +17,9 @@ from uuid import uuid4
 
 import qrcode
 
-from . import paper
+from . import paper, scratch
 from .exam_store import StoreError, _transaction
+from .offline import offline_env
 
 
 LIFETIME = 300
@@ -33,7 +34,7 @@ def _host():
             for interface in ("en0", "en1"):
                 try:
                     result = subprocess.run(["/usr/sbin/ipconfig", "getifaddr", interface],
-                                            capture_output=True, text=True, timeout=2)
+                                            capture_output=True, text=True, timeout=2, env=offline_env())
                     addresses.append(result.stdout.strip())
                 except (OSError, subprocess.TimeoutExpired):
                     continue
@@ -97,8 +98,12 @@ class UploadHandler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         size = self.headers.get("Content-Length", "")
-        if not size.isascii() or not size.isdecimal() or len(size) > 10 or "Transfer-Encoding" in self.headers:
+        if (not size.isascii() or not size.isdecimal() or len(size) > 10
+                or len(self.headers.get_all("Content-Length")) != 1 or "Transfer-Encoding" in self.headers):
             self._reply(400, "请重新选择单张照片。".encode())
+            return
+        if not self.server.slots.acquire(blocking=False):
+            self._reply(429, "正在接收其他照片，请稍后重试。".encode())
             return
         try:
             paper.check_size(int(size))
@@ -108,13 +113,30 @@ class UploadHandler(BaseHTTPRequestHandler):
                 return
             if not self._allowed():
                 return
-            paper.save_page(self.server.db_path, self.server.task_id, str(uuid4()), raw,
-                            session_valid=self._session_valid)
+            self._save(raw)
             self._reply(201, "照片已传到电脑，请在电脑上核对。".encode())
         except StoreError as exc:
             self._reply(exc.status, exc.message.encode())
         except TimeoutError:
             self._reply(408, "传输超时，请重试。".encode())
+        finally:
+            self.server.slots.release()
+
+    def _save(self, raw):
+        paper.save_page(self.server.db_path, self.server.task_id, str(uuid4()), raw,
+                        session_valid=self._session_valid)
+
+
+class ScratchUploadHandler(UploadHandler):
+    """No task links, metadata, archive reads, or per-sheet responses on this port."""
+
+    def do_GET(self):
+        if self._allowed():
+            self._reply(200, Path(__file__).with_name("scratch_upload.html").read_bytes(), "text/html")
+
+    def _save(self, raw):
+        scratch.save(self.server.db_path, None, self.server.fields, raw,
+                     session_valid=self._session_valid, session_id=self.server.transfer_id)
 
 
 class TransferManager:
@@ -124,17 +146,28 @@ class TransferManager:
         self.active = None
 
     def start(self, task_id):
+        return self._start(task_id=task_id)
+
+    def start_scratch(self, fields):
+        return self._start(fields=fields)
+
+    def _start(self, *, task_id=None, fields=None):
         with self.lock:
-            with _transaction(self.path) as connection:
-                paper.require_paper(connection, task_id, writable=True)
+            if fields is None:
+                with _transaction(self.path) as connection:
+                    paper.require_paper(connection, task_id, writable=True)
             host = _host()
+            handler = ScratchUploadHandler if fields is not None else UploadHandler
             try:
-                server = ThreadingHTTPServer((host, 0), UploadHandler)
+                server = ThreadingHTTPServer((host, 0), handler)
             except OSError as exc:
                 raise StoreError(503, "lan_unavailable", "无法开启手机传图，请在本机手动上传照片。") from exc
             self._close()
             server.db_path = self.path
             server.task_id = task_id
+            server.fields = fields
+            server.transfer_id = str(uuid4())
+            server.slots = threading.BoundedSemaphore(2)
             server.address = f"{host}:{server.server_port}"
             server.origin = "http://" + server.address
             server.secret_path = "/" + secrets.token_urlsafe(32)
@@ -149,8 +182,11 @@ class TransferManager:
             self.active = server
             threading.Thread(target=server.serve_forever, args=(0.1,), daemon=True).start()
             server.expiry.start()
-            return {"url": url, "expires_at": expires,
-                    "qr_url": "data:image/png;base64," + base64.b64encode(png.getvalue()).decode("ascii")}
+            result = {"url": url, "expires_at": expires,
+                      "qr_url": "data:image/png;base64," + base64.b64encode(png.getvalue()).decode("ascii")}
+            if fields is not None:
+                result["id"] = server.transfer_id
+            return result
 
     def _close(self):
         server = self.active
@@ -166,7 +202,8 @@ class TransferManager:
             if self.active is server:
                 self._close()
 
-    def stop(self, task_id=None):
+    def stop(self, task_id=None, *, transfer_id=None):
         with self.lock:
-            if self.active and (task_id is None or self.active.task_id == task_id):
+            if (self.active and (task_id is None or self.active.task_id == task_id)
+                    and (transfer_id is None or self.active.transfer_id == transfer_id)):
                 self._close()

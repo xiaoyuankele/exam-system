@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections import defaultdict
 from datetime import timedelta
 from functools import cache
 from pathlib import Path
@@ -203,6 +204,7 @@ def _save_version(connection, paper, question, fingerprint, version):
     connection.executemany("""
         INSERT INTO bank_practice_images(question_id, asset_id) VALUES (?, ?)
     """, ((question_id, asset_id) for asset_id in {image["id"] for image in images}))
+    return question_id
 
 
 def commit(path, import_id):
@@ -257,20 +259,36 @@ def commit(path, import_id):
 
 def list_questions(path):
     with _transaction(path) as connection:
-        rows = connection.execute("""
-            SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem, q.question_type, q.word_limit, q.self_max_score,
-                   COALESCE(c.module, '未分类') AS module, COALESCE(c.category, '未分类') AS category,
-                   COALESCE(c.topic, '未分类') AS topic
-            FROM bank_current b JOIN question_versions q ON q.id = b.question_id
-            LEFT JOIN question_classifications c ON c.question_key = q.question_key
-            ORDER BY b.paper, b.number, b.qid
-        """)
-        questions = []
-        for row in rows:
-            # This list is text-only. Practice details keep the original inline markers.
-            stem = IMAGE_MARKER.sub("〔题图〕", row["stem"]) or "〔题图〕"
-            questions.append({**dict(row), "stem": stem})
-        return {"questions": questions}
+        return {"questions": question_list(connection)}
+
+
+def question_list(connection, ids=None):
+    sources = defaultdict(list)
+    for source in connection.execute("""
+        SELECT s.question_key, s.id, s.material_id, m.title AS material_title, s.page
+        FROM visible_examples s JOIN visible_materials m ON m.id=s.material_id
+        WHERE s.question_key IS NOT NULL ORDER BY m.title, s.material_id, s.page
+    """):
+        record = dict(source)
+        sources[record.pop("question_key")].append(record)
+    subset = "WHERE b.question_id IN (SELECT value FROM json_each(?))" if ids is not None else ""
+    rows = connection.execute(f"""
+        SELECT b.question_id AS id, b.qid, b.number, b.paper, b.stem, q.question_type, q.word_limit, q.self_max_score,
+               q.question_key,
+               COALESCE(c.module, '未分类') AS module, COALESCE(c.category, '未分类') AS category,
+               COALESCE(c.topic, '未分类') AS topic
+        FROM bank_current b JOIN question_versions q ON q.id = b.question_id
+        LEFT JOIN question_classifications c ON c.question_key = q.question_key
+        {subset} ORDER BY b.paper, b.number, b.qid
+    """, (_json(ids),) if ids is not None else ())
+    questions = []
+    for row in rows:
+        # This list is text-only. Practice details keep the original inline markers.
+        stem = IMAGE_MARKER.sub("〔题图〕", row["stem"]) or "〔题图〕"
+        item = dict(row)
+        item.update(stem=stem, sources=sources.get(item.pop("question_key"), []))
+        questions.append(item)
+    return questions
 
 
 def classify(path, question_ids, module, category, topic):

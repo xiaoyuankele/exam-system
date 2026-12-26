@@ -158,3 +158,19 @@ class StudyAppTests(unittest.TestCase):
         with patch.dict(os.environ, EXAM_WEB_DIST=str(self.root / "missing")):
             with self.assertRaisesRegex(RuntimeError, "npm .*build"):
                 create_study_app()
+
+    def test_manual_start_checks_relocated_library_before_opening_a_default_database(self):
+        from backend import study
+        home = self.root / "home"
+        runtime = home / "Library/Application Support/io.github.xiaoyuankele.exam-system/study"
+        with patch.object(study, "ROOT", self.root), patch.object(Path, "home", return_value=home):
+            with patch.dict(os.environ, EXAM_DB_PATH=""), patch.object(study, "create_app") as build:
+                study.create_study_app()
+                build.assert_called_once()
+                (runtime / "records").mkdir(parents=True)
+                with self.assertRaisesRegex(RuntimeError, "学习库位置校验失败"):
+                    study.create_study_app()
+                build.assert_called_once()
+                self.assertFalse((self.root / "backend/data").exists())
+            with TestClient(study.create_study_app()) as isolated:
+                self.assertEqual(isolated.get("/api/tasks/today").json(), {"task": None})

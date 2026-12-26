@@ -1,0 +1,10 @@
+{
+  "Layout/PP-DocLayoutV2/config.json": "18a696b54c64c4fa582afcd3a41407c4b65a99dc7ab187ad2fed8af8e4128ad8",
+  "Layout/PP-DocLayoutV2/model.safetensors": "e60f3725aeedc88fd319416ef166bda79171a41516a301c27cab9132dc2739d2",
+  "Layout/PP-DocLayoutV2/preprocessor_config.json": "56281a70c931a291dcaf653605fb4df713fd823f65e939aecd6005c26346a103",
+  "OCR/paddleocr_torch/ch_PP-OCRv6_small_det_infer.safetensors": "89a96a8adc4e9cd0c994098edc76022e496d35844392562b4694c8fbc583f2da",
+  "OCR/paddleocr_torch/ch_PP-OCRv6_small_rec_infer.safetensors": "f65a332afe5aa663f0b9d5706f4ae8457b5b4058a842d5c1eb22df505c27d642",
+  "TabCls/paddle_table_cls/PP-LCNet_x1_0_table_cls.onnx": "c84bf1d79c1c74d534b5b12adb14dd12151c42f7ae3e4be4f1042b830f80b949",
+  "TabRec/SlanetPlus/slanet-plus.onnx": "d57a942af6a2f57d6a4a0372573c696a2379bf5857c45e2ac69993f3b334514b",
+  "TabRec/UnetStructure/unet.onnx": "0ea48d3a17e35ef5c2e498a5e799566073234d39b1079ca21d9f4fafe73c6d20"
+}

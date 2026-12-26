@@ -1,7 +1,6 @@
 """Topic evidence, recall checks and new-question practice."""
 
 import json
-import json
 from collections import Counter, defaultdict
 from datetime import timedelta
 from functools import cache
@@ -107,6 +106,9 @@ def _question_evidence(connection, topics, concepts, by_concept, aliases):
 
     unavailable = {row[0] for row in connection.execute("""
         SELECT question_key FROM question_contacts
+        UNION SELECT question_key FROM course_known
+        UNION SELECT q.question_key FROM all_seen_examples x JOIN bank_versions b USING(paper,qid)
+              JOIN question_versions q ON q.id=b.question_id
         UNION SELECT q.question_key FROM learning_practices p
               JOIN question_versions q ON q.id = p.question_id
     """)}
@@ -290,45 +292,85 @@ def review_targets(connection, concept_ids):
     return {cid: _builtin_names().get(_canonical(keys), labels[cid]) for cid, keys in names.items()}
 
 
-def scheduled_review(connection, day, module, topic, concept_id, *, exclude=None):
-    # Both adoption and plan edits perform this check under SQLite's writer lock.
+def scheduled_targets(connection, day, *, exclude=None, reviews_only=False):
+    # A map task owns an immutable origin. Older manually linked tasks only
+    # carry concept_id, and a matching title alone carries no identity.
     rows = connection.execute("""
-        SELECT id, review_module, review_topic, review_concept_id FROM plan_items
-        WHERE day = ? AND status <> 'cancelled' AND review_topic IS NOT NULL AND id IS NOT ?
-        ORDER BY rowid
-    """, (day, exclude)).fetchall()
-    if not rows:
-        return None
-    targets = review_targets(connection, {concept_id, *(row["review_concept_id"] for row in rows)} - {None})
-    current = targets.get(concept_id, (module, topic))
+        SELECT id, status, minutes, review_module, review_topic,
+               CASE WHEN review_topic IS NULL THEN concept_id ELSE review_concept_id END AS origin
+        FROM plan_items WHERE day = ? AND status <> 'cancelled' AND id IS NOT ?
+          AND (review_topic IS NOT NULL OR (NOT ? AND concept_id IS NOT NULL))
+        ORDER BY status = 'done' DESC, rowid
+    """, (day, exclude, reviews_only)).fetchall()
+    targets = review_targets(connection, {row["origin"] for row in rows if row["origin"]})
+    by_id, by_name = {}, {}
     for row in rows:
-        source = row["review_concept_id"]
+        source = row["origin"]
         other = targets.get(source, (row["review_module"], row["review_topic"]))
-        if (concept_id and source == concept_id) or _identity(*other) == _identity(*current):
-            return row["id"]
-    return None
+        if source:
+            by_id.setdefault(source, row)
+        by_name.setdefault(_identity(*other), row)
+    return by_id, by_name
 
 
-def schedule(path, module, topic, day):
-    with exam_transaction(path) as (connection, _):
+def scheduled_review(connection, day, module, topic, concept_id, *, exclude=None, reviews_only=False):
+    by_id, by_name = scheduled_targets(connection, day, exclude=exclude, reviews_only=reviews_only)
+    if concept_id in by_id:
+        return by_id[concept_id]["id"]
+    if concept_id and by_name:
+        module, topic = review_targets(connection, {concept_id}).get(concept_id, (module, topic))
+    prior = by_name.get(_identity(module, topic))
+    return prior["id"] if prior else None
+
+
+_TASKS = {
+    None: ("考点复习", "review", "独立回答一道辨析题，对照参考要点完成自评。"),
+    "clarify": ("澄清疑问", "theory", "回看原问题和讲解，写下疑点是否解决。"),
+    "continue": ("继续练习", "practice", "接着完成未交练习，交卷后确认作答方式。"),
+    "verify": ("确认作答方式", "review", "核对原题，确认独立、猜答或提示情况。"),
+    "link": ("关联新题", "review", "复习考点并为它关联一道未见过的新题。"),
+    "practice": ("独立练习", "practice", "独立完成一道该考点的新题，确认作答方式。"),
+    "retest": ("新题复测", "practice", "回看原先的判断依据，换一道新题独立验证。"),
+}
+
+
+def schedule(path, module, topic, day, concept_id=None, action=None, minutes=None):
+    if action not in _TASKS:
+        raise StoreError(422, "invalid_action", "请选择可执行的学习动作。")
+    with exam_transaction(path) as (connection, now):
         topics, concepts, by_concept, aliases = _catalog(connection)
         key = _identity(module, topic)
         key = aliases.get(key, key)
-        if key not in topics:
+        if concept_id:
+            if concept_id not in by_concept:
+                raise StoreError(404, "concept_not_found", "找不到该学习概念。")
+            if by_concept[concept_id] != key:
+                raise StoreError(409, "concept_changed", "考点归属已变化，请重新核对建议。")
+        if key not in topics or action:
             _question_evidence(connection, topics, concepts, by_concept, aliases)
         item = topics.get(key)
         if not item:
             raise StoreError(404, "topic_not_found", "找不到该模块下的考点。")
         module, topic = item["module"], item["topic"]
         date_text = day.isoformat()
-        concept_id = next(iter(item["concept_ids"]), None)
+        concept_id = concept_id or next(iter(item["concept_ids"]), None)
         prior = scheduled_review(connection, date_text, module, topic, concept_id)
         if prior:
             return {"id": prior}
+        if action:
+            from .strategy import priority
+
+            _history(connection, topics, by_concept)
+            hidden = {r[0] for r in connection.execute("SELECT id FROM tasks WHERE hidden")}
+            choice = priority(concepts.get(concept_id), item, day, hidden)
+            if not choice or choice[1] != action or day != now.astimezone().date() + timedelta(days=1):
+                raise StoreError(409, "stale_strategy", "学习状态或执行日期已变化，请重新查看建议。")
         item_id = str(uuid4())
+        label, activity, criterion = _TASKS[action]
         connection.execute("""
             INSERT INTO plan_items(id, day, original_day, title, activity, minutes, criterion,
                                    concept_id, status, review_module, review_topic, review_concept_id)
-            VALUES (?, ?, ?, ?, 'review', 10, '独立回答一道辨析题，对照参考要点完成自评。', ?, 'todo', ?, ?, ?)
-        """, (item_id, date_text, date_text, f"考点复习 · {module} · {topic}", concept_id, module, topic, concept_id))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'todo', ?, ?, ?)
+        """, (item_id, date_text, date_text, f"{label} · {module} · {topic}", activity, minutes or 10,
+              criterion, concept_id, module, topic, concept_id))
         return {"id": item_id}

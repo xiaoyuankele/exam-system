@@ -97,6 +97,7 @@ class LearningRecord(LearningEntry):
     day: Day
     source: str
     source_id: str
+    source_missing: bool = Field(default=False, json_schema_extra={"readOnly": True})
     revision: int = Field(ge=1)
 
 
@@ -118,8 +119,11 @@ class LearningPractice(BaseModel):
     submitted_at: AwareDatetime | None
 
 
+LearningAction = Literal["clarify", "link", "practice", "continue", "verify", "retest", "done"]
+
+
 class LearningSuggestion(BaseModel):
-    action: Literal["clarify", "link", "practice", "continue", "verify", "retest", "done"]
+    action: LearningAction
     reason: str
 
 
@@ -172,7 +176,7 @@ def learning_router(path: Path, inbox: Path | None) -> APIRouter:
     missing = {**invalid, 404: {"model": ErrorResponse, "description": "指定记录不存在"}}
     conflict = {**missing, 409: {"model": ErrorResponse, "description": "记录已变化或当前无法完成操作"}}
 
-    @router.post("/imports/preview", response_model=LearningPreview, responses=invalid,
+    @router.post("/imports/preview", response_model=LearningPreview, responses=conflict,
                  operation_id="previewLearningImport")
     def preview(archive: LearningArchive):
         return learning_import.preview(path, archive.model_dump(mode="json"))

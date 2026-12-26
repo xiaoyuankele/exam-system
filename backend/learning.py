@@ -39,10 +39,12 @@ def _practices(connection, concepts, first_seen_day, contacts):
         SELECT p.concept_id, p.task_id, p.question_id, p.mode, q.question_key, b.paper, b.qid,
                a.id AS attempt_id, a.answers_json, a.grading_snapshot_json,
                strftime('%Y-%m-%dT%H:%M:%fZ', a.submitted_at) AS submitted_at,
-               date(a.submitted_at, 'localtime') AS submitted_day
+               date(a.submitted_at, 'localtime') AS submitted_day, e.exposure AS course_exposure
         FROM learning_practices p JOIN question_versions q ON q.id = p.question_id
         JOIN bank_versions b ON b.question_id = p.question_id
-        LEFT JOIN attempts a ON a.task_id = p.task_id ORDER BY p.rowid DESC
+        LEFT JOIN attempts a ON a.task_id = p.task_id
+        LEFT JOIN course_attempts e ON e.attempt_id=a.id AND e.question_id=p.question_id
+        ORDER BY p.rowid DESC
     """)
     pending = set()
     for row in rows:
@@ -56,7 +58,7 @@ def _practices(connection, concepts, first_seen_day, contacts):
             # A later review of the same question cannot invalidate a first answer.
             seen_day = first_seen_day.get((row["paper"], row["qid"]))
             first = contacts.get(row["question_key"])
-            if ((first and first["task_id"] != row["task_id"])
+            if (row["course_exposure"] in ("known", "taught") or (first and first["task_id"] != row["task_id"])
                     or (seen_day and seen_day < row["submitted_day"])):
                 mode = "repeat"
             elif first and first["assisted"] and mode not in ("unknown", "repeat"):
@@ -74,39 +76,41 @@ def _practices(connection, concepts, first_seen_day, contacts):
 
 def _concepts(connection):
     concepts = {}
-    for row in connection.execute("SELECT * FROM learning_concepts ORDER BY rowid"):
+    for row in connection.execute("SELECT * FROM learning_concepts WHERE id IN (SELECT id FROM visible_concepts) ORDER BY rowid"):
         concepts[row["id"]] = {
             **dict(row), "resolved": bool(row["resolved"]),
             "records": [], "links": [], "aliases": [], "practices": [],
         }
     if not concepts:
         return {}
-    for row in connection.execute("SELECT concept_id, name FROM learning_names ORDER BY rowid"):
+    for row in connection.execute("SELECT concept_id, name FROM learning_names WHERE concept_id IN (SELECT id FROM visible_concepts) ORDER BY rowid"):
         concept = concepts[row["concept_id"]]
         if row["name"] != concept["concept"]:
             concept["aliases"].append(row["name"])
 
     refs = defaultdict(dict)
-    first_seen_day = {}
+    first_seen_day = {(paper, qid): day for paper, qid, day in connection.execute("SELECT * FROM all_seen_examples")}
     # Explicit selections first, then source references, then exact topic matches.
     for row in connection.execute("SELECT * FROM learning_links ORDER BY rowid"):
         refs[row["concept_id"]][(row["paper"], row["qid"])] = None
-    rows = connection.execute("SELECT * FROM learning_current ORDER BY day DESC, sequence DESC")
+    rows = connection.execute("""
+        SELECT l.*, CASE
+            WHEN l.source_id LIKE 'material-%' THEN NOT EXISTS (
+                SELECT 1 FROM visible_materials m WHERE m.id=substr(l.source_id,10))
+            WHEN l.source_id LIKE 'capture:%' THEN NOT EXISTS (
+                SELECT 1 FROM visible_captures c WHERE c.id=substr(l.source_id,9))
+            ELSE 0 END AS source_missing
+        FROM visible_records l ORDER BY day DESC, sequence DESC
+    """)
     for row in rows:
         entry = json.loads(row["entry_json"])
         concepts[row["concept_id"]]["records"].append({
             **entry, "day": row["day"], "source_id": row["source_id"],
-            "source": row["source"], "revision": row["revision"],
+            "source": row["source"], "revision": row["revision"], "source_missing": bool(row["source_missing"]),
         })
         for ref in entry["question_refs"]:
             key = (ref["paper"], ref["qid"])
             refs[row["concept_id"]][key] = None
-            if ref["seen"]:
-                # Records arrive newest first. The last occurrence is the earliest learning day.
-                first_seen_day[key] = row["day"]
-    adopted = {row[0] for row in connection.execute("""
-        SELECT DISTINCT concept_id FROM review_items WHERE plan_item_id IS NOT NULL AND concept_id IS NOT NULL
-    """)}
     names = defaultdict(set)
     for concept_id, concept in concepts.items():
         for name in [concept["concept"], *concept["aliases"]]:
@@ -123,6 +127,7 @@ def _concepts(connection):
             refs[concept_id][(row["paper"], row["qid"])] = None
 
     contacts = {row["question_key"]: row for row in connection.execute("SELECT * FROM question_contacts")}
+    course_known = {r[0] for r in connection.execute("SELECT question_key FROM course_known")}
     pending = _practices(connection, concepts, first_seen_day, contacts)
     # Look up the current version now, so a missing paper can be imported later.
     keys = {key for group in refs.values() for key in group}
@@ -141,20 +146,19 @@ def _concepts(connection):
                 "question_id": question["question_id"] if question else None,
                 "question_type": question["question_type"] if question else None,
                 "number": question["number"] if question else None,
-                "seen": key in first_seen_day or question_key in contacts or question_key in pending,
+                "seen": (key in first_seen_day or question_key in contacts
+                         or question_key in pending or question_key in course_known),
             })
         action, reason = _suggest(concept)
         concept["suggestion"] = {"action": action, "reason": reason}
-    checked = {row[0] for row in connection.execute("SELECT DISTINCT concept_id FROM knowledge_checks")}
-    return {key: value for key, value in concepts.items()
-            if value["records"] or value["practices"] or key in checked or key in adopted}
+    return concepts
 
 
 def concepts_with_bookmarks(connection):
     concepts = _concepts(connection)
     rows = connection.execute("""
         SELECT b.concept_id, b.id, b.material_id, b.position, b.note, m.title, m.kind
-        FROM material_bookmarks b JOIN materials m ON m.id = b.material_id
+        FROM material_bookmarks b JOIN visible_materials m ON m.id = b.material_id
         WHERE b.concept_id IS NOT NULL ORDER BY m.updated_at DESC, b.position
     """)
     for row in rows:
@@ -189,7 +193,7 @@ def today_hint(path):
 
 
 def _require_concept(connection, concept_id):
-    if not connection.execute("SELECT 1 FROM learning_concepts WHERE id = ?", (concept_id,)).fetchone():
+    if not connection.execute("SELECT 1 FROM visible_concepts WHERE id = ?", (concept_id,)).fetchone():
         raise StoreError(404, "concept_not_found", "找不到该学习概念。")
 
 
