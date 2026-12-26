@@ -9,3 +9,10 @@ for (const name of ['cmaps', 'standard_fonts', 'wasm', 'iccs', 'LICENSE']) {
 for (const pkg of ['@fontsource-variable/noto-serif-sc', '@fontsource/ma-shan-zheng']) {
   cpSync('node_modules/' + pkg + '/LICENSE', 'dist/assets/' + pkg.split('/')[1] + '-OFL.txt')
 }
+
+// The offline editor includes local rendering, fonts, graph layout and ZIP code.
+for (const pkg of ['markdown-it','katex','fflate','@dagrejs/dagre','@dagrejs/graphlib',
+  'mdurl','entities','linkify-it','punycode.js','uc.micro']) {
+  const file = pkg === 'punycode.js' ? 'LICENSE-MIT.txt' : pkg === 'uc.micro' ? 'LICENSE.txt' : 'LICENSE'
+  cpSync('node_modules/' + pkg + '/' + file, 'dist/assets/' + pkg.split('/').at(-1) + '-LICENSE.txt')
+}

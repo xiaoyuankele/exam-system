@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, X } from 'lucide-react'
 import { ApiError, saveCapture, type Capture, type CaptureContext } from '../api'
 import { LearningDialog } from '../learning/RecordDialog'
+import { QuickMath } from '../writing/QuickMath'
 import { errorMessage } from '../useRead'
 import { inboxUrl, type CaptureSource } from './CaptureProvider'
 import { MediaInput } from './MediaInput'
@@ -130,7 +131,7 @@ export default function CaptureDialog({ origin, close, saved }: {
           <span>{draft.context.quote}</span>
           <button type="button" aria-label="移除引用" onClick={() => change({ context: { ...draft.context, quote: undefined } })}><X size={16} /></button>
         </blockquote>}
-        <textarea ref={field} rows={4} aria-label="速记原话" value={draft.text}
+        <textarea id="capture-words" ref={field} rows={4} aria-label="速记原话" value={draft.text}
           placeholder="比如，为什么这里要除以上一期？"
           onChange={e => change({ text: e.target.value })}
           onKeyDown={e => {
@@ -139,6 +140,7 @@ export default function CaptureDialog({ origin, close, saved }: {
               e.currentTarget.form?.requestSubmit()
             }
           }} />
+        <QuickMath field="capture-words" disabled={busy || recording}/>
         {length > 10000 && <p role="alert">原话超过 10000 字，请分条保存。</p>}
         <MediaInput file={file} change={changeMedia} recording={recording} setRecording={setRecording} disabled={busy || loadingFile} />
         {volatileDrafts.has(key) || temporaryMedia(draft.mediaId)

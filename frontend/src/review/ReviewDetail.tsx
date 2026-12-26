@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowUpRight, CalendarPlus, PenLine } from 'lucide-react'
+import { QuickMath } from '../writing/QuickMath'
 import {
   adoptReview, ApiError, correctReview, type QuestionResult, type ReviewCorrection, type ReviewItem,
 } from '../api'
@@ -64,6 +65,7 @@ function Correction({ attemptId, item, update, reload }: Props) {
     <label htmlFor="review-reflection">我的反思</label>
     <textarea id="review-reflection" rows={2} placeholder="我的判断依据是什么？下次怎样核对？" value={reflection}
       readOnly={busy || stale} onChange={e => edit({ cause, reflection: e.target.value, version })} />
+    <QuickMath field="review-reflection" disabled={busy || stale}/>
     {stale && <div className="review-conflict">
       <p role="alert">订正已更新，已保留本页草稿。请先核对已保存的版本。</p>
       {version === item.version ? <button type="button" className="learn-link" onClick={reload}>读取最新订正</button>

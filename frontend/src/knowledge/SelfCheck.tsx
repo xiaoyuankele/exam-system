@@ -3,6 +3,7 @@ import { Check, ChevronRight, RotateCcw } from 'lucide-react'
 import { ApiError, saveCheck, type KnowledgeCheck, type KnowledgeTopic } from '../api'
 import { errorMessage } from '../useRead'
 import { topicKey } from './topics'
+import { QuickMath } from '../writing/QuickMath'
 
 type Rating = KnowledgeCheck['rating']
 const ratings = { again: '重学', hard: '较难', good: '记得', easy: '轻松' }
@@ -99,6 +100,7 @@ export function SelfCheck({ item, today, refresh, next }: {
         展开参考<ChevronRight size={16} />
       </button>
       <small>{draft.answer ? '切换考点会保留草稿' : '写下回答后再对照'}</small>
+      <QuickMath field="km-answer"/>
     </div> : <>
       <div className="km-reference">
         <strong>{item.builtin ? '参考要点' : '本人笔记中的讲解或示例'}</strong>

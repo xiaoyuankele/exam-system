@@ -7,6 +7,7 @@ import { LearningDialog } from '../learning/RecordDialog'
 import { ReadError } from '../learning/tools'
 import { label, parseTags, statuses } from './fields'
 import { LinkField } from './Links'
+import { QuickMath } from '../writing/QuickMath'
 import { RelatedNotes } from '../materials/notes/RelatedNotes'
 
 type Props={
@@ -155,7 +156,8 @@ function Editor({initial,updated,recent,saving,setSaving,running}:Props & {
         {item.ocr_status==='failed' && item.ocr_notice && <p className="scratch-warn">{item.ocr_notice}</p>}
       </section>
       <fieldset className="learn-form" disabled={saving || locked}>
-        <label>校对文字<textarea aria-label="校对文字" rows={3} placeholder="核对算式、修正结果或直接手录" {...bind('corrected_text')}/></label>
+        <label>校对文字<textarea id="sheet-correction" aria-label="校对文字" rows={3} placeholder="核对算式、修正结果或直接手录" {...bind('corrected_text')}/></label>
+        <QuickMath field="sheet-correction"/>
         {item.ocr_text && !values.corrected_text && <button type="button" className="learn-link" onClick={()=>change('corrected_text',item.ocr_text)}>复制识别稿到校对栏</button>}
         <div className="learn-pair">
           <label>卡点<textarea aria-label="卡点" rows={3} {...bind('note')}/></label>

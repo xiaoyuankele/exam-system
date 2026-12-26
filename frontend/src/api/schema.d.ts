@@ -1358,6 +1358,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/materials/{material_id}/notes/{note_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Image */
+        post: operations["uploadNoteImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}/notes/{note_id}/images/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Image */
+        get: operations["getNoteImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/materials/{material_id}/notes/{note_id}": {
         parameters: {
             query?: never;
@@ -2164,6 +2198,8 @@ export interface components {
             updated_at: string;
             /** Refs */
             refs: components["schemas"]["NoteSource"][];
+            /** Blocks */
+            blocks?: components["schemas"]["NoteBlock"][];
         };
         /** CourseNoteHistory */
         CourseNoteHistory: {
@@ -2199,6 +2235,8 @@ export interface components {
             base_revision: number;
             /** Refs */
             refs: components["schemas"]["NoteRef"][];
+            /** Blocks */
+            blocks?: components["schemas"]["NoteBlock"][];
         };
         /** CourseNoteList */
         CourseNoteList: {
@@ -3033,6 +3071,60 @@ export interface components {
             path: string;
             /** Archived */
             archived: boolean;
+        };
+        /** NoteBlock */
+        NoteBlock: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plain" | "markdown" | "formula" | "image" | "table" | "flow" | "reference";
+            /** Text */
+            text: string;
+            /** Asset Id */
+            asset_id: string | null;
+            ref: components["schemas"]["NoteRef"] | null;
+        };
+        /** NoteImage */
+        NoteImage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /**
+             * Mime
+             * @enum {string}
+             */
+            mime: "image/jpeg" | "image/png" | "image/webp";
+            /** Size */
+            size: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Existing */
+            existing: boolean;
+        };
+        /** NoteImageInput */
+        NoteImageInput: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Data Base64
+             * @description 静态 JPEG、PNG 或 WebP 原图的裸 Base64，解码后最多 15 MiB。
+             */
+            data_base64: string;
         };
         /** NoteRef */
         NoteRef: {
@@ -8898,6 +8990,149 @@ export interface operations {
             };
             /** @description 版本或来源归属冲突 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    uploadNoteImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteImageInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteImage"];
+                };
+            };
+            /** @description 仅本机可访问 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 原图体积或像素数超限 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNoteImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                note_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description 仅本机可访问 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 原图体积或像素数超限 */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -19,7 +19,7 @@ function protect(id: string) {
 export function protectTabMedia() {
   try {
     for (const key of Object.keys(sessionStorage)) {
-      if (!key.startsWith('exam.capture:')) continue
+      if (!key.startsWith('exam.capture:') && !key.startsWith('exam.note-image:')) continue
       const id = JSON.parse(sessionStorage.getItem(key) ?? 'null')?.mediaId
       if (typeof id === 'string') protect(id)
     }

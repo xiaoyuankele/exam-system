@@ -9,14 +9,19 @@ import { isMedia, locationText, materialUrl } from '../format'
 import { useMaterialChanges } from '../metadata'
 import { NoteList } from './NoteList'
 import { References, SourcePicker } from './Sources'
-import { empty, fields, noteUrl, readDraft, recoverDraft, refKey, sections } from './notes'
+import { empty, fields, needsBodyChoice, noteUrl, readDraft, recoverDraft, refKey, sections } from './notes'
 import { initial, useWriter } from './useWriter'
+import Composer from '../../writing/Composer'
+import { awaitingImages } from '../../writing/Images'
+import { DocumentView } from '../../writing/BlockView'
+import { QuickMath } from '../../writing/QuickMath'
 
 function Snapshot({note,material}:{note:Note,material:MaterialInfo}) {
   return <article className="lesson-snapshot">
     <small>第 {note.revision} 版 · {note.day} · {locationText(material.kind,note.position)}</small>
     <h3>{note.title}</h3>
-    {note.summary && <p>{note.summary}</p>}
+    {note.blocks?.length ? <DocumentView blocks={note.blocks} owner={{mid:material.id,id:note.id,refs:note.refs}}/>
+      : note.summary && <p>{note.summary}</p>}
     {fields.map(field=>note[field] && <div key={field}><h4>{sections[field]}</h4><p>{note[field]}</p></div>)}
     {!!note.refs.length && <References refs={note.refs}/>}
   </article>
@@ -53,8 +58,9 @@ function HistoryDialog({note,material,close,restore}:{
 }
 
 function Editor({material,id,first}:{material:MaterialInfo,id:string,first:ReturnType<typeof initial>}) {
-  const {state,valid,edit,save,resolve,restore,composition,download,checkNotice}=useWriter(material,id,first)
+  const {state,valid,edit,save,resolve,restore,composition,download,offline,packing,checkNotice}=useWriter(material,id,first)
   const {base,value,dirty,busy,conflict,error,temporary,manual}=state
+  const used=new Set(value.blocks.flatMap(b=>b.ref?[refKey(b.ref)]:[]))
   const [dialog,setDialog]=useState<'sources'|'history'>()
   const summary=useRef<HTMLTextAreaElement>(null)
   const title=useRef<HTMLTextAreaElement>(null)
@@ -87,8 +93,9 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
       <a href={noteUrl(material.id)}><ArrowLeft size={16}/>笔记列表</a>
       <div className="lesson-actions">
         <button className="learn-link" disabled={!base || dirty || busy} onClick={()=>setDialog('history')}><History size={16}/>版本历史</button>
-        <button className="learn-link" disabled={!base || dirty || busy} onClick={download}>
+        <button className="learn-link" disabled={!base || dirty || busy || packing} onClick={download}>
           <FileDown size={16}/>导出 Markdown</button>
+        <button className="learn-link" disabled={!base || dirty || busy || packing} onClick={offline}>离线包</button>
         <button className="primary" disabled={!dirty || !!valid || !!conflict} onClick={()=>save()}>保存笔记</button>
       </div>
     </div>
@@ -101,6 +108,7 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
     {conflict && <section className="lesson-conflict">
       <h2>核对另一窗口的最新版</h2>
       <Snapshot note={conflict} material={material}/>
+      {needsBodyChoice(base,value,conflict) && <p role="alert">两份原文已不同，无法确定插入位置。「保留我的修改」将使用下方完整正文，另一版仍在版本历史中。请核对两份内容再决定。</p>}
       <p>保留修改后，请核对下方手稿并再次点「保存笔记」。</p>
       <div className="lesson-actions">
         <button className="secondary" onClick={()=>resolve(true)}>保留我的修改</button>
@@ -122,10 +130,7 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
             <a href={materialUrl(material.id,position)} target="_blank" rel="noreferrer">
               <BookOpen size={15}/>回到{locationText(material.kind,position)}</a>}
         </div>
-        <label className="lesson-summary">总结正文
-          <textarea aria-label="总结正文" ref={summary} rows={10} placeholder="这节课最值得留下的是什么？"
-            value={value.summary} onChange={e=>edit({summary:e.target.value})}/>
-        </label>
+        <Composer mid={material.id} id={id} value={value} summary={summary} edit={edit}/>
         <div className="lesson-row lesson-under">
           <button className="secondary" onClick={()=>setDialog('sources')}><Link2 size={16}/>添加引用</button>
           <small>{[...value.summary].length} 字 · {value.refs.length} 条引用</small>
@@ -133,17 +138,19 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
         <details className="lesson-template" open={fields.some(key=>first.value[key].trim()) || undefined}>
           <summary>展开总结模板</summary>
           <div className="learn-form">
-            {fields.map(key=><label key={key}>{sections[key]}<textarea rows={3} aria-label={sections[key]}
-              value={value[key]} onChange={e=>edit({[key]:e.target.value})}/></label>)}
+            {fields.map(key=><div key={key}><label>{sections[key]}<textarea id={'lesson-'+key} rows={3} aria-label={sections[key]}
+              value={value[key]} onChange={e=>edit({[key]:e.target.value})}/></label>
+              <QuickMath field={'lesson-'+key}/></div>)}
           </div>
         </details>
       </div>
       {!!value.refs.length && <section className="lesson-citations">
         <h2 className="chapter-title">引用来源</h2>
-        <References refs={value.refs} remove={source=>edit({refs:value.refs.filter(s=>refKey(s)!==refKey(source))})}/>
+        {!!used.size && <small>正文引用须先移除对应内容块，再解除关联。</small>}
+        <References refs={value.refs} locked={used} remove={source=>edit({refs:value.refs.filter(s=>refKey(s)!==refKey(source))})}/>
       </section>}
     </div>
-    {dialog==='sources' && <SourcePicker mid={material.id} refs={value.refs} close={()=>setDialog(undefined)}
+    {dialog==='sources' && <SourcePicker mid={material.id} refs={value.refs} locked={used} close={()=>setDialog(undefined)}
       apply={refs=>{
         const current=new Map(value.refs.map(source=>[refKey(source),source]))
         setDialog(undefined)
@@ -169,8 +176,9 @@ function EditPage({material,id,fresh}:{material:MaterialInfo,id:string,fresh:boo
         note=await getNote(mid,id,signal)
         if (note.material_id!==mid || note.id!==id) throw new ApiError(409,'笔记与资料不匹配。')
       } catch(e) {
-        if (!local || !(e instanceof ApiError && (e.status===0 || (e.status===404 && !local.base)))) throw e
-        note=local.base
+        if (!(e instanceof ApiError && ((e.status===0 && local) ||
+          (e.status===404 && !local?.base && (local || awaitingImages(mid,id)))))) throw e
+        note=local?.base ?? null
       }
     }
     return initial(mid,id,note,empty(material))

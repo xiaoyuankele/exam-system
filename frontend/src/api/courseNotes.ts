@@ -6,6 +6,7 @@ export type Note = S['CourseNote']
 export type Source = S['NoteSource']
 export type Ref = S['NoteRef']
 export type Input = S['CourseNoteInput']
+export type Block = S['NoteBlock']
 export type Filter = Partial<Pick<Ref,'kind'|'module'|'topic'>> & {material_id?: string, ref_id?: string}
 
 const root = (id: string) => '/api/materials/' + encodeURIComponent(id)
@@ -24,4 +25,12 @@ export function historyOf(mid:string,id:string,signal:AbortSignal) {
 }
 export function putNote(mid:string,id:string,input:Input) {
   return writeJson<Note>(path(mid,id),'PUT',input)
+}
+
+export function uploadImage(mid:string,id:string,data:S['NoteImageInput']) {
+  return writeJson<S['NoteImage']>(path(mid,id)+'/images','POST',data)
+}
+
+export function imageUrl(mid:string,id:string,asset:string) {
+  return path(mid,id)+'/images/'+encodeURIComponent(asset)
 }

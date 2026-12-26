@@ -3,6 +3,7 @@ import { ChevronDown, CircleHelp, Clock3, PenLine, X } from 'lucide-react'
 import type { Decision, QuestionResult } from './api'
 import type { DecisionSession } from './decisions'
 import { duration } from './studyTime'
+import { QuickMath } from './writing/QuickMath'
 import { modeNames } from './learning/summary'
 import { answerText, type QuestionType } from './objective'
 import './decisions.css'
@@ -50,8 +51,9 @@ export function DecisionPanel({ decision, session, labels, result, disabled, typ
           })}>{modeNames[value]}</button>)}
         <small>{session.saving ? '正在保存…' : decision.confidence === 'unknown' ? '可选' : '再次点击可取消'}</small>
       </div>
-      {open && <textarea rows={3} aria-label="整题思路" placeholder="记录判断依据、犹豫点或改选原因"
+      {open && <textarea id="decision-note" rows={3} aria-label="整题思路" placeholder="记录判断依据、犹豫点或改选原因"
         value={decision.note} disabled={disabled} onChange={e => session.change(decision.question_id, { note: e.target.value })} />}
+      {open && <QuickMath field="decision-note" disabled={disabled}/>}
     </> : <>
       <div className="decision-evidence">
         <span>{mode === 'unknown' ? '方式未确认' : modeNames[mode]}</span>

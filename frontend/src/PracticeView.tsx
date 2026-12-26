@@ -178,7 +178,7 @@ export function PracticeView({ task, answers, attempt: initial, busy: submitting
       if (tab !== 'questions' || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || busy || document.querySelector('dialog[open]')) return
       if (event.target instanceof Element && event.target.closest(
-        'input:not(.option-control input), textarea, select, [contenteditable], .annotation-editor, [role="textbox"]')) return
+        'input:not(.option-control input), textarea, select, [contenteditable], .annotation-editor, .math-shortcut, [role="textbox"]')) return
       const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
       // Consume horizontal keys even at an edge. A focused radio otherwise
       // interprets them as a new choice before we can turn the page.

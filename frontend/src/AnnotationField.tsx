@@ -1,5 +1,6 @@
 import type { Annotation, Question } from './api'
 import { AnnotatedText } from './AnnotatedText'
+import { QuickMath } from './writing/QuickMath'
 import type { useAnnotations } from './useAnnotations'
 
 export type AnnotationControls = ReturnType<typeof useAnnotations>
@@ -63,9 +64,10 @@ export function AnnotationField({ questionId, optionId, optionLetter, text, imag
           <p className="annotation-quote">{editor.quote
             ? '「' + editor.quote.replace(/\[\[image:\d+\]\]/g, '〔图〕') + '」'
             : '选项 ' + optionLetter + ' · 整项'}</p>
-          <label>括注<textarea autoFocus rows={2} placeholder="写下理由，留空可只标记原文"
+          <label>括注<textarea id="annotation-note" autoFocus rows={2} placeholder="写下理由，留空可只标记原文"
             value={editor.note} disabled={controls.loading || controls.busy || disabled}
             onChange={event => controls.changeNote(event.target.value)} /></label>
+          <QuickMath field="annotation-note" disabled={controls.loading || controls.busy || disabled}/>
           {controls.ready && controls.error && <p role="alert" className="submit-error">{controls.error}</p>}
           <div className="annotation-actions">
             <button type="button" className="primary" disabled={!controls.ready || controls.busy || disabled}

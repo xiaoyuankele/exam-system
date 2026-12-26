@@ -1,0 +1,18 @@
+.math-shortcut { display:inline-flex; width:fit-content; align-items:center; padding:4px 7px; margin-top:4px; border:none; border-radius:5px; background:transparent; color:var(--accent); font:500 13px/1.65 var(--sans); }
+.math-shortcut:hover { background:var(--wash); }
+.math-box { color:var(--ink); background:var(--paper); width:min(490px,calc(100% - 22px)); max-width:none; padding:18px; border:1px solid var(--line-strong); border-radius:12px; max-height:88dvh; overflow:auto; }
+.math-box::backdrop { background:#28211870; }
+.math-head,.math-parts,.math-templates { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.math-head { justify-content:space-between; margin-bottom:6px; }
+.math-head strong { font:650 20px var(--serif); }
+.math-symbols { display:grid; grid-template-columns:repeat(auto-fit,minmax(39px,1fr)); gap:4px; }
+.math-box .math-symbols button,.math-box .math-templates button { background:var(--wash); border:0; min-height:40px; font-size:19px; text-align:center; color:var(--ink); padding:4px; border-radius:5px; }
+.math-box .math-templates button { font:550 14px var(--sans); padding-inline:10px; }
+.math-box .math-templates { margin:12px 0; }
+.math-box .math-templates button[aria-pressed=true],.math-box .math-symbols button:hover { background:var(--charcoal); color:var(--paper); }
+.math-box label { display:grid; flex:1 1 90px; gap:6px; min-width:0; font:550 14px var(--sans); margin:0 0 10px; color:var(--accent); }
+.math-box label :is(input,textarea) { width:100%; min-width:0; border:1px solid var(--line-strong); border-radius:6px; padding:8px; font:400 16px/1.65 var(--sans); color:var(--ink); background:var(--paper); }
+.math-preview,.math-render { display:block; overflow:auto; min-width:0; max-width:100%; }
+.math-preview { margin:8px 0 16px; text-align:center; }
+.math-render .katex-display { margin:.5em 0; }
+.write-warning { color:var(--rust); font:400 14px/1.65 var(--sans); }

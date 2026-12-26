@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, type MaterialInfo } from '../../api'
 import { getNote, putNote, type Input, type Note } from '../../api/courseNotes'
 import { errorMessage } from '../../useRead'
-import { content, exportNote, merge, payload, problem, protectDraft, readDraft, refKey, same, writeDraft, type Content, type Draft } from './notes'
+import { content, merge, payload, problem, protectDraft, readDraft, refKey, same, summaryFor, writeDraft, type Content, type Draft } from './notes'
+import { exportNote } from './exportNote'
 
 type Model=Draft & {busy:boolean,dirty:boolean,manual:boolean,error:string,conflict?:Note,temporary:boolean}
 const clean={dirty:false,busy:false,error:'',manual:false,temporary:false}
@@ -31,6 +32,7 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
   const mid=material.id
   const [state,setState]=useState(first)
   const [checkNotice,setCheckNotice]=useState('')
+  const [packing,setPacking]=useState(false)
   const checking=useRef(0)
   const live=useRef(state)
   const mounted=useRef(true)
@@ -51,10 +53,11 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
     if (!current.manual && !current.conflict && current.dirty && !composing.current &&
       !current.busy && !problem(material,current.value)) timer.current=window.setTimeout(save,1500)
   }
-  function edit(patch:Partial<Content>) {
+  function edit(patch:Partial<Content>|((current:Content)=>Partial<Content>)) {
     const old=live.current
     setCheckNotice('')
-    const value={...old.value,...patch}
+    const value={...old.value,...(typeof patch==='function'?patch(old.value):patch)}
+    if (value.blocks.length) value.summary=summaryFor(value.blocks)
     const dirty=!!old.sent || !old.base || !same(old.base,value)
     commit({...old,value,dirty})
     schedule()
@@ -101,7 +104,7 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
     }
   }
 
-  async function check(download=false) {
+  async function check(download=false,offline=false) {
     const base=live.current.base
     if (!base || live.current.busy || live.current.conflict) return
     const sequence=++checking.current
@@ -125,7 +128,12 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
       }
       commit({...clean,base:note,value:content(note)})
       if (download) {
-        if (base.revision===note.revision) exportNote(note,material)
+        if (base.revision===note.revision) {
+          setPacking(true)
+          try {await exportNote(note,material,offline)}
+          catch {setCheckNotice('未能完整读取本篇图片，未导出。请检查本机原件后重试。')}
+          finally {setPacking(false)}
+        }
         else setCheckNotice('笔记有新版本，请核对后再次导出。')
       }
     } catch {
@@ -171,5 +179,5 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
       window.removeEventListener('pageshow',reopen)
     }
   },[])
-  return {state,valid,edit,save,resolve,restore,composition,checkNotice,download:()=>check(true)}
+  return {state,valid,edit,save,resolve,restore,composition,checkNotice,packing,download:()=>check(true),offline:()=>check(true,true)}
 }
