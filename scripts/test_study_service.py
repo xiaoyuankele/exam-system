@@ -167,8 +167,9 @@ class AccessTests(unittest.TestCase):
         service.write_private(access.CONFIG, b"test")
         service.write_private(self.base / "binary", str(binary).encode())
         self.info.side_effect = [{}, {"path":str(self.plist)}]
-        with patch.object(service.Session, "healthy", return_value=True), \
+        with patch.object(service, "active_session") as host, \
              patch.object(access, "check_proxy", side_effect=RuntimeError("mock")):
+            host.return_value.healthy.return_value = True
             with self.assertRaises(RuntimeError):
                 access.change(True)
         self.assertFalse(self.plist.exists())

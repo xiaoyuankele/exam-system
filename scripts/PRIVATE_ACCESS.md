@@ -30,6 +30,22 @@ backend/.venv/bin/python scripts/study_service.py restart
 | 需要继续学习 | 确认自启未启用且端口空闲，再按[手动启动](../README.md#本地体验)运行。 |
 | 终端里设置过模型变量 | 登录项使用独立环境。不会把当前终端的 API 密钥、演示开关或自定义数据库路径写入配置。当前方案使用项目默认数据库。 |
 
+### 可选 · 从标准应用目录启动
+
+若 macOS 不允许登录进程读取“文稿”中的项目，可以在本人同意迁移时把运行包与学习数据放到 `~/Library/Application Support/io.github.xiaoyuankele.exam-system/study/`。以下操作会移动个人库、课程原件和学习归档。日常开发与手动启动仍通过原来的路径访问同一份数据。操作前先结束计时、模考和文件传输，关闭私有入口、卸载登录项，停止手动服务，并确认没有其他进程正在使用数据库。应预留运行包、本地模型副本和备份所需的空间。
+
+首次选择迁移时，从项目根目录运行下面的命令。部署程序先校验备份，目标目录已有其他项目或数据时拒绝覆盖。成功后两个目录间用链接指向唯一一份库。遇到丢失链接或库文件时，先检查状态和最近的备份，勿自行新建空数据库。
+
+```sh
+backend/.venv/bin/python scripts/study_runtime.py deploy --move-data
+backend/.venv/bin/python scripts/study_service.py install
+backend/.venv/bin/python scripts/study_service.py status
+```
+
+以后更新这个独立运行包时，完成依赖和前端构建，按上述要求停止服务，执行 `backend/.venv/bin/python scripts/study_runtime.py deploy` 后重新安装登录项。应用目录下的旧程序保留在独立的 `previous-*` 目录，定时备份保存在 `study/aux/backups/daily/`。旧目录中的链接仍可能指向当前库，不要运行旧程序或把它当作数据备份。首次部署复制已安装的可选模型目录，之后同名模型目录保留，新增模型文件需要单独核对。
+
+如需将同一份数据退回项目，先停止服务并卸载登录项，然后执行 `backend/.venv/bin/python scripts/study_runtime.py return --move-data`。这一步也会先生成备份。退回后再使用手动启动命令。开发目录和部署目录须在同一文件系统中。
+
 ### 每日备份
 
 登录后和每天 21:30 检查并保存，位于 `.local-data/backups/daily/`。校验数据库、课程原件和学习归档。内容不变且已校验的最近副本完好时复用。旧副本不会自动删除，磁盘空间不足时中止本次新增。status 会显示最近副本、退出状态与日志路径。可随时手动触发并单独校验某份副本。
@@ -106,7 +122,7 @@ backend/.venv/bin/python scripts/study_service.py uninstall
 以下命令使用临时数据与回环端口。前两项可以在没有真实客户端的情况下检查本机服务和 HTTPS 代理。它们不会验证实际账号登录、家庭路由、手机信任或是否处于唤醒状态。
 
 ```sh
-backend/.venv/bin/python scripts/verify_service.py --caddy /绝对路径/caddy
+backend/.venv/bin/python scripts/verify_service.py --caddy /绝对路径/caddy --runtime
 backend/.venv/bin/python scripts/verify_access.py --caddy /绝对路径/caddy
 backend/.venv/bin/python -m unittest discover -s scripts
 ```

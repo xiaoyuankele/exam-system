@@ -1,6 +1,6 @@
 .DS_Store
 /.local-data/
-/backend/data/
+/backend/data
 .env
 .env.*
 !.env.example

@@ -23,6 +23,7 @@ else:
 
 LABEL = "io.github.xiaoyuankele.exam-system"
 PORT = 5173
+RUNTIME = Path.home() / "Library/Application Support" / LABEL / "study"
 BACKUP_TIME = {"Hour": 21, "Minute": 30}
 DOMAIN = f"gui/{os.getuid()}"
 
@@ -195,13 +196,15 @@ class Session:
         configs = {}
         for job in ("study", "backup"):
             name = self.label if job == "study" else self.label + ".backup"
-            args = ["-m", "backend.study", "--port", str(self.port)] if job == "study" else [
-                str(self.root / "scripts" / "study_service.py"), "backup"]
+            args = [str(self.root / "scripts" / "study_service.py"), "serve" if job == "study" else "backup"]
+            if job == "study":
+                args.extend(["--port", str(self.port)])
             configs[name] = {
                 "Label": name,
                 "ProgramArguments": [str(self.python), "-B", *args],
                 "WorkingDirectory": str(self.root),
                 "EnvironmentVariables": {
+                    "HOME": str(self.home),
                     "EXAM_SEED_DEMO": "0",
                     "EXAM_DB_PATH": str(self.root / "backend" / "data" / study_backup.SNAPSHOT),
                     "EXAM_WEB_DIST": str(self.root / "frontend" / "dist"),
@@ -294,21 +297,43 @@ class Session:
         print("本机日志", self.logs)
 
 
+def active_session():
+    return Session(root=study_backup.workspace_root(study_backup.ROOT, RUNTIME))
+
+
 def main():
     parser = argparse.ArgumentParser(description="管理当前用户的本机学习服务、登录启动及每日备份。")
-    parser.add_argument("action", choices=["install", "status", "restart", "backup", "uninstall"])
+    parser.add_argument("action", choices=["install", "status", "restart", "backup", "uninstall", "serve"])
+    parser.add_argument("--port", type=int, default=PORT, help=argparse.SUPPRESS)
     args = parser.parse_args()
     os.umask(0o077)
-    session = Session()
     try:
+        if args.action == "uninstall":
+            # Do not require a working DB just to stop an owned job.
+            app = RUNTIME / "app"
+            marker = RUNTIME / "checkout"
+            owner = (marker.is_file() and not marker.is_symlink()
+                     and marker.read_text() == str(study_backup.ROOT))
+            registered = service_info(LABEL)
+            bundle = Session(root=app)
+            file = bundle.agents / (LABEL + ".plist")
+            session = (bundle if owner and (registered or file.exists())
+                       and owned(file, bundle.jobs()[LABEL]) else Session())
+            session.uninstall()
+            print("已停用本项目的登录服务和备份，原数据保持不变。")
+            return
+        session = active_session()
+        if args.action == "serve":
+            if session.root != study_backup.ROOT:
+                raise ValueError("请通过已部署的应用目录启动服务。")
+            os.chdir(session.root)
+            os.execv(session.python, [str(session.python), "-B", "-m", "backend.study", "--port", str(args.port)])
         if args.action == "backup":
             path, created = daily_backup(session.root)
             print(time.strftime("%Y-%m-%d %H:%M"), "备份并校验通过" if created else "与已校验备份一致", path.name)
             return
         if args.action == "install":
             session.install()
-        elif args.action == "uninstall":
-            session.uninstall()
         elif args.action == "restart":
             if not session.paths()[session.label][1]:
                 raise ValueError("请先安装常驻服务。")

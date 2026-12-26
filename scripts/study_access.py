@@ -222,7 +222,7 @@ def change(start):
         print("入口已停用，保留私有设置和证书。")
         return
     service.secure_dir(BASE)
-    if not service.Session().healthy():
+    if not service.active_session().healthy():
         raise ValueError("请先启动本机常驻学习服务。")
     if CONFIG.is_symlink() or CONFIG.stat().st_mode & 0o077:
         raise ValueError("请先在本机重新设置私有访问。")

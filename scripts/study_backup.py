@@ -116,6 +116,44 @@ def backup(source: Path, output: Path, learning: Path | None, *, inbox: Path | N
         return published
 
 
+def workspace_root(root, runtime):
+    """Resolve the one live library, failing closed on an incomplete relocation."""
+    app = runtime / "app"
+    private = runtime / "records"
+    aux = runtime / "aux"
+    learning = aux / "learning"
+    marker = runtime / "checkout"
+    data_link = root / "backend/data"
+    notes_link = root / ".local-data/learning"
+
+    def linked(path, target):
+        return path.is_symlink() and path.readlink() == target and target.is_dir() and not target.is_symlink()
+
+    def has_db(directory):
+        file = directory / SNAPSHOT
+        return not directory.is_symlink() and file.is_file() and not file.is_symlink()
+
+    def conflict():
+        raise ValueError("学习库或归档位置与安装记录不一致。请核对目录，避免创建另一份库。")
+
+    if root != app and not data_link.is_symlink() and not notes_link.is_symlink():
+        if (marker.is_symlink() or private.exists() or private.is_symlink()
+                or learning.exists() or learning.is_symlink()):
+            conflict()
+        if marker.is_file() and marker.read_text() == str(root) and not has_db(data_link):
+            conflict()
+        return root
+    if (runtime.is_symlink() or app.is_symlink() or marker.is_symlink() or not marker.is_file()
+            or not linked(app / "backend/data", private) or not linked(app / ".local-data", aux)
+            or not has_db(private) or not learning.is_dir() or learning.is_symlink()):
+        conflict()
+    # A login job runs from app and must not read the development checkout.
+    if root != app and (marker.read_text() != str(root) or not linked(data_link, private)
+                        or not linked(notes_link, learning)):
+        conflict()
+    return app
+
+
 def main():
     parser = argparse.ArgumentParser(description="本机备考数据备份与校验，始终保留源数据。")
     parser.add_argument("--database", type=Path, default=Path(os.getenv("EXAM_DB_PATH") or DATABASE))
@@ -134,7 +172,9 @@ def main():
                 if inbox.name == "inbox":
                     learning = inbox.parent
             elif learning is None and args.database.resolve() == DATABASE.resolve():
-                default = PERSONAL / "learning"
+                installed = Path.home() / "Library/Application Support/io.github.xiaoyuankele.exam-system/study"
+                active = workspace_root(ROOT, installed)
+                default = (installed / "aux" if active == installed / "app" else PERSONAL) / "learning"
                 if default.exists() or default.is_symlink():
                     learning = default
             published = backup(args.database, args.output, learning, inbox=inbox)
