@@ -15,6 +15,8 @@ import Composer from '../../writing/Composer'
 import { awaitingImages } from '../../writing/Images'
 import { DocumentView } from '../../writing/BlockView'
 import { QuickMath } from '../../writing/QuickMath'
+import { TrashButton } from '../../trash/Controls'
+import { binUrl, useTrashChanges } from '../../trash/lifecycle'
 
 function Snapshot({note,material}:{note:Note,material:MaterialInfo}) {
   return <article className="lesson-snapshot">
@@ -58,13 +60,14 @@ function HistoryDialog({note,material,close,restore}:{
 }
 
 function Editor({material,id,first}:{material:MaterialInfo,id:string,first:ReturnType<typeof initial>}) {
-  const {state,valid,edit,save,resolve,restore,composition,download,offline,packing,checkNotice}=useWriter(material,id,first)
+  const {state,valid,edit,save,resolve,restore,composition,download,offline,packing,checkNotice,unavailable}=useWriter(material,id,first)
   const {base,value,dirty,busy,conflict,error,temporary,manual}=state
   const used=new Set(value.blocks.flatMap(b=>b.ref?[refKey(b.ref)]:[]))
   const [dialog,setDialog]=useState<'sources'|'history'>()
   const summary=useRef<HTMLTextAreaElement>(null)
   const title=useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(()=>{
+    if(unavailable) return
     const el=title.current!
     let width=0
     function fit() {
@@ -77,12 +80,16 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
     fit()
     document.fonts.addEventListener('loadingdone',fit)
     return ()=>{observer.disconnect();document.fonts.removeEventListener('loadingdone',fit)}
-  },[value.title])
+  },[value.title,unavailable])
   const media=isMedia(material)
   const position=Number(value.position)
   const status=conflict?'版本冲突，等待核对':busy?'正在保存…':error?'保存失败':dirty?
     valid || (manual?'本标签页手稿 · 待保存':'修改待自动保存'):base?'已保存 · 第 '+base.revision+' 版':'尚未写入'
   useEffect(()=>{if(!first.base)summary.current?.focus({preventScroll:true})},[first])
+  if(unavailable) return <section className="panel learn-panel">
+    <p role="alert">这篇笔记或所属资料暂不可用，已暂停自动保存。{dirty && '本页已保留手稿，恢复后请核对再保存。'}</p>
+    <a href={binUrl} target="_blank" rel="noreferrer">在新标签页查看回收站</a>
+  </section>
   return <div className="lesson-writing" onKeyDown={e=>{
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='s' && !e.nativeEvent.isComposing && !dialog) {
       e.preventDefault()
@@ -96,6 +103,8 @@ function Editor({material,id,first}:{material:MaterialInfo,id:string,first:Retur
         <button className="learn-link" disabled={!base || dirty || busy || packing} onClick={download}>
           <FileDown size={16}/>导出 Markdown</button>
         <button className="learn-link" disabled={!base || dirty || busy || packing} onClick={offline}>离线包</button>
+        {base && <TrashButton compact target={{kind:'note',id}} disabled={busy || packing || dirty || !!conflict || !!error || awaitingImages(material.id,id)}
+          after={()=>location.replace(noteUrl(material.id))}/>}
         <button className="primary" disabled={!dirty || !!valid || !!conflict} onClick={()=>save()}>保存笔记</button>
       </div>
     </div>
@@ -184,7 +193,10 @@ function EditPage({material,id,fresh}:{material:MaterialInfo,id:string,fresh:boo
     return initial(mid,id,note,empty(material))
   },[mid,id,fresh])
   const {state,retry}=useRead(load)
-  if (state.status==='error') return <><a href={noteUrl(mid)}>笔记列表</a><ReadError error={state.error} retry={retry}/></>
+  useTrashChanges(({action,items})=>{
+    if(action==='restore' && state.status==='error' && items.some(t=>t.id===id || t.id===mid))retry()
+  })
+  if (state.status==='error') return <><a href={noteUrl(mid)}>笔记列表</a> · <a href={binUrl}>回收站</a><ReadError error={state.error} retry={retry}/></>
   if (state.status==='loading') return <p role="status">正在读取笔记…</p>
   return <Editor id={id} material={material} first={state.data}/>
 }
@@ -207,6 +219,7 @@ export default function LessonNotes({materialId,noteId}:{materialId:string,noteI
     },e=>{if(ticket===serial.current) setIssue(errorMessage(e))})
   },[materialId])
   useMaterialChanges(load)
+  useTrashChanges(({items})=>{if(items.some(t=>t.kind==='material' && t.id===materialId))load()})
   useEffect(()=>{
     load()
     function pop(){setActive(new URLSearchParams(location.search).get('note') || 'list');setCreated('')}
@@ -223,8 +236,8 @@ export default function LessonNotes({materialId,noteId}:{materialId:string,noteI
   }
   return <div className="learning lesson">
     {!material && !issue && <p role="status">正在读取资料…</p>}
-    {issue && <p role="alert">{issue} <button className="learn-link" onClick={load}>重新读取</button></p>}
-    {material && (active!=='list' ? <EditPage key={active} material={material} id={active} fresh={created===active}/> : <>
+    {issue && <p role="alert">{issue} <button className="learn-link" onClick={load}>重新读取</button> · <a href={binUrl}>回收站</a></p>}
+    {material && (active!=='list' ? <EditPage key={active} material={material} id={active} fresh={created===active}/> : !issue && <>
       <a className="learn-back" href="/materials"><ArrowLeft size={14}/> 返回资料库</a>
       <header className="learn-title chapter-heading chapter-bamboo">
         <h1>课程笔记</h1><button className="primary" onClick={start}><Plus size={17}/>新建笔记</button>

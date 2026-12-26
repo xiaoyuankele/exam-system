@@ -198,6 +198,8 @@ test('跨日补记按原话日期检索，回链跟随任务当前日期和改�
 test('从待整理核对规则依据和重复提示，修正拆分并批量确认，已整理只读可回概念',async({page})=>{
   const notes=[make('first'),{...make('again','再试一题'),duplicate_of:'first',suggestions:[{...suggestion,kind:'tip' as const,content:'再试一题'}]}]
   const { batches } = await setup(page,notes)
+  await page.route('**/api/learning',r=>r.fulfill({json:{today:day,
+    concepts:batches.length?[{id:'c1',concept:'基期量',module:'资料分析',aliases:[]}]:[]}}))
   await page.goto('/learning?view=captures')
   await expect(page.getByText(/可能重复/).first()).toBeVisible({timeout:1600})
   await page.getByRole('checkbox',{name:/选择速记/}).first().check()
@@ -225,6 +227,31 @@ test('从待整理核对规则依据和重复提示，修正拆分并批量确�
   await expect(page.locator('.filed-entries').first()).toContainText(/基期量.*疑问.*技巧.*先找分母/)
   await expect(page.locator('.filed-entries').last()).toContainText('反思')
   await expect(page.locator('.filed-entries').last()).not.toContainText('技巧')
+})
+
+test('单独回收学习记录，不给未解析的概念或原件提供跳转，恢复后可回查',async({page})=>{
+  const item:Capture={...make('filed'),status:'filed',concept_ids:['c1','gone'],source_missing:true,
+    context:{kind:'material',title:'比较讲义',material_id:'gone',position:2}}
+  await setup(page,[item])
+  let visible=false
+  await page.route('**/api/learning',r=>r.fulfill({json:{today:day,
+    concepts:visible?[{id:'c1',concept:'基期量',module:'资料分析',aliases:[]}]:[]}}))
+  await page.goto('/learning?view=captures&capture=filed')
+  const card=page.getByRole('article')
+  await expect(card).toContainText('原资料暂不可用')
+  await expect(card.getByRole('link')).toHaveCount(0)
+  visible=true
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await expect(card.getByRole('link')).toHaveAttribute('href','/learning?concept=c1&day='+day)
+  visible=false
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await expect(card.getByRole('link')).toHaveCount(0)
+  await expect(card).toContainText(sentence)
+  item.context={kind:'knowledge',module:'资料分析',concept:'原考点'}
+  item.concept_ids=[]
+  await page.reload()
+  await expect(card).toContainText('原考点')
+  await expect(card.getByRole('link')).toHaveCount(0)
 })
 
 test('跳过与恢复独立于学习日志，冲突保留本人改稿，重读核对后按最新版本提交',async({page})=>{

@@ -8,6 +8,8 @@ import { conceptUrl } from '../learning/summary'
 import { inboxUrl, useCapture } from './CaptureProvider'
 import ResolveDialog, { kinds } from './ResolveDialog'
 import { SourceLink } from './SourceLink'
+import { BatchTrash, TrashButton } from '../trash/Controls'
+import { useTrashChanges } from '../trash/lifecycle'
 import { useMaterialChanges } from '../materials/metadata'
 import { RelatedNotes } from '../materials/notes/RelatedNotes'
 import './inbox.css'
@@ -36,6 +38,14 @@ export default function CaptureInbox() {
   const learning = useRead(getLearning)
   const materials = useRead(getMaterials)
   useMaterialChanges(materials.refresh)
+  useTrashChanges(({items})=>{
+    if(items.some(t=>t.kind==='capture' || t.kind==='material' || t.kind==='record')) {
+      setSelected([])
+      refresh()
+    }
+    if(items.some(t=>t.kind==='material')) materials.refresh()
+    if(items.some(t=>t.kind==='record')) learning.refresh()
+  })
   const concepts = learning.state.status === 'ready' ? learning.state.data.concepts : []
   const library = materials.state.status === 'ready' ? materials.state.data.materials : []
   const rows = state.status === 'ready' ? state.data.items : []
@@ -55,15 +65,15 @@ export default function CaptureInbox() {
     return () => clearTimeout(timer)
   }, [query])
   useEffect(() => {
-    function restore(event: PageTransitionEvent) { if (event.persisted) refresh() }
-    function revisit() { if (!busy && !review) refresh() }
+    function restore(event: PageTransitionEvent) { if (event.persisted) revisit() }
+    function revisit() { if (!busy && !review) {refresh(); learning.refresh()} }
     window.addEventListener('pageshow', restore)
     window.addEventListener('focus', revisit)
     return () => {
       window.removeEventListener('pageshow', restore)
       window.removeEventListener('focus', revisit)
     }
-  }, [refresh, busy, review])
+  }, [refresh, learning.refresh, busy, review])
 
   function clear() {
     setSelected([])
@@ -135,6 +145,10 @@ export default function CaptureInbox() {
     </section>}
     {!focus && rows.length > 0 && <div className="capture-batch">
       <span>共 {rows.length} 条{chosen.length ? ' · 已选 ' + chosen.length + ' 条' : ''}</span>
+      <BatchTrash selected={!!chosen.length} disabled={!!busy || query.trim()!==q}
+        choices={(chosen.length?chosen:rows.slice(0,limit)).map(item=>({target:{kind:'capture',id:item.id},
+          title:item.text || item.extracted_text || (item.attachment_kind==='audio'?'录音速记':'截图速记'),
+          detail:item.day+' · '+created.format(new Date(item.created_at))+' · '+statuses[item.status]}))}/>
       {chosen.length > 0 && <>
         <button className="learn-link" onClick={() => setSelected([])}>取消选择</button>
         <button className="primary" disabled={Boolean(busy)} onClick={() => setReview(chosen)}>批量整理 {chosen.length} 条</button>
@@ -150,9 +164,10 @@ export default function CaptureInbox() {
             aria-label={'选择速记 ' + (item.text.slice(0,36) || item.id)}
             onChange={() => setSelected(checked ? selected.filter(id => id !== item.id) : [...selected,item.id])} />}
           <time dateTime={item.created_at}>{item.day} · {created.format(new Date(item.created_at))}</time>
-          <SourceLink item={item} materials={library} />
+          <SourceLink item={item} materials={library} concepts={concepts}/>
           {item.context.kind==='material' && <RelatedNotes kind="capture" id={item.id}/>}
           <small>{statuses[item.status]}</small>
+          <TrashButton compact target={{kind:'capture',id:item.id}} disabled={!!busy} after={focus?()=>location.replace(inboxUrl):undefined}/>
         </header>
         {item.text && <p className="capture-raw">{item.text}</p>}
         {item.context.quote && <blockquote>引用　{item.context.quote}</blockquote>}
@@ -185,7 +200,7 @@ export default function CaptureInbox() {
         <footer>
           {item.status === 'filed' ? item.concept_ids.map(id => {
             const topic = concepts.find(c=>c.id===id)
-            return <a href={conceptUrl(id)+'&day='+item.day} key={id}>查看概念 · {topic?.concept || '学习记录'}</a>
+            return topic && <a href={conceptUrl(id)+'&day='+item.day} key={id}>查看概念 · {topic.concept}</a>
           }) : item.status === 'skipped' ? <button className="secondary" disabled={Boolean(busy)} onClick={() => act(item,'restore')}>恢复</button>
             : <>
               <button className="learn-link" disabled={Boolean(busy)} onClick={() => act(item,'skip')}>跳过</button>

@@ -5,6 +5,7 @@ import { LearningDialog } from '../../learning/RecordDialog'
 import { ReadError } from '../../learning/tools'
 import { useRead } from '../../useRead'
 import { kinds, refKey, sourceUrl } from './notes'
+import { useTrashChanges } from '../../trash/lifecycle'
 
 export function References({refs,remove,locked}:{refs:Source[],remove?:(s:Source)=>void,locked?:Set<string>}) {
   return <ul className="lesson-refs">{refs.map(source=>{
@@ -34,7 +35,8 @@ export function SourcePicker({mid,refs,close,apply,embed,locked}:{mid:string,ref
   const search=new URLSearchParams({kind,offset:String(offset),limit:String(limit)})
   if (query) search.set('q',query)
   const key=search.toString()
-  const {state,retry}=useRead(useCallback(async(signal:AbortSignal)=>({...await listSources(mid,key,signal),key}),[mid,key]))
+  const {state,retry,refresh}=useRead(useCallback(async(signal:AbortSignal)=>({...await listSources(mid,key,signal),key}),[mid,key]))
+  useTrashChanges(()=>refresh())
   useEffect(()=>{
     const timer=setTimeout(()=>{setQuery(text.trim());setOffset(0)},220)
     return ()=>clearTimeout(timer)

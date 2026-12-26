@@ -7,6 +7,8 @@ import { LearningDialog } from '../learning/RecordDialog'
 import { ReadError } from '../learning/tools'
 import { label, parseTags, statuses } from './fields'
 import { LinkField } from './Links'
+import { TrashButton } from '../trash/Controls'
+import { useTrashChanges } from '../trash/lifecycle'
 import { QuickMath } from '../writing/QuickMath'
 import { RelatedNotes } from '../materials/notes/RelatedNotes'
 
@@ -34,7 +36,7 @@ function restore(item:Sheet):Draft {
   return {revision:item.revision,changes:{}}
 }
 
-function Editor({initial,updated,recent,saving,setSaving,running}:Props & {
+function Editor({initial,updated,recent,saving,setSaving,running,close}:Props & {
   initial:Sheet, saving:boolean, setSaving:(v:boolean)=>void
 }) {
   const [item,setItem]=useState(initial)
@@ -189,6 +191,7 @@ function Editor({initial,updated,recent,saving,setSaving,running}:Props & {
       </section>}
       <div className="scratch-save">
         <small role="status">{temporary?'仅能在当前页面暂存，请在刷新前保存。':notice || (dirty?'草稿暂存在本标签页。':'识别不会自动标记复盘。')}</small>
+        <TrashButton target={{kind:'scratch',id:item.id}} disabled={dirty || busy || locked} after={close}/>
         <button className="primary" disabled={busy || !dirty || locked || !values.day} onClick={save}>保存修改</button>
       </div>
     </div>
@@ -197,6 +200,7 @@ function Editor({initial,updated,recent,saving,setSaving,running}:Props & {
 
 export function SheetDialog(props:Props) {
   const {state,retry}=useRead(useCallback((signal:AbortSignal)=>getSheet(props.id,signal),[props.id]))
+  useTrashChanges(({items},external)=>{if(external && items.some(t=>t.kind==='scratch' && t.id===props.id))retry()})
   const [saving,setSaving]=useState(false)
   return <LearningDialog title="演草纸复盘" busy={saving} onClose={props.close}>
     {state.status==='loading' && <p role="status">正在打开原图…</p>}

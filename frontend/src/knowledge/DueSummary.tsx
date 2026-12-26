@@ -3,10 +3,12 @@ import { ChevronRight, Map } from 'lucide-react'
 import { getKnowledge } from '../api'
 import { useRead } from '../useRead'
 import { due } from './topics'
+import { useTrashChanges } from '../trash/lifecycle'
 
 export function useKnowledge() {
   const read = useRead(getKnowledge)
   const { refresh } = read
+  useTrashChanges(({items})=>{if(items.some(t=>t.kind==='record'||t.kind==='material'))refresh()})
   useEffect(() => {
     let midnight: number
     function schedule() {

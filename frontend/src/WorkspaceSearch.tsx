@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Search, X } from 'lucide-react'
 import { searchWorkspace, type SearchScope, type SearchGroup } from './api'
 import { errorMessage } from './useRead'
+import { useTrashChanges } from './trash/lifecycle'
 import './search.css'
 
 const scopes: Record<SearchScope, string> = {
@@ -23,6 +24,7 @@ export function WorkspaceSearch({ close }: { close: (target?: HTMLElement) => vo
   const [active, setActive] = useState(0)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  useTrashChanges(()=>setRetry(n=>n+1))
   const query = text.trim()
   const tooLong = [...query].length > 80
   const results = groups?.flatMap(group => group.results) ?? []

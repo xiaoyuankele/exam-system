@@ -6,6 +6,8 @@ import { ReadError } from '../learning/tools'
 import { shiftDay } from '../studyTime'
 import { Collector } from './Collector'
 import { SheetDialog } from './SheetDialog'
+import { BatchTrash } from '../trash/Controls'
+import { useTrashChanges } from '../trash/lifecycle'
 import { statuses, title, today } from './fields'
 import './scratch.css'
 
@@ -48,6 +50,13 @@ export default function Scratch() {
   const data=previous?.filters===filters && previous.offset===offset ? previous.rows : undefined
   const pending=query.trim()!==filters.q
   const rows=data?.items ?? []
+  useTrashChanges(({items})=>{
+    const changed=new Set(items.filter(t=>t.kind==='scratch').map(t=>t.id))
+    if(!changed.size) return
+    for(const key of changed) latest.current.delete(key)
+    setJobs(old=>old.filter(job=>!changed.has(job.sheet.id)))
+    refresh()
+  })
   const currentDay=filters.start && filters.start===filters.end ? filters.start : ''
   const count=jobs.filter(j=>j.status!=='等待' && j.status!=='提取中').length
 
@@ -221,6 +230,10 @@ export default function Scratch() {
           <button className="learn-link" onClick={()=>{setQuery('');change(filtersFor(''))}}>清空筛选</button>
         </section>}
         {!!rows.length && <div className="learn-row scratch-pages">
+          <BatchTrash disabled={running || pending || downloading} choices={rows.map((s,i)=>({
+            target:{kind:'scratch',id:s.id},title:s.topic || '演草纸 '+(offset+i+1),
+            detail:s.day+' · '+(s.module || '未分科')+' · '+new Date(s.created_at).toLocaleTimeString('zh-CN'),
+          }))}/>
           <button className="secondary" disabled={running || pending || rows.every(r=>r.ocr_status==='ready')} onClick={()=>extract(rows)}>
             <ScanText size={16}/>提取本页未完成项</button>
           <div className="learn-actions">

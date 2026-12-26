@@ -363,6 +363,35 @@ test('全景搜索可按原题名直达，同名结果区分模块，键盘进�
   await expect(page.getByRole('heading',{name:next.topic})).toBeFocused()
 })
 
+test('返回全景后即使绘制帧延迟，键盘已选第二项也不会被过期的焦点恢复打断',async({page})=>{
+  await setup(page,[first,next,{...first,module:'数量关系',category:'计算'}])
+  await page.goto('/knowledge')
+  const search=page.getByLabel('搜索考点')
+  await search.fill(next.topic)
+  await button(page,next.topic).click()
+  await expect(answer(page)).toBeVisible()
+  await page.evaluate(()=>{
+    const frame=window.requestAnimationFrame.bind(window)
+    const waiting:FrameRequestCallback[]=[]
+    window.requestAnimationFrame=fn=>location.search ? frame(fn) : waiting.push(fn)
+    window.addEventListener('release-focus',()=>{
+      window.requestAnimationFrame=frame
+      for(const fn of waiting) fn(performance.now())
+    },{once:true})
+  })
+  await button(page,'返回知识全景').click()
+  await expect(page.getByRole('heading',{name:'知识地图',level:1})).toBeVisible()
+  await search.fill('增长量')
+  await search.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const result=page.getByRole('button',{name:/增长量.*数量关系/})
+  await expect(result).toBeFocused()
+  await page.evaluate(()=>window.dispatchEvent(new Event('release-focus')))
+  await expect(result).toBeFocused({timeout:800})
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading',{level:1,name:'数量关系'})).toBeVisible()
+})
+
 test('模块内到期范围和并排后续操作适配窄屏，深链直达，外部返回不循环',async({page})=>{
   await setup(page,[first,{...next,due_day:today},{...personal,module:'个人笔记',due_day:today}])
   await page.goto('/learning')

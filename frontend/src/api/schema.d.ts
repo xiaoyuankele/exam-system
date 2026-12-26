@@ -1444,6 +1444,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["previewTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply */
+        post: operations["applyTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/today": {
         parameters: {
             query?: never;
@@ -1988,6 +2039,11 @@ export interface components {
              * Format: date
              */
             day: string;
+            /**
+             * Source Missing
+             * @default false
+             */
+            readonly source_missing: boolean;
             /**
              * Source Plan Day
              * @description 来源任务当前计划日，速记日期仍为 day。
@@ -2784,6 +2840,11 @@ export interface components {
             source: string;
             /** Source Id */
             source_id: string;
+            /**
+             * Source Missing
+             * @default false
+             */
+            readonly source_missing: boolean;
             /** Revision */
             revision: number;
         };
@@ -4438,6 +4499,85 @@ export interface components {
             /** Base Revision */
             base_revision: number;
         };
+        /** TrashApply */
+        TrashApply: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "trash" | "restore" | "purge";
+            /** Items */
+            items: components["schemas"]["TrashTarget"][];
+            /** Token */
+            token: string;
+            /**
+             * Confirm Permanent
+             * @default false
+             */
+            confirm_permanent: boolean;
+        };
+        /** TrashImpact */
+        TrashImpact: {
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+        };
+        /** TrashItem */
+        TrashItem: {
+            target: components["schemas"]["TrashTarget"];
+            /** Title */
+            title: string;
+            /** Deleted At */
+            deleted_at: string | null;
+            /** Impacts */
+            impacts: components["schemas"]["TrashImpact"][];
+            /** Blocked Reason */
+            blocked_reason: string;
+        };
+        /** TrashList */
+        TrashList: {
+            /** Items */
+            items: components["schemas"]["TrashItem"][];
+        };
+        /** TrashPreview */
+        TrashPreview: {
+            /** Items */
+            items: components["schemas"]["TrashItem"][];
+            /** Token */
+            token: string;
+            /** Allowed */
+            allowed: boolean;
+        };
+        /** TrashRequest */
+        TrashRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "trash" | "restore" | "purge";
+            /** Items */
+            items: components["schemas"]["TrashTarget"][];
+        };
+        /** TrashResult */
+        TrashResult: {
+            /** Count */
+            count: number;
+        };
+        /** TrashTarget */
+        TrashTarget: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "material" | "note" | "example" | "scratch" | "capture" | "record";
+            /** Id */
+            id: string;
+            /** Day */
+            day?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -5079,6 +5219,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LearningPreview"];
+                };
+            };
+            /** @description 指定记录不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 记录已变化或当前无法完成操作 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 学习记录或请求格式无效 */
@@ -9351,6 +9509,182 @@ export interface operations {
                 };
             };
             /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashList"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPreview"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    applyTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashResult"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

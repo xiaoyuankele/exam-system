@@ -9,6 +9,8 @@ import {
 } from '../api'
 import { RecordDialog } from '../learning/RecordDialog'
 import { useCapture } from '../capture/CaptureProvider'
+import { TrashButton } from '../trash/Controls'
+import { binUrl, useTrashChanges } from '../trash/lifecycle'
 import { conceptUrl, localDay } from '../learning/summary'
 import { errorMessage, useRead } from '../useRead'
 import { BookmarkDialog, Bookmarks } from './Bookmarks'
@@ -33,8 +35,10 @@ export function MaterialReader({ id }: { id: string }) {
 function OpenMaterial({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => getMaterial(id, signal), [id])
   const { state, retry } = useRead(load)
+  useTrashChanges(({items},external)=>{if(external && items.some(t=>t.kind==='material' && t.id===id)) retry()})
   if (state.status === 'loading') return <p role="status">正在打开资料…</p>
   if (state.status === 'error') return <section className="panel library-state">
+    <a href="/materials">返回资料库</a> · <a href={binUrl}>回收站</a>
     <p role="alert">{errorMessage(state.error)}</p><button className="secondary" onClick={retry}>重试</button>
     <a href="/materials">返回资料库</a>
   </section>
@@ -284,6 +288,8 @@ function Reader({ initial }: { initial: MaterialDetail }) {
           onClick={e=>{e.currentTarget.href=materialUrl(material.id)+'?note=list&at='+capture()}}>课程笔记</a>
         {material.kind==='pdf' && <button onClick={()=>setExtracting(true)}><ScanText/>提取例题</button>}
         <button onClick={()=>{setEditNotice('');setEditing(material)}}><FilePenLine/>编辑资料</button>
+        {!extracting && <TrashButton compact target={{kind:'material',id:material.id}} disabled={busy || exporting || running || linking || !!pending}
+          after={()=>location.replace('/materials')}/>}
         <a href={material.url} target="_blank" rel="noreferrer"><ExternalLink size={15} />原件</a>
         <button title="导出课段书签与速记" disabled={exporting || linking} onClick={download}><Download size={16} />{exporting ? '导出中…' : '导出笔记'}</button>
         <button aria-pressed={focused} onClick={() => setFocused(!focused)}>

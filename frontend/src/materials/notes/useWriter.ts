@@ -4,6 +4,7 @@ import { getNote, putNote, type Input, type Note } from '../../api/courseNotes'
 import { errorMessage } from '../../useRead'
 import { content, merge, payload, problem, protectDraft, readDraft, refKey, same, summaryFor, writeDraft, type Content, type Draft } from './notes'
 import { exportNote } from './exportNote'
+import { useTrashChanges } from '../../trash/lifecycle'
 
 type Model=Draft & {busy:boolean,dirty:boolean,manual:boolean,error:string,conflict?:Note,temporary:boolean}
 const clean={dirty:false,busy:false,error:'',manual:false,temporary:false}
@@ -33,6 +34,7 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
   const [state,setState]=useState(first)
   const [checkNotice,setCheckNotice]=useState('')
   const [packing,setPacking]=useState(false)
+  const [unavailable,setUnavailable]=useState(false)
   const checking=useRef(0)
   const live=useRef(state)
   const mounted=useRef(true)
@@ -47,6 +49,20 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
     live.current={...next,temporary:!ok}
     setState(live.current)
   }
+  function pause() {
+    ++checking.current
+    clearTimeout(timer.current)
+    setUnavailable(true)
+    if(live.current.dirty) commit({...live.current,manual:true})
+  }
+  useTrashChanges(({action,items},external)=>{
+    if(!external) return
+    if(items.some(t=>t.kind==='note' && t.id===id || t.kind==='material' && t.id===mid)) {
+      if(action!=='restore') {pause();return}
+      if(!live.current.base) setUnavailable(false)
+    }
+    void check()
+  })
   function schedule() {
     clearTimeout(timer.current)
     const current=live.current
@@ -69,7 +85,7 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
 
   async function save() {
     clearTimeout(timer.current)
-    if (live.current.busy || live.current.conflict || composing.current) return
+    if (unavailable || live.current.busy || live.current.conflict || composing.current) return
     while (mounted.current) {
       const current=live.current
       if (!current.dirty || problem(material,current.value)) return
@@ -99,6 +115,7 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
         }
         commit({...live.current,busy:false,sent:rejected ? undefined : sent,manual:true,
           conflict,error:errorMessage(e)+' 手稿已保留，请核对后再保存。'})
+        if(current.base && e instanceof ApiError && e.status===404) pause()
         return
       }
     }
@@ -106,13 +123,14 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
 
   async function check(download=false,offline=false) {
     const base=live.current.base
-    if (!base || live.current.busy || live.current.conflict) return
+    if (!base || live.current.busy) return
     const sequence=++checking.current
     try {
       const note=await getNote(mid,id)
       const current=live.current
       if(!mounted.current || sequence!==checking.current || current.busy || current.base!==base) return
       if(note.material_id!==mid || note.id!==id || note.revision<base.revision) throw new Error()
+      setUnavailable(false)
       setCheckNotice('')
       if(current.dirty) {
         if(note.revision!==base.revision) {
@@ -136,9 +154,10 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
         }
         else setCheckNotice('笔记有新版本，请核对后再次导出。')
       }
-    } catch {
-      if(mounted.current && sequence===checking.current)
-        setCheckNotice(download?'来源核对失败，未导出。请重新连接后重试。':'暂时无法核对最新来源。')
+    } catch(e) {
+      if(!mounted.current || sequence!==checking.current) return
+      if(e instanceof ApiError && e.status===404) pause()
+      else setCheckNotice(download?'来源核对失败，未导出。请重新连接后重试。':'暂时无法核对最新来源。')
     }
   }
 
@@ -179,5 +198,5 @@ export function useWriter(material:MaterialInfo,id:string,first:Model) {
       window.removeEventListener('pageshow',reopen)
     }
   },[])
-  return {state,valid,edit,save,resolve,restore,composition,checkNotice,packing,download:()=>check(true),offline:()=>check(true,true)}
+  return {state,valid,edit,save,resolve,restore,composition,checkNotice,packing,unavailable,download:()=>check(true),offline:()=>check(true,true)}
 }

@@ -96,6 +96,9 @@ export async function requestResponse(url: string, init: RequestInit): Promise<R
       const code = 'code' in body && typeof body.code === 'string' ? body.code : undefined
       throw new ApiError(response.status, body.message, code)
     }
+    if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
+      throw new ApiError(response.status, body.detail)
+    }
     throw new ApiError(response.status, `服务请求失败（HTTP ${response.status}），请重试。`)
   }
   return response

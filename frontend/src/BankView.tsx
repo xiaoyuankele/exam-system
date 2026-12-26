@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { materialUrl } from './materials/format'
 import { useMaterialChanges } from './materials/metadata'
+import { useTrashChanges } from './trash/lifecycle'
 import { CheckCheck, FilePlus2, LibraryBig, Play, Search, X } from 'lucide-react'
 import { createPractice, listBankQuestions, type BankQuestion, type TaskKind } from './api'
 import { OpenPractices } from './OpenPractices'
@@ -243,6 +244,7 @@ function QuestionPicker({ questions, reload }: { questions: BankQuestion[], relo
 export function BankView() {
   const { state, retry, refresh } = useRead(listBankQuestions)
   useMaterialChanges(refresh)
+  useTrashChanges(({items})=>{if(items.some(t=>t.kind==='material'||t.kind==='example'))refresh()})
   const [importing, setImporting] = useState(() => new URLSearchParams(location.search).get('module') === '资料分析')
   return (
     <>

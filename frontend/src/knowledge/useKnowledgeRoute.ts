@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KnowledgeMap, KnowledgeTopic } from '../api'
 import { groups, inGroup, mapUrl, type Group } from './topics'
 
@@ -40,6 +40,7 @@ export function useKnowledgeRoute(data: KnowledgeMap, reset: () => void) {
   const [search,setSearch] = useState(location.search)
   const title = useRef<HTMLHeadingElement>(null)
   const trigger = useRef('')
+  const focusRequest = useRef<{from:Element|null,top:boolean,restore:boolean}|null>(null)
   const route = readLocation(data,search)
   const resetRef = useRef(reset)
   resetRef.current = reset
@@ -53,15 +54,24 @@ export function useKnowledgeRoute(data: KnowledgeMap, reset: () => void) {
   },[route.pin,search])
 
   function restore() {
+    focusRequest.current={from:document.activeElement,top:false,restore:true}
     setSearch(location.search)
     resetRef.current()
-    requestAnimationFrame(()=>{
-      const target = location.search ? title.current : document.getElementById(trigger.current)
-      const heading = document.querySelector<HTMLElement>('.knowledge h1')
-      const focus = target ?? heading
-      focus?.focus({preventScroll:true})
-    })
   }
+
+  // Resolve against the committed DOM. A later animation frame can steal the
+  // first ArrowDown from someone who has already resumed searching.
+  useLayoutEffect(()=>{
+    const request=focusRequest.current
+    if (!request || location.search!==search) return
+    focusRequest.current=null
+    if(document.activeElement!==document.body && document.activeElement!==request.from) return
+    const target=route.overview ? document.getElementById(trigger.current) : title.current
+    const focus=target ?? document.querySelector<HTMLElement>('.knowledge h1')
+    focus?.focus({preventScroll:true})
+    if(request.top) window.scrollTo(0,0)
+    else if (!request.restore && focus && focus.getBoundingClientRect().top<0) focus.scrollIntoView({block:'start'})
+  })
 
   useEffect(()=>{
     window.addEventListener('popstate',restore)
@@ -73,13 +83,8 @@ export function useKnowledgeRoute(data: KnowledgeMap, reset: () => void) {
       trigger.current = document.activeElement?.id || 'km-search'
       history.pushState({fromAtlas:true},'',path)
     } else history.replaceState(history.state,'',path)
+    focusRequest.current={from:document.activeElement,top:route.overview,restore:false}
     setSearch(location.search)
-    requestAnimationFrame(()=>{
-      const heading = title.current
-      heading?.focus({preventScroll:true})
-      if (route.overview) window.scrollTo(0,0)
-      else if (heading && heading.getBoundingClientRect().top<0) heading.scrollIntoView({block:'start'})
-    })
   }
 
   function back() {

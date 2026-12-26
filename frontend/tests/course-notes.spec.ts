@@ -230,6 +230,31 @@ test('讲义链接直达同页第二道已收录例题，反查用例题 ID，�
   await expect(page.getByLabel('题干',{exact:true})).toHaveCount(0)
 })
 
+test('另一窗口回收笔记时暂停自动保存，恢复后保留本地手稿且不抢先写入',async({page})=>{
+  const {items,writes}=await setup(page)
+  await page.goto(path+'?note=n')
+  await body(page).fill('未确认的分母推导')
+  await expect(btn(page,'移入回收站')).toBeDisabled()
+  const change=(action:string)=>page.evaluate(action=>{
+    const channel=new BroadcastChannel('study-trash-changed')
+    channel.postMessage({action,items:[{kind:'note',id:'n'}]})
+    channel.close()
+  },action)
+  const saved=items.pop()!
+  await change('trash')
+  await expect(page.getByText(/这篇笔记或所属资料暂不可用/)).toBeVisible()
+  await expect(btn(page,'导出 Markdown')).not.toBeVisible()
+  await page.waitForTimeout(1700)
+  expect(writes).toHaveLength(0)
+  items.push(saved)
+  await change('restore')
+  await expect(body(page)).toHaveValue('未确认的分母推导')
+  await save(page)
+  await expect(btn(page,'移入回收站')).toBeEnabled()
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toMatchObject({base_revision:1,summary:'未确认的分母推导'})
+})
+
 test('聚焦和导出前重新核对来源，保留手稿和引用移除，不把已删除来源导出为链接',async({page})=>{
   const note={...make('n'),refs:[sources[1],sources[3]]}
   const {items,writes,info}=await setup(page,[note])

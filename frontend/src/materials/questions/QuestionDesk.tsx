@@ -5,6 +5,8 @@ import { confirmExample, listExamples, patchExample, type Result, type Saved } f
 import { errorMessage } from '../../useRead'
 import PdfPage from '../PdfPage'
 import { announceChange } from '../metadata'
+import { BatchTrash, TrashButton } from '../../trash/Controls'
+import { useTrashChanges } from '../../trash/lifecycle'
 import { keepDrafts, newDraft, readDrafts, sameCandidate, type Draft } from './drafts'
 import { ExtractionPanel } from './ExtractionPanel'
 import ExampleEditor from './ExampleEditor'
@@ -82,6 +84,12 @@ export default function QuestionDesk({material,current,close}: {
   },[id])
   const refresh=useCallback(()=>{void load().catch(()=>{})},[load])
   useEffect(()=>{refresh()},[refresh])
+  useTrashChanges(({items})=>{
+    if(items.some(t=>t.kind==='example' || t.kind==='material' && t.id===id)) {
+      setNotice('')
+      refresh()
+    }
+  })
   useLayoutEffect(()=>{
     if (!target || loading) return
     const found=saved.find(item=>item.id===target && item.material_id===id)
@@ -94,7 +102,7 @@ export default function QuestionDesk({material,current,close}: {
 
   // Updating an existing key keeps the server's original order within the page.
   const visible=new Map(saved.map(item=>[item.id,asDraft(item)]))
-  for(const draft of drafts) visible.set(draft.id,draft)
+  for(const draft of drafts) if(!draft.base || visible.has(draft.id)) visible.set(draft.id,draft)
   const items=[...visible.values()].sort((a,b)=>a.page-b.page)
   const pending=items.filter(item=>!item.base)
   const confirmed=items.filter(item=>item.base)
@@ -215,6 +223,8 @@ export default function QuestionDesk({material,current,close}: {
         </div>
         <small>切换时保留本标签页的草稿。关闭标签页前请确认收录。</small>
         {temporary && <p role="alert">浏览器暂存空间不足，刷新前请先保存手稿。</p>}
+        {!loading && !error && drafts.some(d=>!visible.has(d.id)) &&
+          <p role="status">部分原例题暂不可用，已保留本标签页手稿。恢复例题后可继续核对。</p>}
         {error && <p role="alert">已收录例题读取失败。{error} <button className="learn-link" onClick={refresh}>重新读取</button></p>}
         <div className="example-index">
           <h4>待核对 · {pending.length}</h4>
@@ -223,6 +233,11 @@ export default function QuestionDesk({material,current,close}: {
             <button className="learn-link" disabled={loading || saving} onClick={refresh}>{loading?'正在读取…':'刷新清单'}</button></div>
           {!!confirmed.length && <div>{confirmed.map(entry)}</div>}
         </div>
+        {!!confirmed.length && <div className="learn-row">
+          <BatchTrash disabled={locked || loading || !!error} choices={confirmed.map(d=>({target:{kind:'example',id:d.id},
+            title:d.candidate.stem,detail:'第 '+d.page+' 页',disabled:drafts.includes(d)}))}/>
+          {active?.base && <TrashButton target={{kind:'example',id:active.id}} disabled={locked || loading || !!error || drafts.includes(active)}/>}
+        </div>}
         {notice && <p role="status" className="notice">{notice}</p>}
         <div ref={editor} className="example-editor" tabIndex={-1}>
           {target ? !loading && !error && <p role="alert">找不到这道已收录例题，请从清单重新选择。</p>

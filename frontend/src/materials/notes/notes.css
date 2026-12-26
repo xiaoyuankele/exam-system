@@ -81,6 +81,9 @@
   .lesson-citations { margin-top:14px; }
 }
 @media(max-width:600px) {
+  .lesson-origin h2 { flex-basis:100%; text-wrap:balance; }
+  .lesson-origin a { white-space:nowrap; }
+  .lesson-entry strong { text-wrap:balance; }
   .lesson-paper { padding:16px; }
   .lesson-bar { padding:8px 0; gap:2px 10px; }
   .lesson-bar .lesson-actions { width:100%; justify-content:space-between; gap:3px; }

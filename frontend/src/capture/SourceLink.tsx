@@ -1,4 +1,4 @@
-import type { Capture, MaterialInfo } from '../api'
+import type { Capture, LearningConcept, MaterialInfo } from '../api'
 import { mapUrl } from '../knowledge/topics'
 import { conceptUrl, practiceUrl } from '../learning/summary'
 import { locationText, materialUrl } from '../materials/format'
@@ -8,7 +8,7 @@ export function originalUrl(sourceId: string) {
   return sourceId?.startsWith('capture:') ? inboxUrl + '&capture=' + encodeURIComponent(sourceId.slice(8)) : null
 }
 
-export function SourceLink({ item, materials }: { item: Capture, materials: MaterialInfo[] }) {
+export function SourceLink({ item, materials, concepts }: { item: Capture, materials: MaterialInfo[], concepts: LearningConcept[] }) {
   const c = item.context
   let name = c.title ?? c.concept ?? ''
   let href = ''
@@ -21,12 +21,15 @@ export function SourceLink({ item, materials }: { item: Capture, materials: Mate
       const changed = info && ((c.title && info.title !== c.title) || (c.module && info.module !== c.module))
       name = (info?.title || name || '课程') + (c.position == null ? '' : ' · ' +
         (info ? locationText(info.kind, c.position) : '位置 ' + c.position))
+      if(item.source_missing) return <span>{name} · 原资料暂不可用</span>
       return <><a href={href}>回到{name}</a>{changed && <span>记录时　{snapshot}</span>}</>
     }
     case 'plan':
       if (c.plan_item_id) href = '/plan?day=' + (item.source_plan_day ?? item.day) + '#item-' + encodeURIComponent(c.plan_item_id)
       break
     case 'knowledge':
+      if (item.source_missing || (c.concept_id && !concepts.some(topic=>topic.id===c.concept_id)))
+        return <span>{name || '原概念'} · 暂不可用</span>
       if (c.module && c.concept) href = mapUrl({ module: c.module, topic: c.concept }, undefined, c.concept_id ?? undefined)
       else if (c.concept_id) href = conceptUrl(c.concept_id)
       name = [c.module, c.concept].filter(Boolean).join(' · ')

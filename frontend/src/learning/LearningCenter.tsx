@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { inboxUrl, useCapture } from '../capture/CaptureProvider'
-import { getLearning, type LearningConcept } from '../api'
+import { getLearning, type LearningConcept, type LearningProgress } from '../api'
 import { errorMessage, useRead } from '../useRead'
 import { shiftDay } from '../studyTime'
 import { CalendarPlus, FileDown, FileInput, PenLine } from 'lucide-react'
@@ -12,7 +12,10 @@ import { actions, conceptUrl, localDay, logSummary, modeNames, practiceUrl, sear
 import './chapter.css'
 import './learning.css'
 import { LearningTools } from './tools'
+import { BatchTrash, TrashButton } from '../trash/Controls'
+import { binUrl, recordTarget, useTrashChanges } from '../trash/lifecycle'
 
+const TrashPage = lazy(() => import('../trash/TrashPage'))
 const CaptureInbox = lazy(() => import('../capture/CaptureInbox'))
 const Scratch = lazy(() => import('../scratch/Scratch'))
 const Outlines = lazy(() => import('./Outlines'))
@@ -74,6 +77,7 @@ function Tomorrow({ topics, today }: { topics: LearningConcept[], today: string 
 export function LearningCenter() {
   const params = new URLSearchParams(location.search)
   const view = params.get('view')
+  if (view === 'trash') return <Suspense fallback={<p role="status">正在打开回收站…</p>}><TrashPage /></Suspense>
   if (view === 'scratch' || view === 'outlines' || view === 'network' || view === 'strategy') return <div className="learning">
     <LearningTools view={view} />
     <Suspense fallback={<p role="status">正在读取学习工具…</p>}>
@@ -87,9 +91,13 @@ export function LearningCenter() {
 }
 
 function LearningLog() {
-  const { state, retry } = useRead(getLearning)
+  const { state, retry, refresh } = useRead(getLearning)
+  useTrashChanges(({items})=>{if(items.some(t=>['material','record','capture'].includes(t.kind))) refresh()})
   const params = new URLSearchParams(window.location.search)
   const conceptId = params.get('concept')
+  // A different tab can remove the last record, temporarily hiding the
+  // entire concept. Its unsaved reflection belongs to this page.
+  const [edit,setEdit]=useState<LearningProgress|null>(null)
   const [picked, setPicked] = useState(() => {
     const value = params.get('day') ?? ''
     return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : ''
@@ -129,6 +137,7 @@ function LearningLog() {
   }, [retry])
 
   function saved(message: string) {
+    setEdit(null)
     closeDialog()
     setNotice(message)
     retry()
@@ -151,8 +160,11 @@ function LearningLog() {
   const active = concepts.find(topic => topic.id === conceptId)
   if (conceptId) return <div className="learning">
     {notice && <p className="notice" role="status">{notice}</p>}
-    {active ? <ConceptDetail topic={active} today={today} selectedDay={picked} onSaved={saved} />
-      : <p role="alert">找不到这个概念。<a href="/learning">返回学习中心</a></p>}
+    {active ? <ConceptDetail topic={active} today={today} selectedDay={picked} onSaved={saved} edit={edit} setEdit={setEdit}/>
+      : <section className="panel learn-panel">
+          <p role="alert">找不到这个概念。<a href="/learning">返回学习中心</a> · <a href={binUrl} target="_blank" rel="noreferrer">查看回收站</a></p>
+          {edit && <p>本页保留了未保存的修改，恢复后可继续核对。{edit.reflection}</p>}
+        </section>}
   </div>
 
   const all = concepts.flatMap(topic => topic.records.map(record => ({ topic, record })))
@@ -178,6 +190,7 @@ function LearningLog() {
       <a href={inboxUrl}>速记收件箱</a>
       <span>先记一句原话，之后再整理。</span>
       <button className="learn-link" onClick={() => setDialog('quick')}>详细录入</button>
+      <a href={binUrl}>回收站</a>
     </div>
     <LearningTools />
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -206,12 +219,15 @@ function LearningLog() {
           </div>
           {!daily.length && !completed.length && <p>这天还没有学习记录。可以写一条速记，或选择其他日期回看。</p>}
           {completed.length > 0 && <p>学习记录 {daily.length} 条 · 概念练习 {completed.length} 次</p>}
-          {daily.map(({ topic, record }) => <a className="learn-log" href={conceptUrl(topic.id) + '&day=' + day}
-            key={JSON.stringify([record.source_id, record.id])}>
+          {!!daily.length && <BatchTrash choices={daily.map(({record:r})=>({target:recordTarget(r),title:r.concept,detail:r.module+' · '+r.source+' · '+logSummary(r)}))}/>}
+          {daily.map(({ topic, record }) => <div className="trash-pair" key={JSON.stringify([record.source_id, record.id])}>
+            <a className="learn-log" href={conceptUrl(topic.id) + '&day=' + day}>
             <small>{record.module} · {record.source}{record.location && ' · ' + record.location}</small>
             <strong>{record.concept}</strong>
             <span>{logSummary(record)}</span>
-          </a>)}
+            </a>
+            <TrashButton compact target={recordTarget(record)}/>
+          </div>)}
           {completed.map(({ topic, practice, outcome }) => <div className="learn-log" key={practice.task_id}>
             <small>概念练习 · {topic.module}</small>
             <a href={conceptUrl(topic.id) + '&day=' + day + '#practices'}><strong>{topic.concept}</strong></a>

@@ -27,6 +27,9 @@
 .capture-submit { position: sticky; bottom: -4px; padding: 12px 0; background: var(--paper); border-top: 1px solid var(--line); }
 .capture-conflict .learn-link { margin: 6px; }
 @media(max-width: 520px) {
+  .capture-card header { position: relative; padding-right: 44px; min-height: 41px; gap: 6px 10px; }
+  .capture-card header .trash-entry { position: absolute; right: 0; top: 0; }
+  .capture-card header time, .capture-card header small { white-space: nowrap; }
   .capture-inbox .review-tabs { gap: 3px; justify-content: space-between; }
   .capture-inbox .review-tabs button { font-size: 14px; padding-inline: 1px; }
   .capture-card footer, .capture-batch { gap: 6px; }

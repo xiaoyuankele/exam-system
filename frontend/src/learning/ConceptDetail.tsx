@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { BatchTrash, TrashButton } from '../trash/Controls'
+import { recordTarget } from '../trash/lifecycle'
 import { confirmPracticeMode, linkQuestions, listBankQuestions, startConceptPractice, updateProgress } from '../api'
 import type { LearningConcept, LearningProgress, PracticeMode } from '../api'
 import { outcomeText } from '../AnswerComparison'
@@ -74,13 +76,13 @@ export function PracticeModes({ practice, disabled, onChoose }: {
   </div>
 }
 
-export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
+export function ConceptDetail({ topic, today, selectedDay, onSaved, edit, setEdit }: {
   topic: LearningConcept, today: string, selectedDay: string, onSaved: (message: string) => void
+  edit: LearningProgress | null, setEdit: (progress:LearningProgress|null)=>void
 }) {
   const [linking, setLinking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [edit, setEdit] = useState<LearningProgress | null>(null)
   const deferred = Boolean(topic.defer_until && topic.defer_until > today)
   const progress = edit ?? {
     reflection: topic.reflection, resolved: topic.resolved, defer_until: deferred ? topic.defer_until : null,
@@ -138,6 +140,7 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
     <div className="learn-columns">
       <section className="panel learn-panel learn-history" aria-labelledby="records-title">
         <h2 id="records-title" className="chapter-title">学习记录</h2>
+        {!!topic.records.length && <BatchTrash disabled={busy || !!edit} choices={topic.records.map(r=>({target:recordTarget(r),title:r.concept,detail:sourceText(r)}))}/>}
         {topic.material_bookmarks?.map(ref => <a key={ref.id} className="learn-log"
           href={materialUrl(ref.material_id, ref.position)}>
           <small>回到课程 · {locationText(ref.kind, ref.position)}</small><strong>{ref.title}</strong>
@@ -146,7 +149,9 @@ export function ConceptDetail({ topic, today, selectedDay, onSaved }: {
         {topic.records.map(record => <details key={JSON.stringify([record.day, record.source_id, record.id])} open={record.day === expandedDay}>
           <summary>{sourceText(record)}</summary>
           <EntryContent entry={record} />
-          {originalUrl(record.source_id) && <a href={originalUrl(record.source_id)!}>回看速记原话与出处</a>}
+          <TrashButton disabled={busy || !!edit} target={recordTarget(record)}/>
+          {record.source_missing ? <small>原始出处暂不可用</small> :
+            originalUrl(record.source_id) && <a href={originalUrl(record.source_id)!}>回看速记原话与出处</a>}
         </details>)}
       </section>
       <div className="learn-side">

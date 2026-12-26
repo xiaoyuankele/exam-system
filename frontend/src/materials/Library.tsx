@@ -5,6 +5,8 @@ import { errorMessage, useRead } from '../useRead'
 import { clock, fileSize, formats, isMedia, locationText, materialUrl } from './format'
 import { resumePosition } from './useReaderState'
 import { extraInfo, useMaterialChanges } from './metadata'
+import { BatchTrash, TrashButton } from '../trash/Controls'
+import { useTrashChanges } from '../trash/lifecycle'
 import '../learning/chapter.css'
 import './materials.css'
 
@@ -21,6 +23,7 @@ function progress(info: MaterialInfo) {
 export function RecentCourse({ concise = false }: { concise?: boolean }) {
   const { state,refresh } = useRead(getMaterials)
   useMaterialChanges(refresh)
+  useTrashChanges(({items})=>{if(items.some(t=>t.kind==='material'))refresh()})
   const material = state.status === 'ready' && state.data.materials[0]
   if (!material) return null
   const Icon = icons[material.kind]
@@ -56,6 +59,12 @@ export function Library() {
   const chosen = selected.filter(m=>visible.has(m.id))
   const ids = new Set(chosen.map(m=>m.id))
   useMaterialChanges(refresh)
+  useTrashChanges(({items})=>{
+    if(!items.some(t=>t.kind==='material'))return
+    toggleBatch(false)
+    setNotice('')
+    refresh()
+  })
 
   function toggleBatch(active: boolean) {
     setSelected([])
@@ -135,6 +144,10 @@ export function Library() {
             <span>共 {matches.length} 份资料</span>
             <button className="learn-link" disabled={!matches.length} onClick={()=>toggleBatch(true)}>批量改科目</button>
           </>}
+          <BatchTrash selected={selecting} disabled={selecting && chosen.length>100}
+            choices={(selecting?chosen:matches).map(m=>({target:{kind:'material',id:m.id},title:m.title,
+              detail:[m.module,progress(m),fileSize(m.size)].join(' · ')}))}/>
+          {selecting && chosen.length>100 && <small>每次最多回收 100 份</small>}
         </div>
         {matches.length ? <ol className="panel course-list">
           {matches.map(item => {
@@ -165,6 +178,7 @@ export function Library() {
                 <button className="course-edit" onClick={()=>setEditing([item])} aria-label={'编辑资料 '+item.title}
                 aria-describedby={'course-position-'+item.id}>
                 <PencilLine size={16}/><span>编辑<span className="edit-object">资料</span></span></button>
+                <TrashButton compact target={{kind:'material',id:item.id}}/>
               </div>}
             </li>
           })}
