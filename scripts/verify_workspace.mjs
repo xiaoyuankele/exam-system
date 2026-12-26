@@ -7,6 +7,7 @@ import { verifyMaterials } from './verify_materials.mjs'
 import { verifyQuestionSources } from './verify_question_sources.mjs'
 import { verifyScratch } from './verify_scratch.mjs'
 import { verifyCourseNotes } from './verify_course_notes.mjs'
+import { verifyWriting } from './verify_writing.mjs'
 import { verifyOutlines } from './verify_outlines.mjs'
 
 const require = createRequire(resolve('frontend/package.json'))
@@ -261,6 +262,7 @@ try {
   await verifyQuestionSources({ page, visit, button, api, expect })
   await verifyScratch({ page, visit, button, link, api, expect, conceptId: related[0].id, today: raw.day })
   await verifyCourseNotes({ page, visit, button, link, api, expect, today: raw.day, detailedId: lesson.id })
+  await verifyWriting({ page, button, api, expect, today: raw.day })
 
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 770 })

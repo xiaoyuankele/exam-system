@@ -41,12 +41,24 @@ def learning_evidence(database: Path):
         notes = client.get("/api/course-notes").raise_for_status().json()
         assert notes["total"] == len(notes["items"]) >= 2
         history = {}
+        note_images = {}
         for note in notes["items"]:
-            url = f"/api/materials/{note['material_id']}/notes/{note['id']}/history"
-            history[note["id"]] = client.get(url).raise_for_status().json()["items"]
+            base = f"/api/materials/{note['material_id']}/notes/{note['id']}"
+            versions = client.get(base + "/history").raise_for_status().json()["items"]
+            history[note["id"]] = versions
+            for version in versions:
+                for block in version.get("blocks", []):
+                    if block["kind"] != "image":
+                        continue
+                    url = f"{base}/images/{block['asset_id']}"
+                    if url not in note_images:
+                        raw = client.get(url).raise_for_status().content
+                        assert raw
+                        note_images[url] = hashlib.sha256(raw).hexdigest()
+        assert len(note_images) >= 2, "应覆盖现版与仅在历史版本中保留的原图"
         assert any(len(versions) > 1 for versions in history.values())
         assert any(len(row["refs"]) >= 5 for row in notes["items"])
-        return export, hashes, notes, history
+        return export, hashes, notes, history, note_images
 
 
 def exercise(folder: Path, dist: Path):
@@ -100,7 +112,7 @@ def exercise(folder: Path, dist: Path):
         shutil.copytree(snapshot, restore)
         assert learning_evidence(restore / "exam.sqlite3") == expected
         assert verify(snapshot)
-        print("通过。备份恢复后演草纸、课程笔记、历史版本与引用一致。")
+        print("通过。备份恢复后演草纸、课程笔记、混排及历史原图、版本与引用一致。")
 
 
 if __name__ == "__main__":
