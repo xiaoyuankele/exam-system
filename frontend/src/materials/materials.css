@@ -1,4 +1,6 @@
 .library, .course-reader { overflow-wrap: anywhere; min-width: 0; }
+button.related-notes { display:inline-grid; place-items:center; padding:7px; min-width:34px; min-height:34px; background:none; color:var(--accent); border:none; border-radius:5px; }
+button.related-notes:hover { background:var(--wash); }
 .course-reader h1 { font: 700 clamp(29px,2.8vw,39px)/1.35 var(--serif); letter-spacing: .025em; text-wrap: balance; }
 .reader-header, .reader-footer, .reader-actions, .reading-toolbar, .reader-tabs, .course-link, .reader-header a,
 .reader-actions button, .course-icon, .bookmark-jump small {
@@ -36,6 +38,15 @@
 .course-list .course-extra { margin-bottom:5px; color:var(--accent); }
 .course-edit { flex:none; font-size:14px; gap:5px; border:none; border-radius:6px; color:var(--accent); background:none; padding:10px; min-height:42px; }
 .course-edit:hover { background:var(--wash); }
+.course-manage { flex:none; display:grid; justify-items:center; }
+.course-list .course-manage a, .reader-header a.reader-notes {
+  display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:6px 10px;
+  color:var(--accent); font-size:14px; font-weight:600; background:var(--wash); border-radius:6px; box-shadow:none;
+}
+.course-list .course-manage a:hover,.reader-header a.reader-notes:hover { text-decoration:underline; }
+@media(max-width:560px) {
+  .course-list .course-manage a { padding-inline:5px; font-size:13px; }
+}
 .metadata-scope { padding:0; list-style:none; max-height:24dvh; overflow:auto; }
 .metadata-scope li { padding:9px 0; border-bottom:1px solid var(--line); font-size:15px; }
 .metadata-conflict h3 { font:600 18px/1.5 var(--serif); color:var(--rust); }

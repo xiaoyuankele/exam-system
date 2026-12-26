@@ -12,7 +12,7 @@ import { useCapture } from '../capture/CaptureProvider'
 import { conceptUrl, localDay } from '../learning/summary'
 import { errorMessage, useRead } from '../useRead'
 import { BookmarkDialog, Bookmarks } from './Bookmarks'
-import { activeSegment, clock, exportNotes, formats, isMedia, limitPosition, locationText, sources, untimed } from './format'
+import { activeSegment, clock, exportNotes, formats, isMedia, limitPosition, locationText, materialUrl, sources, untimed } from './format'
 import { TranscriptDialog } from './TranscriptDialog'
 import { usePosition, useQuickLink } from './useReaderState'
 import { extraInfo, useMaterialChanges, withMetadata } from './metadata'
@@ -20,8 +20,17 @@ import { extraInfo, useMaterialChanges, withMetadata } from './metadata'
 const PdfPage = lazy(() => import('./PdfPage'))
 const MetadataDialog = lazy(() => import('./MetadataDialog'))
 const QuestionDesk = lazy(() => import('./questions/QuestionDesk'))
+const LessonNotes = lazy(() => import('./notes/LessonNotes'))
 
 export function MaterialReader({ id }: { id: string }) {
+  const note = new URLSearchParams(location.search).get('note')
+  if (note) return <Suspense fallback={<p role="status">正在打开课程笔记…</p>}>
+    <LessonNotes materialId={id} noteId={note}/>
+  </Suspense>
+  return <OpenMaterial id={id}/>
+}
+
+function OpenMaterial({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => getMaterial(id, signal), [id])
   const { state, retry } = useRead(load)
   if (state.status === 'loading') return <p role="status">正在打开资料…</p>
@@ -152,7 +161,7 @@ function Reader({ initial }: { initial: MaterialDetail }) {
   const [exportNotice, setExportNotice] = useState('')
   const [correcting, setCorrecting] = useState(false)
   const [editing,setEditing] = useState<MaterialInfo>()
-  const [extracting,setExtracting] = useState(false)
+  const [extracting,setExtracting] = useState(()=>material.kind==='pdf' && !!new URLSearchParams(location.search).get('example'))
   const [editNotice,setEditNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -271,17 +280,24 @@ function Reader({ initial }: { initial: MaterialDetail }) {
     <header className="reader-header">
       <a href="/materials"><ArrowLeft size={16} />课程与讲义</a>
       <div className="reader-actions">
+        <a className="reader-notes" href={materialUrl(material.id)+'?note=list&at='+position}
+          onClick={e=>{e.currentTarget.href=materialUrl(material.id)+'?note=list&at='+capture()}}>课程笔记</a>
         {material.kind==='pdf' && <button onClick={()=>setExtracting(true)}><ScanText/>提取例题</button>}
         <button onClick={()=>{setEditNotice('');setEditing(material)}}><FilePenLine/>编辑资料</button>
         <a href={material.url} target="_blank" rel="noreferrer"><ExternalLink size={15} />原件</a>
-        <button disabled={exporting || linking} onClick={download}><Download size={16} />{exporting ? '导出中…' : '导出笔记'}</button>
+        <button title="导出课段书签与速记" disabled={exporting || linking} onClick={download}><Download size={16} />{exporting ? '导出中…' : '导出笔记'}</button>
         <button aria-pressed={focused} onClick={() => setFocused(!focused)}>
           {focused ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{focused ? '退出专注' : '专注模式'}</button>
       </div>
     </header>
     <h1>{material.title}</h1>
     {extracting && <Suspense fallback={<p role="status">正在打开例题核对…</p>}>
-      <QuestionDesk material={material} current={position} close={()=>setExtracting(false)}/>
+      <QuestionDesk material={material} current={position} close={()=>{
+        const url=new URL(location.href)
+        url.searchParams.delete('example')
+        history.replaceState(history.state,'',url)
+        setExtracting(false)
+      }}/>
     </Suspense>}
     <p className="reader-meta">{[material.module,formats[material.kind],extraInfo(material),material.filename].filter(Boolean).join(' · ')}</p>
     {editNotice && <p role="status" className="reader-message">{editNotice}</p>}

@@ -29,6 +29,7 @@ export default function QuestionDesk({material,current,close}: {
   const {id,segment_count:total}=material
   const modal=useRef<HTMLDialogElement>(null)
   const [page,setPage]=useState(current)
+  const [target,setTarget]=useState(()=>new URLSearchParams(location.search).get('example'))
   const [zoom,setZoom]=useState(1)
   const [selected,setSelected]=useState(()=>restoreSelection(id,current))
   const selections=useRef(new Map<number,string>())
@@ -81,6 +82,15 @@ export default function QuestionDesk({material,current,close}: {
   },[id])
   const refresh=useCallback(()=>{void load().catch(()=>{})},[load])
   useEffect(()=>{refresh()},[refresh])
+  useLayoutEffect(()=>{
+    if (!target || loading) return
+    const found=saved.find(item=>item.id===target && item.material_id===id)
+    if (!found) return
+    setPage(found.page)
+    setSelected(found.id)
+    setTarget(null)
+    requestAnimationFrame(()=>jump('.example-editor'))
+  },[target,loading,saved,id])
 
   // Updating an existing key keeps the server's original order within the page.
   const visible=new Map(saved.map(item=>[item.id,asDraft(item)]))
@@ -88,7 +98,7 @@ export default function QuestionDesk({material,current,close}: {
   const items=[...visible.values()].sort((a,b)=>a.page-b.page)
   const pending=items.filter(item=>!item.base)
   const confirmed=items.filter(item=>item.base)
-  const active=items.find(item=>item.id===selected && item.page===page)
+  const active=target ? undefined : items.find(item=>item.id===selected && item.page===page)
     ?? pending.find(item=>item.page===page) ?? confirmed.find(item=>item.page===page)
   const editor=useRef<HTMLDivElement>(null)
   function jump(selector:string) {
@@ -99,6 +109,7 @@ export default function QuestionDesk({material,current,close}: {
   function showPage(to:number,entry?:string) {
     if(saving || !Number.isInteger(to) || to<1 || to>total) return
     if (!entry && to===page) return
+    setTarget(null)
     if (active) selections.current.set(page,active.id)
     setPage(to)
     setSelected(entry ?? selections.current.get(to) ?? restoreSelection(id,to))
@@ -214,7 +225,8 @@ export default function QuestionDesk({material,current,close}: {
         </div>
         {notice && <p role="status" className="notice">{notice}</p>}
         <div ref={editor} className="example-editor" tabIndex={-1}>
-          {active ? <ExampleEditor key={active.id} draft={active} saved={saved.find(s=>s.id===active.id)} edit={edit}
+          {target ? !loading && !error && <p role="alert">找不到这道已收录例题，请从清单重新选择。</p>
+          : active ? <ExampleEditor key={active.id} draft={active} saved={saved.find(s=>s.id===active.id)} edit={edit}
             discard={()=>discard(active)} locked={saving} save={save} reload={load}/>
             : <p className="example-empty">第 {page} 页暂无例题。可点「本机提取」，也可以对照原页手动录题。</p>}
         </div>

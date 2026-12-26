@@ -7,6 +7,7 @@ import { LearningDialog } from '../learning/RecordDialog'
 import { ReadError } from '../learning/tools'
 import { label, parseTags, statuses } from './fields'
 import { LinkField } from './Links'
+import { RelatedNotes } from '../materials/notes/RelatedNotes'
 
 type Props={
   id:string, close:()=>void, updated:(sheet:Sheet,moved?:boolean)=>void,
@@ -135,6 +136,7 @@ function Editor({initial,updated,recent,saving,setSaving,running}:Props & {
         <button type="button" disabled={zoom<=1} onClick={()=>setZoom(zoom-.5)} aria-label="缩小原图"><Minus/></button>
         <button type="button" onClick={()=>setZoom(1)} aria-label="还原缩放">{zoom*100}%</button>
         <button type="button" disabled={zoom>=4} onClick={()=>setZoom(zoom+.5)} aria-label="放大原图"><Plus/></button>
+        <RelatedNotes kind="scratch" id={item.id}/>
         <a href={item.image_url} target="_blank" rel="noreferrer">打开原图 <ExternalLink size={14}/></a>
       </div>
       <div className="scratch-image" tabIndex={0} role="region" aria-label="演草纸原图">

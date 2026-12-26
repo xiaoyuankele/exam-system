@@ -160,9 +160,12 @@ export function Library() {
                 </div>
                 <span className="course-link">{resumePosition(item) > (isMedia(item) ? 0 : 1) ? '继续学习' : '打开'}<ArrowRight size={16} /></span>
               </a>
-              {!selecting && <button className="course-edit" onClick={()=>setEditing([item])} aria-label={'编辑资料 '+item.title}
+              {!selecting && <div className="course-manage">
+                <a href={materialUrl(item.id)+'?note=list'} title={'课程笔记 · '+item.title}>课程笔记</a>
+                <button className="course-edit" onClick={()=>setEditing([item])} aria-label={'编辑资料 '+item.title}
                 aria-describedby={'course-position-'+item.id}>
-                <PencilLine size={16}/><span>编辑<span className="edit-object">资料</span></span></button>}
+                <PencilLine size={16}/><span>编辑<span className="edit-object">资料</span></span></button>
+              </div>}
             </li>
           })}
         </ol> : <div className="panel library-state"><h2>没有匹配的资料</h2>

@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react'
+import { ApiError, type MaterialInfo } from '../../api'
+import { getNote, putNote, type Input, type Note } from '../../api/courseNotes'
+import { errorMessage } from '../../useRead'
+import { content, exportNote, merge, payload, problem, protectDraft, readDraft, refKey, same, writeDraft, type Content, type Draft } from './notes'
+
+type Model=Draft & {busy:boolean,dirty:boolean,manual:boolean,error:string,conflict?:Note,temporary:boolean}
+const clean={dirty:false,busy:false,error:'',manual:false,temporary:false}
+
+function matches(request:Input,note:Note) {
+  return JSON.stringify(request)===JSON.stringify(payload(content(note),request.base_revision))
+}
+
+export function initial(mid:string,id:string,note:Note|null,start:Content):Model {
+  const stored=readDraft(mid,id)
+  const value=note?content(note):start
+  const saved={...clean,base:note,value}
+  if (!stored) return saved
+  if (note && same(note,stored.value) && (!stored.sent || matches(stored.sent,note))) {
+    writeDraft(mid,id)
+    return saved
+  }
+  const draft={...clean,...stored,dirty:true,manual:true}
+  if (!note) return draft
+  if (stored.sent && matches(stored.sent,note)) return {...draft,base:note,sent:undefined}
+  if (note.revision!==stored.base?.revision) return {...draft,conflict:note}
+  return {...draft,base:note,value:merge(stored.base,stored.value,note)}
+}
+
+export function useWriter(material:MaterialInfo,id:string,first:Model) {
+  const mid=material.id
+  const [state,setState]=useState(first)
+  const [checkNotice,setCheckNotice]=useState('')
+  const checking=useRef(0)
+  const live=useRef(state)
+  const mounted=useRef(true)
+  const composing=useRef(false)
+  const timer=useRef<number | undefined>(undefined)
+  const valid=problem(material,state.value)
+
+  function commit(next:Model) {
+    if(!mounted.current) return
+    const {value,base,sent}=next
+    const ok=writeDraft(mid,id,next.dirty || sent ? {value,base,sent} : undefined)
+    live.current={...next,temporary:!ok}
+    setState(live.current)
+  }
+  function schedule() {
+    clearTimeout(timer.current)
+    const current=live.current
+    if (!current.manual && !current.conflict && current.dirty && !composing.current &&
+      !current.busy && !problem(material,current.value)) timer.current=window.setTimeout(save,1500)
+  }
+  function edit(patch:Partial<Content>) {
+    const old=live.current
+    setCheckNotice('')
+    const value={...old.value,...patch}
+    const dirty=!!old.sent || !old.base || !same(old.base,value)
+    commit({...old,value,dirty})
+    schedule()
+  }
+  function composition(active:boolean) {
+    composing.current=active
+    schedule()
+  }
+
+  async function save() {
+    clearTimeout(timer.current)
+    if (live.current.busy || live.current.conflict || composing.current) return
+    while (mounted.current) {
+      const current=live.current
+      if (!current.dirty || problem(material,current.value)) return
+      // A dropped response may already have committed. Replay it unchanged first.
+      const sent=current.sent ?? payload(current.value,current.base?.revision)
+      ++checking.current
+      setCheckNotice('')
+      commit({...current,busy:true,error:'',sent})
+      try {
+        const note=await putNote(mid,id,sent)
+        if (!mounted.current) return
+        if (note.id!==id || note.material_id!==mid) throw new ApiError(409,'返回的笔记归属不符，请核对。')
+        const value=live.current.value
+        if (value.position && (JSON.stringify(sent)===JSON.stringify(payload(value,sent.base_revision)) || same(note,value))) {
+          commit({...clean,base:note,value:content(note)})
+          return
+        }
+        commit({...clean,dirty:true,base:note,value})
+        if (composing.current) return
+      } catch(e) {
+        if (!mounted.current) return
+        const rejected=e instanceof ApiError && e.status>=400 && e.status<500
+        let conflict:Note|undefined
+        if (e instanceof ApiError && e.status===409) {
+          const other=await getNote(mid,id).catch(()=>undefined)
+          if (other && other.revision!==current.base?.revision) conflict=other
+        }
+        commit({...live.current,busy:false,sent:rejected ? undefined : sent,manual:true,
+          conflict,error:errorMessage(e)+' 手稿已保留，请核对后再保存。'})
+        return
+      }
+    }
+  }
+
+  async function check(download=false) {
+    const base=live.current.base
+    if (!base || live.current.busy || live.current.conflict) return
+    const sequence=++checking.current
+    try {
+      const note=await getNote(mid,id)
+      const current=live.current
+      if(!mounted.current || sequence!==checking.current || current.busy || current.base!==base) return
+      if(note.material_id!==mid || note.id!==id || note.revision<base.revision) throw new Error()
+      setCheckNotice('')
+      if(current.dirty) {
+        if(note.revision!==base.revision) {
+          clearTimeout(timer.current)
+          commit({...current,conflict:note,manual:true})
+        } else {
+          // Metadata and deleted sources can change without a new note revision.
+          const liveRefs=new Map(note.refs.map(r=>[refKey(r),r]))
+          const refs=current.value.refs.map(r=>liveRefs.get(refKey(r)) ?? r)
+          commit({...current,base:note,value:{...current.value,refs}})
+        }
+        return
+      }
+      commit({...clean,base:note,value:content(note)})
+      if (download) {
+        if (base.revision===note.revision) exportNote(note,material)
+        else setCheckNotice('笔记有新版本，请核对后再次导出。')
+      }
+    } catch {
+      if(mounted.current && sequence===checking.current)
+        setCheckNotice(download?'来源核对失败，未导出。请重新连接后重试。':'暂时无法核对最新来源。')
+    }
+  }
+
+  function resolve(keep:boolean) {
+    const {conflict,base,value}=live.current
+    if (!conflict) return
+    const next=keep ? merge(base,value,conflict) : content(conflict)
+    commit({...clean,base:conflict,value:next,manual:keep,dirty:!same(conflict,next)})
+  }
+  function restore(note:Note) {
+    if(live.current.busy || live.current.dirty) return
+    edit(content(note))
+    void save()
+  }
+  useEffect(()=>{
+    mounted.current=true
+    function backup() {
+      const {value,base,sent,dirty}=live.current
+      return !dirty || protectDraft(mid,id,{value,base,sent})
+    }
+    function protect(e:BeforeUnloadEvent) {
+      if (!backup()) {e.preventDefault();e.returnValue=true}
+    }
+    function focus() {void check()}
+    function reopen(e:PageTransitionEvent) { if(e.persisted) location.reload() }
+    window.addEventListener('beforeunload',protect)
+    window.addEventListener('pagehide',backup)
+    window.addEventListener('focus',focus)
+    window.addEventListener('pageshow',reopen)
+    return ()=>{
+      // Browser Back to the list is a same-document navigation, with no pagehide.
+      backup()
+      mounted.current=false
+      clearTimeout(timer.current)
+      window.removeEventListener('beforeunload',protect)
+      window.removeEventListener('pagehide',backup)
+      window.removeEventListener('focus',focus)
+      window.removeEventListener('pageshow',reopen)
+    }
+  },[])
+  return {state,valid,edit,save,resolve,restore,composition,checkNotice,download:()=>check(true)}
+}

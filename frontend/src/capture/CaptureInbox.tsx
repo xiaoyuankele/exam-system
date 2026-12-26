@@ -9,6 +9,7 @@ import { inboxUrl, useCapture } from './CaptureProvider'
 import ResolveDialog, { kinds } from './ResolveDialog'
 import { SourceLink } from './SourceLink'
 import { useMaterialChanges } from '../materials/metadata'
+import { RelatedNotes } from '../materials/notes/RelatedNotes'
 import './inbox.css'
 
 const statuses = { pending:'待整理', filed:'已整理', skipped:'已跳过', '':'全部' }
@@ -150,6 +151,7 @@ export default function CaptureInbox() {
             onChange={() => setSelected(checked ? selected.filter(id => id !== item.id) : [...selected,item.id])} />}
           <time dateTime={item.created_at}>{item.day} · {created.format(new Date(item.created_at))}</time>
           <SourceLink item={item} materials={library} />
+          {item.context.kind==='material' && <RelatedNotes kind="capture" id={item.id}/>}
           <small>{statuses[item.status]}</small>
         </header>
         {item.text && <p className="capture-raw">{item.text}</p>}

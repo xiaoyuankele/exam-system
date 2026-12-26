@@ -1341,6 +1341,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/materials/{material_id}/note-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources */
+        get: operations["listNoteSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["getCourseNote"];
+        /** Save */
+        put: operations["saveCourseNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/materials/{material_id}/notes/{note_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["getCourseNoteHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/course-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listCourseNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/today": {
         parameters: {
             query?: never;
@@ -2049,6 +2118,94 @@ export interface components {
             category: string;
             /** Topic */
             topic: string;
+        };
+        /** CourseNote */
+        CourseNote: {
+            /** Title */
+            title: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Position */
+            position: number;
+            /** Summary */
+            summary: string;
+            /** Theory */
+            theory: string;
+            /** Techniques */
+            techniques: string;
+            /** Pitfalls */
+            pitfalls: string;
+            /** Questions */
+            questions: string;
+            /** Reflection */
+            reflection: string;
+            /** Next Step */
+            next_step: string;
+            /** Id */
+            id: string;
+            /** Material Id */
+            material_id: string;
+            /** Material Title */
+            material_title: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Refs */
+            refs: components["schemas"]["NoteSource"][];
+        };
+        /** CourseNoteHistory */
+        CourseNoteHistory: {
+            /** Items */
+            items: components["schemas"]["CourseNote"][];
+        };
+        /** CourseNoteInput */
+        CourseNoteInput: {
+            /** Title */
+            title: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Position */
+            position: number;
+            /** Summary */
+            summary: string;
+            /** Theory */
+            theory: string;
+            /** Techniques */
+            techniques: string;
+            /** Pitfalls */
+            pitfalls: string;
+            /** Questions */
+            questions: string;
+            /** Reflection */
+            reflection: string;
+            /** Next Step */
+            next_step: string;
+            /** Base Revision */
+            base_revision: number;
+            /** Refs */
+            refs: components["schemas"]["NoteRef"][];
+        };
+        /** CourseNoteList */
+        CourseNoteList: {
+            /** Items */
+            items: components["schemas"]["CourseNote"][];
+            /** Total */
+            total: number;
         };
         /** Decision */
         Decision: {
@@ -2876,6 +3033,51 @@ export interface components {
             path: string;
             /** Archived */
             archived: boolean;
+        };
+        /** NoteRef */
+        NoteRef: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "capture" | "bookmark" | "example" | "scratch" | "knowledge";
+            /** Id */
+            id: string;
+            /** Module */
+            module: string;
+            /** Topic */
+            topic: string;
+        };
+        /** NoteSource */
+        NoteSource: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "capture" | "bookmark" | "example" | "scratch" | "knowledge";
+            /** Id */
+            id: string;
+            /** Module */
+            module: string;
+            /** Topic */
+            topic: string;
+            /** Label */
+            label: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Url */
+            url: string;
+            /** Position */
+            position: number | null;
+            /** Missing */
+            missing: boolean;
+        };
+        /** NoteSourceList */
+        NoteSourceList: {
+            /** Items */
+            items: components["schemas"]["NoteSource"][];
+            /** Total */
+            total: number;
         };
         /** OpenTask */
         OpenTask: {
@@ -8650,6 +8852,270 @@ export interface operations {
                 };
             };
             /** @description 无效的图片、筛选条件或记录字段 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNoteSources: {
+        parameters: {
+            query: {
+                kind: "capture" | "bookmark" | "example" | "scratch" | "knowledge";
+                q?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                material_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteSourceList"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCourseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseNote"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveCourseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseNoteInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseNote"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCourseNoteHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                material_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseNoteHistory"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listCourseNotes: {
+        parameters: {
+            query?: {
+                material_id?: string | null;
+                q?: string | null;
+                kind?: ("capture" | "bookmark" | "example" | "scratch" | "knowledge") | null;
+                ref_id?: string | null;
+                module?: string | null;
+                topic?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseNoteList"];
+                };
+            };
+            /** @description 找不到对应资料、笔记或来源 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本或来源归属冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 输入、位置或引用无效 */
             422: {
                 headers: {
                     [name: string]: unknown;

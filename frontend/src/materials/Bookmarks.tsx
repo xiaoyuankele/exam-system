@@ -5,6 +5,7 @@ import { LearningDialog } from '../learning/RecordDialog'
 import { conceptUrl } from '../learning/summary'
 import { errorMessage, useRead } from '../useRead'
 import { locationText } from './format'
+import { RelatedNotes } from './notes/RelatedNotes'
 
 export function BookmarkDialog({ detail, initial, onClose, onSaved }: {
   detail: MaterialDetail, initial: MaterialBookmark, onClose: () => void, onSaved: (bookmark: MaterialBookmark) => void
@@ -74,6 +75,7 @@ export function Bookmarks({ detail, jump, edit, onDeleted }: {
     </button>
     <div className="reader-actions">
       {bookmark.concept_id && <a href={conceptUrl(bookmark.concept_id)}>回看概念</a>}
+      <RelatedNotes kind="bookmark" id={bookmark.id}/>
       <button aria-label="编辑书签" onClick={() => edit(bookmark)}><Pencil size={16} /></button>
       <button aria-label="删除书签" onClick={() => { setRemoving(bookmark.id); setError('') }}><Trash2 size={16} /></button>
     </div>

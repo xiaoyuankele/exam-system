@@ -4,6 +4,7 @@ import { getLearning, type KnowledgeMap, type KnowledgeTopic } from '../api'
 import { RecordDialog } from '../learning/RecordDialog'
 import { useCapture } from '../capture/CaptureProvider'
 import { RecentCourse } from '../materials/Library'
+import { RelatedNotes } from '../materials/notes/RelatedNotes'
 import { errorMessage } from '../useRead'
 import { Catalog, emptyFilters, filterTopics } from './Catalog'
 import { useKnowledge } from './DueSummary'
@@ -171,6 +172,7 @@ function Workspace({ data, refresh }: { data: KnowledgeMap, refresh: () => void 
             <div className="km-row km-breadcrumbs">
               <span>{selected.module}　/　{selected.category}</span>
               <button className="learn-link" data-capture onClick={() => openCapture()}><PenSquare size={16}/>考点速记</button>
+              <RelatedNotes kind="knowledge" key={identity} module={selected.module} topic={selected.topic}/>
               <div className="km-arrows">
                 <button aria-label="上一考点" disabled={!previous} onClick={() => choose(previous)}><ChevronLeft size={16} /><span>上一个</span></button>
                 <button aria-label="下一考点" disabled={!next} onClick={() => choose(next)}><span>下一个</span><ChevronRight size={16} /></button>

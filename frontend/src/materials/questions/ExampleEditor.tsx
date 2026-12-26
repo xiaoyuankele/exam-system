@@ -3,6 +3,7 @@ import { ApiError, listBankQuestions } from '../../api'
 import type { Candidate, Saved } from '../../api/materialQuestions'
 import { errorMessage, useRead } from '../../useRead'
 import { letters, rebase, sameCandidate, updateOption, type Draft } from './drafts'
+import { RelatedNotes } from '../notes/RelatedNotes'
 
 function BankPicker({id, choose}: {id:string|null,choose:(id:string,label:string)=>void}) {
   const {state,retry}=useRead(listBankQuestions)
@@ -78,6 +79,7 @@ export default function ExampleEditor({draft,saved,locked,edit,discard,save,relo
   return <section className="example-check" aria-label="核对例题">
     <div className="learn-row">
       <h3>核对例题 · 第 {draft.page} 页</h3>
+      {base && <RelatedNotes kind="example" id={base.id}/>}
       <small>{base ? (changed?'修改待保存':'已收录') : '待确认'} · {id?'已选题库题目':'待关联'}</small>
     </div>
     {(c.needs_figure || c.warnings.length>0) && <p className="example-warnings">
